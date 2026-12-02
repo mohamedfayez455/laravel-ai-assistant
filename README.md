@@ -193,3 +193,11 @@ these fixtures only — not on every Laravel app.
 ## License
 
 MIT.
+
+---
+
+<div align="center">
+
+**Built with ❤️ by Mohamed Fayez**
+
+</div>
