@@ -1,0 +1,887 @@
+{
+    "meta": {
+        "generated_at": "2026-12-02T16:30:22+01:00",
+        "base_path": "/home/mohamedfayez/work/ai-projects/ai-assistant/tests/Fixtures/CleanShop",
+        "total_routes": 6,
+        "analyzed_operations": 5,
+        "analyzer_count": 5,
+        "llm_used": false
+    },
+    "stats": {
+        "operations": 5,
+        "skipped_routes": 0,
+        "by_kind": {
+            "write": 2,
+            "read": 3
+        },
+        "with_conflict": 0,
+        "read_eligible": 2,
+        "write_eligible": 0,
+        "needs_review": 3,
+        "avg_completeness": 0.8000000000000000444089209850062616169452667236328125
+    },
+    "operations": [
+        {
+            "slug": "order.cancel",
+            "title": "Order Cancel",
+            "description": "Order Cancel (candidate; POST api/orders/{order}/cancel).",
+            "kind": "write",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "POST"
+                    ],
+                    "uri": "api/orders/{order}/cancel",
+                    "name": "api.orders.cancel",
+                    "controller_class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "cancel",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth:sanctum"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@cancel",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route POST api/orders/{order}/cancel handled by Fixtures\\CleanShop\\Http\\Controllers\\OrderController@cancel",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "cancel",
+                            "line_start": 36,
+                            "line_end": 43
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "cancel",
+                            "line_start": 36,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:sanctum). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@cancel",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('cancel').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "cancel",
+                            "line_start": 38,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "relation",
+                    "strength": "verified_fact",
+                    "statement": "Delegates to OrderService::cancel().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "cancel",
+                            "line_start": 40,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: ->update().",
+                    "citations": [
+                        {
+                            "file": "app/Services/OrderService.php",
+                            "class": "Fixtures\\CleanShop\\Services\\OrderService",
+                            "method": "cancel",
+                            "line_start": 19,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "unknown",
+                    "statement": "No ownership scoping detected in the analyzed path.",
+                    "citations": []
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Write (verbs: POST; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@cancel",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
+                    "citations": [
+                        {
+                            "file": "tests/OrderFlowTest.php",
+                            "class": null,
+                            "method": null,
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 5,
+                "total": 6,
+                "score": 0.82999999999999996003197111349436454474925994873046875,
+                "missing": [
+                    "ownership"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: write).",
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "No strong ownership scoping evidence."
+                ]
+            },
+            "grouping_notes": [
+                "Related to order.create (same service class OrderService, different method) — kept separate: no shared service method."
+            ],
+            "has_conflict": false
+        },
+        {
+            "slug": "order.create",
+            "title": "Order Create",
+            "description": "Order Create (candidate; POST api/orders).",
+            "kind": "write",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "POST"
+                    ],
+                    "uri": "api/orders",
+                    "name": "api.orders.store",
+                    "controller_class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "store",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth:sanctum"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "product_id",
+                    "type": "integer",
+                    "required": true,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 26
+                        }
+                    ]
+                },
+                {
+                    "name": "quantity",
+                    "type": "integer",
+                    "required": true,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 26
+                        }
+                    ]
+                },
+                {
+                    "name": "note",
+                    "type": "string",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 26
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route POST api/orders handled by Fixtures\\CleanShop\\Http\\Controllers\\OrderController@store",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 30,
+                            "line_end": 33
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: product_id, quantity, note.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 30,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:sanctum). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@store",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "relation",
+                    "strength": "verified_fact",
+                    "statement": "Delegates to OrderService::place().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 32,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: ->create().",
+                    "citations": [
+                        {
+                            "file": "app/Services/OrderService.php",
+                            "class": "Fixtures\\CleanShop\\Services\\OrderService",
+                            "method": "place",
+                            "line_start": 14,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "Operates on the authenticated user (auth()->user()/$request->user()); no explicit owner-scoping query observed.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 30,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Write (verbs: POST; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@store",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
+                    "citations": [
+                        {
+                            "file": "tests/OrderFlowTest.php",
+                            "class": null,
+                            "method": null,
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 5,
+                "total": 6,
+                "score": 0.82999999999999996003197111349436454474925994873046875,
+                "missing": [
+                    "ownership"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: write).",
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path."
+                ]
+            },
+            "grouping_notes": [
+                "Related to order.cancel (same service class OrderService, different method) — kept separate: no shared service method."
+            ],
+            "has_conflict": false
+        },
+        {
+            "slug": "profile.get",
+            "title": "Profile Get",
+            "description": "Profile Get (candidate; GET api/profile).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "api/profile",
+                    "name": "api.profile.show",
+                    "controller_class": "Fixtures\\CleanShop\\Http\\Controllers\\ProfileController",
+                    "controller_method": "show",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth:sanctum"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET api/profile handled by Fixtures\\CleanShop\\Http\\Controllers\\ProfileController@show",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/ProfileController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\ProfileController",
+                            "method": "show",
+                            "line_start": 10,
+                            "line_end": 13
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:sanctum). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\ProfileController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "Operates on the authenticated user (auth()->user()/$request->user()); no explicit owner-scoping query observed.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/ProfileController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\ProfileController",
+                            "method": "show",
+                            "line_start": 10,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\ProfileController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test references found for ProfileController / api.profile.show.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 3,
+                "total": 6,
+                "score": 0.5,
+                "missing": [
+                    "params",
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false
+        },
+        {
+            "slug": "order.list",
+            "title": "Order List",
+            "description": "Order List (candidate; GET api/orders).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "api/orders",
+                    "name": "api.orders.index",
+                    "controller_class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "index",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth:sanctum"
+                    ]
+                },
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders",
+                    "name": "web.orders.index",
+                    "controller_class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "index",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "2 routes share handler Fixtures\\CleanShop\\Http\\Controllers\\OrderController@index: GET api/orders, GET orders",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "index",
+                            "line_start": 16,
+                            "line_end": 19
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:sanctum). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/OrderController.php::index() L18).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "index",
+                            "line_start": 18,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
+                    "citations": [
+                        {
+                            "file": "tests/OrderFlowTest.php",
+                            "class": null,
+                            "method": null,
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 5,
+                "total": 6,
+                "score": 0.82999999999999996003197111349436454474925994873046875,
+                "missing": [
+                    "params"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path."
+                ]
+            },
+            "grouping_notes": [
+                "Merged 2 routes: identical controller handler Fixtures\\CleanShop\\Http\\Controllers\\OrderController@index (verified fact)."
+            ],
+            "has_conflict": false
+        },
+        {
+            "slug": "order.get",
+            "title": "Order Get",
+            "description": "Order Get (candidate; GET api/orders/{order}).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "api/orders/{order}",
+                    "name": "api.orders.show",
+                    "controller_class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "show",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth:sanctum"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET api/orders/{order} handled by Fixtures\\CleanShop\\Http\\Controllers\\OrderController@show",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 22,
+                            "line_end": 27
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 22,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:sanctum). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('view').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 24,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/OrderController.php::show() L26).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 26,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\CleanShop\\Http\\Controllers\\OrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
+                    "citations": [
+                        {
+                            "file": "tests/OrderFlowTest.php",
+                            "class": null,
+                            "method": null,
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 6,
+                "total": 6,
+                "score": 1,
+                "missing": []
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false
+        }
+    ],
+    "skipped_routes": []
+}

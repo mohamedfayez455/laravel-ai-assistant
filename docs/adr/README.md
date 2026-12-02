@@ -1,0 +1,11 @@
+# Architecture Decision Records
+
+Short, immutable records of significant decisions. See `0001` for the rationale.
+
+- [0001](0001-record-architecture-decisions.md) — Record architecture decisions
+- [0002](0002-deterministic-static-analysis-first.md) — Deterministic static analysis first; no LLM in the MVP
+- [0003](0003-route-source-runtime-and-static.md) — Route catalog: runtime primary, bounded static parser secondary
+- [0004](0004-discover-operations-not-routes.md) — Discover operations, not routes; merge only on concrete evidence
+- [0005](0005-evidence-and-eligibility-model.md) — Categorical cited evidence; advisory eligibility; expose nothing
+- [0006](0006-storage-filesystem-only-db-agnostic.md) — Filesystem-only storage; core stays database-agnostic
+- [0007](0007-authentication-is-not-ownership.md) — Authentication ≠ ownership; Policy existence ≠ enforcement

@@ -1,0 +1,625 @@
+{
+    "meta": {
+        "generated_at": "2026-12-02T16:30:22+01:00",
+        "base_path": "/home/mohamedfayez/work/ai-projects/ai-assistant/tests/Fixtures/LegacyShop",
+        "total_routes": 5,
+        "analyzed_operations": 4,
+        "analyzer_count": 5,
+        "llm_used": false
+    },
+    "stats": {
+        "operations": 4,
+        "skipped_routes": 1,
+        "by_kind": {
+            "write": 2,
+            "destructive": 1,
+            "read": 1
+        },
+        "with_conflict": 1,
+        "read_eligible": 0,
+        "write_eligible": 0,
+        "needs_review": 4,
+        "avg_completeness": 0.58999999999999996891375531049561686813831329345703125
+    },
+    "operations": [
+        {
+            "slug": "legacy_order.export",
+            "title": "Legacy Order Export",
+            "description": "Legacy Order Export (candidate; GET legacy/orders/export).",
+            "kind": "write",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "legacy/orders/export",
+                    "name": "legacy.orders.export",
+                    "controller_class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                    "controller_method": "export",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET legacy/orders/export handled by Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@export",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "export",
+                            "line_start": 33,
+                            "line_end": 38
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@export",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: AuditLog::create().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "export",
+                            "line_start": 35,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "unknown",
+                    "statement": "Authenticated, but no ownership scoping or authorization check found on this path. Possible IDOR — must be verified before any exposure.",
+                    "citations": []
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Write (verbs: GET; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@export",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "conflict",
+                    "statement": "GET route performs data writes — verb and behaviour disagree. Treat with caution.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@export",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test references found for LegacyOrderController / legacy.orders.export.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 3,
+                "total": 6,
+                "score": 0.5,
+                "missing": [
+                    "params",
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: write).",
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data.",
+                    "Has an unresolved conflict."
+                ],
+                "write_reasons": [
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found.",
+                    "Has an unresolved conflict."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": true
+        },
+        {
+            "slug": "legacy_order.delete",
+            "title": "Legacy Order Delete",
+            "description": "Legacy Order Delete (candidate; DELETE legacy/orders/{id}).",
+            "kind": "destructive",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "DELETE"
+                    ],
+                    "uri": "legacy/orders/{id}",
+                    "name": "legacy.orders.destroy",
+                    "controller_class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                    "controller_method": "destroy",
+                    "is_closure": false,
+                    "middleware": []
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "id",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@destroy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route DELETE legacy/orders/{id} handled by Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@destroy",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "destroy",
+                            "line_start": 41,
+                            "line_end": 46
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: id.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "destroy",
+                            "line_start": 41,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "unknown",
+                    "statement": "No authentication middleware detected on any entry point.",
+                    "citations": []
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: Order::destroy().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "destroy",
+                            "line_start": 43,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "unknown",
+                    "statement": "No ownership scoping detected in the analyzed path.",
+                    "citations": []
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Destructive (verbs: DELETE; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@destroy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test references found for LegacyOrderController / legacy.orders.destroy.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": false,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 3,
+                "total": 6,
+                "score": 0.5,
+                "missing": [
+                    "authz",
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: destructive).",
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false
+        },
+        {
+            "slug": "legacy_order.update",
+            "title": "Legacy Order Update",
+            "description": "Legacy Order Update (candidate; POST legacy/orders/{id}).",
+            "kind": "write",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "POST"
+                    ],
+                    "uri": "legacy/orders/{id}",
+                    "name": "legacy.orders.update",
+                    "controller_class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                    "controller_method": "update",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "id",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@update",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route POST legacy/orders/{id} handled by Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@update",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "update",
+                            "line_start": 23,
+                            "line_end": 30
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: id.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "update",
+                            "line_start": 23,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@update",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: ->save().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "update",
+                            "line_start": 27,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "unknown",
+                    "statement": "Authenticated, but no ownership scoping or authorization check found on this path. Possible IDOR — must be verified before any exposure.",
+                    "citations": []
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Write (verbs: POST; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@update",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test references found for LegacyOrderController / legacy.orders.update.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67000000000000003996802888650563545525074005126953125,
+                "missing": [
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: write).",
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false
+        },
+        {
+            "slug": "legacy_order.get",
+            "title": "Legacy Order Get",
+            "description": "Legacy Order Get (candidate; GET legacy/orders/{id}).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "legacy/orders/{id}",
+                    "name": "legacy.orders.show",
+                    "controller_class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                    "controller_method": "show",
+                    "is_closure": false,
+                    "middleware": [
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "id",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET legacy/orders/{id} handled by Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@show",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "show",
+                            "line_start": 17,
+                            "line_end": 20
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: id.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/LegacyOrderController.php",
+                            "class": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController",
+                            "method": "show",
+                            "line_start": 17,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only — not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "unknown",
+                    "statement": "Authenticated, but no ownership scoping or authorization check found on this path. Possible IDOR — must be verified before any exposure.",
+                    "citations": []
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\LegacyShop\\Http\\Controllers\\LegacyOrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test references found for LegacyOrderController / legacy.orders.show.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67000000000000003996802888650563545525074005126953125,
+                "missing": [
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "No strong ownership scoping evidence — cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false
+        }
+    ],
+    "skipped_routes": [
+        {
+            "route": "GET legacy/health",
+            "reason": "Closure route — no controller to analyze."
+        }
+    ]
+}

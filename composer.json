@@ -1,0 +1,57 @@
+{
+    "name": "mohamedfayez/laravel-ai-assistant",
+    "description": "Business Operation Discovery & Evidence Engine for Laravel: statically analyze a Laravel codebase to discover candidate business operations (future AI tools) with source-cited evidence. MVP scope.",
+    "keywords": ["laravel", "ai", "static-analysis", "discovery", "php-parser", "business-operations"],
+    "license": "MIT",
+    "type": "library",
+    "authors": [
+        {
+            "name": "Mohamed Fayez"
+        }
+    ],
+    "require": {
+        "php": "^8.1",
+        "ext-json": "*",
+        "ext-tokenizer": "*",
+        "nikic/php-parser": "^5.0",
+        "illuminate/console": "^10.0|^11.0|^12.0",
+        "illuminate/support": "^10.0|^11.0|^12.0",
+        "illuminate/routing": "^10.0|^11.0|^12.0"
+    },
+    "require-dev": {
+        "orchestra/testbench": "^8.0|^9.0|^10.0",
+        "phpunit/phpunit": "^10.5|^11.0",
+        "laravel/pint": "^1.13",
+        "mockery/mockery": "^1.6"
+    },
+    "autoload": {
+        "psr-4": {
+            "MohamedFayez\\AiAssistant\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "MohamedFayez\\AiAssistant\\Tests\\": "tests/",
+            "Fixtures\\CleanShop\\": "tests/Fixtures/CleanShop/app/",
+            "Fixtures\\LegacyShop\\": "tests/Fixtures/LegacyShop/app/",
+            "Fixtures\\TrickyShop\\": "tests/Fixtures/TrickyShop/app/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "lint": "pint --test",
+        "format": "pint"
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "MohamedFayez\\AiAssistant\\AiAssistantServiceProvider"
+            ]
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
