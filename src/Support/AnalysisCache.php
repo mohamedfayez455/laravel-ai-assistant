@@ -17,6 +17,13 @@ use MohamedFayez\AiAssistant\Discovery\DiscoveryResult;
  */
 final class AnalysisCache
 {
+    /**
+     * Bump whenever the serialized domain model or the analysis output changes,
+     * so a package upgrade never reuses a cache written by an older version
+     * (v0.1.0 serialized native enums, for example).
+     */
+    public const SCHEMA = 2;
+
     public function __construct(private string $cacheDir) {}
 
     /**
@@ -42,6 +49,7 @@ final class AnalysisCache
         ksort($parts);
 
         $hash = hash_init('sha256');
+        hash_update($hash, 'schema:'.self::SCHEMA."\n");
         foreach (array_keys($parts) as $file) {
             $contents = is_file($file) ? (string) @file_get_contents($file) : '';
             hash_update($hash, $file.':'.strlen($contents).':'.md5($contents)."\n");
