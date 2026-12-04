@@ -17,6 +17,7 @@ use MohamedFayez\AiAssistant\Domain\Citation;
 use MohamedFayez\AiAssistant\Domain\Evidence;
 use MohamedFayez\AiAssistant\Domain\EvidenceCategory;
 use MohamedFayez\AiAssistant\Domain\OperationKind;
+use MohamedFayez\AiAssistant\Support\PackageVersion;
 
 /**
  * Orchestrates discovery: cluster routes into candidate operations, enrich each
@@ -104,6 +105,7 @@ final class DiscoveryEngine
                 'analyzed_operations' => count($operations),
                 'analyzer_count' => count($this->analyzers),
                 'llm_used' => false,
+                'package_version' => PackageVersion::get(),
             ],
         );
     }

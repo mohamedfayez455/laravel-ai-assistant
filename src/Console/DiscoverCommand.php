@@ -17,6 +17,7 @@ use MohamedFayez\AiAssistant\Reporting\JsonReporter;
 use MohamedFayez\AiAssistant\Reporting\MarkdownReporter;
 use MohamedFayez\AiAssistant\Support\AnalysisCache;
 use MohamedFayez\AiAssistant\Support\OutputDirectory;
+use MohamedFayez\AiAssistant\Support\PackageVersion;
 
 /**
  * `php artisan ai:discover` — analyze the current application and emit a
@@ -29,7 +30,7 @@ final class DiscoverCommand extends Command
 {
     protected $signature = 'ai:discover
         {--path= : Base path of the app to analyze (defaults to the host app base path)}
-        {--source=runtime : Route source: runtime (live route table) or static (parse route files)}
+        {--source= : Route source: runtime (live route table) or static (parse route files). Defaults to config discovery.route_source}
         {--format=all : Output format: cli, json, markdown, or all}
         {--output= : Directory to write report files into (defaults to config)}
         {--fresh : Ignore the analysis cache and re-run from scratch}
@@ -39,14 +40,29 @@ final class DiscoverCommand extends Command
 
     public function handle(): int
     {
+        $source = (string) ($this->option('source') ?: config('ai-assistant.discovery.route_source', 'runtime'));
+
+        if (! in_array($source, ['runtime', 'static'], true)) {
+            $this->error("Invalid route source '{$source}'. Use 'runtime' or 'static'.");
+
+            return self::FAILURE;
+        }
+
+        $format = (string) $this->option('format');
+        if (! in_array($format, ['all', 'json', 'markdown', 'cli'], true)) {
+            $this->error("Invalid format '{$format}'. Use 'all', 'json', 'markdown' or 'cli'.");
+
+            return self::FAILURE;
+        }
+
         $basePath = $this->resolveBasePath();
         $scanPaths = $this->resolveScanPaths($basePath);
 
-        $this->info('Analyzing: '.$basePath);
+        $this->info('Analyzing: '.$basePath.'  (laravel-ai-assistant '.PackageVersion::get().', routes: '.$source.')');
 
         $cache = new AnalysisCache((string) config('ai-assistant.storage.cache_path', $basePath.'/storage/ai-assistant/cache'));
         $cacheEnabled = (bool) config('ai-assistant.storage.cache_enabled', true) && ! $this->option('fresh');
-        $fingerprint = $cache->fingerprint($scanPaths, $this->routeFilePaths($basePath));
+        $fingerprint = $cache->fingerprint($scanPaths, $this->routeFilePaths($basePath), 'source:'.$source);
 
         $result = $cacheEnabled ? $cache->load($fingerprint) : null;
 
@@ -57,7 +73,7 @@ final class DiscoverCommand extends Command
             $this->line('  Indexed '.$index->count().' class(es) from '.implode(', ', (array) config('ai-assistant.discovery.scan_paths', ['app'])));
 
             $engine = new DiscoveryEngine(
-                routeProvider: $this->routeProvider($basePath),
+                routeProvider: $this->routeProvider($basePath, $source),
                 index: $index,
                 basePath: $basePath,
                 ignoreVendor: (bool) config('ai-assistant.discovery.ignore_vendor', true),
@@ -71,15 +87,12 @@ final class DiscoverCommand extends Command
         }
 
         $this->renderCli($result);
-        $this->writeReports($result);
 
-        return self::SUCCESS;
+        return $this->writeReports($result) ? self::SUCCESS : self::FAILURE;
     }
 
-    private function routeProvider(string $basePath): RouteProvider
+    private function routeProvider(string $basePath, string $source): RouteProvider
     {
-        $source = (string) $this->option('source');
-
         if ($source === 'static') {
             $files = (array) config('ai-assistant.discovery.route_files', ['routes/web.php', 'routes/api.php']);
 
@@ -112,13 +125,17 @@ final class DiscoverCommand extends Command
         }
     }
 
-    private function writeReports(DiscoveryResult $result): void
+    /**
+     * @return bool false when a report could not be written
+     */
+    private function writeReports(DiscoveryResult $result): bool
     {
-        if ($this->option('no-write')) {
-            return;
+        $format = (string) $this->option('format');
+
+        if ($this->option('no-write') || $format === 'cli') {
+            return true;
         }
 
-        $format = (string) $this->option('format');
         $explicit = (string) $this->option('output');
         $dir = $explicit !== '' ? $explicit : (string) config('ai-assistant.storage.reports_path', getcwd().'/ai-assistant-reports');
 
@@ -127,20 +144,27 @@ final class DiscoverCommand extends Command
         if (! OutputDirectory::ensure($dir, $explicit === '')) {
             $this->error('Could not create report directory: '.$dir);
 
-            return;
+            return false;
         }
 
+        $reports = [];
         if (in_array($format, ['all', 'json'], true)) {
-            $path = rtrim($dir, '/').'/discovery.json';
-            file_put_contents($path, (new JsonReporter)->render($result));
-            $this->line('  JSON report: '.$path);
+            $reports['JSON report'] = [rtrim($dir, '/').'/discovery.json', (new JsonReporter)->render($result)];
+        }
+        if (in_array($format, ['all', 'markdown'], true)) {
+            $reports['Markdown report'] = [rtrim($dir, '/').'/discovery.md', (new MarkdownReporter)->render($result)];
         }
 
-        if (in_array($format, ['all', 'markdown'], true)) {
-            $path = rtrim($dir, '/').'/discovery.md';
-            file_put_contents($path, (new MarkdownReporter)->render($result));
-            $this->line('  Markdown report: '.$path);
+        foreach ($reports as $label => [$path, $contents]) {
+            if (@file_put_contents($path, $contents) === false) {
+                $this->error("Could not write {$label}: {$path}");
+
+                return false;
+            }
+            $this->line("  {$label}: {$path}");
         }
+
+        return true;
     }
 
     private function resolveBasePath(): string
