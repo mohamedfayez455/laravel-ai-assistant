@@ -36,8 +36,9 @@ return [
             'routes/api.php',
         ],
 
-        // When true, operations whose entry points all resolve to vendor code
-        // are ignored.
+        // When true, routes whose controller is not found under scan_paths
+        // (framework / vendor routes) are skipped and listed in the report's
+        // skipped_routes.
         'ignore_vendor' => true,
     ],
 
@@ -59,33 +60,6 @@ return [
 
         // Enable/disable the incremental file-hash cache.
         'cache_enabled' => true,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Grouping — routes -> business operations
-    |--------------------------------------------------------------------------
-    */
-
-    'grouping' => [
-        // Minimum evidence strength required to MERGE two routes into one
-        // operation. Routes are only merged on strong, concrete signals
-        // (shared service method, shared FormRequest). Never merge on name
-        // similarity alone.
-        'merge_requires_strong_evidence' => true,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | LLM — intentionally disabled in the MVP
-    |--------------------------------------------------------------------------
-    |
-    | The Discovery MVP is fully deterministic. No LLM is called. This block
-    | is a documented extension point only; leaving it disabled is required.
-    */
-
-    'llm' => [
-        'enabled' => false,
     ],
 
 ];

@@ -1,0 +1,43 @@
+# Laravel AI Assistant — Documentation
+
+`mohamedfayez/laravel-ai-assistant` discovers the **business operations** a Laravel app
+exposes — with source-cited evidence — so they can later become safe AI tools. This is the
+documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
+
+> The package **only reads**. It never executes your business logic, never calls an LLM and
+> never modifies your source code.
+
+## Start here
+
+| Page | What you'll find |
+| --- | --- |
+| [Getting started](getting-started.md) | Install, run your first discovery, read the result |
+| [The `ai:discover` command](command.md) | Every option, exit codes, examples |
+| [Configuration](configuration.md) | Every config key and when to change it |
+| [Report format](report-format.md) | JSON schema field by field, the Markdown report, the CLI table |
+
+## Concepts
+
+| Page | What you'll find |
+| --- | --- |
+| [Business operations](concepts/business-operations.md) | Why operations ≠ routes; grouping; slugs |
+| [Evidence model](concepts/evidence-model.md) | Strengths, citations, completeness, eligibility |
+| [Security model](concepts/security-model.md) | Authentication vs authorization vs ownership; IDOR flags |
+
+## Internals & operations
+
+| Page | What you'll find |
+| --- | --- |
+| [How it works](how-it-works.md) | The pipeline and what each analyzer detects |
+| [Compatibility](compatibility.md) | PHP × Laravel support and what was actually tested |
+| [Limitations](limitations.md) | What the engine cannot see (yet), honestly |
+| [Troubleshooting](troubleshooting.md) | Install problems, empty results, cache |
+
+## Project
+
+| Page | What you'll find |
+| --- | --- |
+| [Releasing & versioning](releasing.md) | Version policy and the release checklist |
+| [Roadmap](roadmap.md) | What comes after discovery |
+| [Architecture decisions (ADRs)](adr/README.md) | Why the design is the way it is |
+| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design |

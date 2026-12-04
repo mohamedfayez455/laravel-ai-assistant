@@ -1,0 +1,82 @@
+# How it works
+
+[← Documentation](README.md)
+
+Discovery is an offline, deterministic pipeline. Nothing in it runs per HTTP request, calls an
+LLM, or executes your code.
+
+```mermaid
+flowchart LR
+  R["Route catalog\n(runtime table or static parse)"] --> C["Clusterer\nroutes → operations"]
+  I["Codebase index\n(php-parser AST of scan paths)"] --> A
+  C --> A["Analyzers"]
+  A --> M["Service-method merge"]
+  M --> S["Scoring\ncompleteness + eligibility"]
+  S --> O["Reports\nJSON · Markdown · CLI"]
+```
+
+## 1. Route catalog
+
+- **Runtime** (default): reads the booted app's route table — HTTP methods, URI, name,
+  controller, middleware (including group middleware). Reading the table never dispatches a
+  request.
+- **Static**: parses route files with php-parser. Understands verb calls, `any`, `match`,
+  `resource`/`apiResource` with `only`/`except`, groups with `prefix`/`middleware`/
+  `withoutMiddleware`/`controller`, and routes inside `if`/`else`. See its
+  [limits](limitations.md#static-route-parsing).
+
+## 2. Codebase index
+
+Every class and enum under `discovery.scan_paths` is parsed once with `nikic/php-parser`
+(v4 or v5), with names resolved. Analyzers query this index by class name. Unparseable files
+are skipped rather than failing the run.
+
+## 3. Clustering
+
+Routes become operations — one per unique controller handler — and slugs are made unique.
+See [Business operations](concepts/business-operations.md).
+
+Closure routes and routes whose controller is outside the scan paths are listed in
+`skipped_routes` with a reason.
+
+## 4. Analyzers
+
+Each analyzer only **adds** evidence; none removes another's findings, which is how conflicts
+stay visible.
+
+| Analyzer | Detects |
+| --- | --- |
+| **ParameterAnalyzer** | Route segments (`{order}`, optional `{x?}`), FormRequest `rules()` (field, type, required), primitive signature parameters; flags identity fields (`user_id`, `tenant_id`, …) |
+| **MiddlewareAnalyzer** | Authentication middleware; `can:` authorization middleware; merged entry points that disagree on authentication (conflict) |
+| **ControllerBodyAnalyzer** | Authorization calls, ownership scoping, write side effects (`save`, `create`, `update`, `delete`, `insert`, `upsert`, `DB::insert/update/delete/statement`, …), delegation to services injected through the constructor — following **one hop** into the service method |
+| **ReadWriteClassifier** | `read` / `write` / `destructive` from verbs + observed writes; `GET`-that-writes conflict |
+| **TestCoverageAnalyzer** | Existing tests under `tests/` that mention the controller, service or route name |
+
+## 5. Service-method merge
+
+Operations that provably delegate to the same service method are merged; operations on the
+same service class but a different method are flagged *related* and kept apart.
+
+## 6. Scoring
+
+Completeness and eligibility are computed from the accumulated evidence — see
+[Evidence model](concepts/evidence-model.md).
+
+## 7. Reports and cache
+
+Results are rendered as JSON, Markdown and a CLI table, and cached by a content fingerprint
+(see [the command](command.md#caching)).
+
+## Source layout
+
+```
+src/
+├── Analysis/        route providers, php-parser wrapper, codebase index
+├── Discovery/       clusterer, analyzers, engine, evaluators
+├── Domain/          BusinessOperation, Evidence, Citation, Completeness, …
+├── Reporting/       JSON, Markdown, CLI renderers
+├── Support/         cache, metrics, package version, output directories
+└── Console/         ai:discover
+```
+
+Next: [Compatibility](compatibility.md)

@@ -81,6 +81,8 @@ final class DiscoverCommandTest extends TestCase
         self::assertContains('order.list', $slugs);
         self::assertContains('profile.get', $slugs);
         self::assertFalse($json['meta']['llm_used']);
+        self::assertIsString($json['meta']['package_version']);
+        self::assertNotSame('', $json['meta']['package_version']);
     }
 
     public function test_it_reuses_cached_analysis_on_a_second_run(): void
@@ -90,5 +92,54 @@ final class DiscoverCommandTest extends TestCase
 
         self::assertSame(0, Artisan::call('ai:discover', $this->args()));
         self::assertStringContainsString('Reusing cached analysis', Artisan::output());
+    }
+
+    public function test_switching_route_source_does_not_reuse_the_other_sources_cache(): void
+    {
+        self::assertSame(0, Artisan::call('ai:discover', $this->args()));
+
+        self::assertSame(0, Artisan::call('ai:discover', ['--source' => 'static'] + $this->args()));
+        self::assertStringNotContainsString('Reusing cached analysis', Artisan::output());
+    }
+
+    public function test_route_source_defaults_to_config(): void
+    {
+        config()->set('ai-assistant.discovery.route_source', 'static');
+        $args = $this->args();
+        unset($args['--source']);
+
+        self::assertSame(0, Artisan::call('ai:discover', $args));
+        self::assertStringContainsString('routes: static', Artisan::output());
+    }
+
+    public function test_invalid_route_source_fails(): void
+    {
+        self::assertNotSame(0, Artisan::call('ai:discover', ['--source' => 'bogus'] + $this->args()));
+        self::assertStringContainsString('Invalid route source', Artisan::output());
+    }
+
+    public function test_invalid_format_fails(): void
+    {
+        self::assertNotSame(0, Artisan::call('ai:discover', ['--format' => 'pdf'] + $this->args()));
+        self::assertStringContainsString('Invalid format', Artisan::output());
+    }
+
+    public function test_cli_format_writes_no_files(): void
+    {
+        self::assertSame(0, Artisan::call('ai:discover', ['--format' => 'cli'] + $this->args()));
+        self::assertFileDoesNotExist($this->reports.'/discovery.json');
+        self::assertFileDoesNotExist($this->reports.'/discovery.md');
+    }
+
+    public function test_unwritable_report_directory_fails(): void
+    {
+        $file = $this->reports.'-not-a-dir';
+        file_put_contents($file, 'x'); // a file where a directory is expected
+
+        try {
+            self::assertNotSame(0, Artisan::call('ai:discover', ['--output' => $file.'/sub'] + $this->args()));
+        } finally {
+            @unlink($file);
+        }
     }
 }

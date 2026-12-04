@@ -31,8 +31,9 @@ final class AnalysisCache
      *
      * @param  list<string>  $dirs
      * @param  list<string>  $files
+     * @param  string  $salt  Run options that change the result (e.g. route source).
      */
-    public function fingerprint(array $dirs, array $files): string
+    public function fingerprint(array $dirs, array $files, string $salt = ''): string
     {
         $parts = [];
 
@@ -50,6 +51,7 @@ final class AnalysisCache
 
         $hash = hash_init('sha256');
         hash_update($hash, 'schema:'.self::SCHEMA."\n");
+        hash_update($hash, 'salt:'.$salt."\n");
         foreach (array_keys($parts) as $file) {
             $contents = is_file($file) ? (string) @file_get_contents($file) : '';
             hash_update($hash, $file.':'.strlen($contents).':'.md5($contents)."\n");
