@@ -14,7 +14,7 @@ use MohamedFayez\AiAssistant\Analysis\Contracts\RouteProvider;
  */
 final class RuntimeRouteProvider implements RouteProvider
 {
-    public function __construct(private readonly Router $router) {}
+    public function __construct(private Router $router) {}
 
     /**
      * @return list<RouteDefinition>

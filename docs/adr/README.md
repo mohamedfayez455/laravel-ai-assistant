@@ -9,3 +9,4 @@ Short, immutable records of significant decisions. See `0001` for the rationale.
 - [0005](0005-evidence-and-eligibility-model.md) — Categorical cited evidence; advisory eligibility; expose nothing
 - [0006](0006-storage-filesystem-only-db-agnostic.md) — Filesystem-only storage; core stays database-agnostic
 - [0007](0007-authentication-is-not-ownership.md) — Authentication ≠ ownership; Policy existence ≠ enforcement
+- [0008](0008-support-php-8-0-and-laravel-8.md) — Support PHP 8.0+ and Laravel 8+

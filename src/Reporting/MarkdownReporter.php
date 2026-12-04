@@ -8,6 +8,9 @@ use MohamedFayez\AiAssistant\Discovery\DiscoveryResult;
 use MohamedFayez\AiAssistant\Domain\BusinessOperation;
 use MohamedFayez\AiAssistant\Domain\Citation;
 use MohamedFayez\AiAssistant\Domain\Evidence;
+use MohamedFayez\AiAssistant\Domain\EvidenceCategory;
+use MohamedFayez\AiAssistant\Domain\EvidenceStrength;
+use MohamedFayez\AiAssistant\Domain\OperationKind;
 use MohamedFayez\AiAssistant\Domain\Parameter;
 
 /**
@@ -96,7 +99,7 @@ final class MarkdownReporter
         $lines = [];
         $lines[] = '### `'.$op->slug.'` — '.$op->title.($flags !== [] ? '  ('.implode(', ', $flags).')' : '');
         $lines[] = '';
-        $lines[] = '- **Kind:** '.$op->kind->label();
+        $lines[] = '- **Kind:** '.OperationKind::label($op->kind);
         $lines[] = '- **Completeness:** '.$op->completeness->score().' ('.$op->completeness->filledCount().'/6'
             .($op->completeness->missing() !== [] ? '; missing: '.implode(', ', $op->completeness->missing()) : '').')';
         $lines[] = '- **Read eligible:** '.($op->eligibility->readOk ? 'yes' : 'no').' — '.implode(' ', $op->eligibility->readReasons);
@@ -124,7 +127,7 @@ final class MarkdownReporter
         $lines[] = '**Evidence:**';
         foreach ($op->evidence as $e) {
             /** @var Evidence $e */
-            $lines[] = '- ['.$e->strength->label().'] _'.$e->category->label().'_: '.$e->statement;
+            $lines[] = '- ['.EvidenceStrength::label($e->strength).'] _'.EvidenceCategory::label($e->category).'_: '.$e->statement;
             foreach ($e->citations as $c) {
                 /** @var Citation $c */
                 $lines[] = '    - ↳ '.$c->label();

@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
+<!--
+    Kept deliberately minimal so the same file is valid for PHPUnit 9 (Laravel 8/9)
+    through PHPUnit 12 (Laravel 12/13). Avoid version-specific elements such as
+    <source>, <coverage> or cacheDirectory here.
+-->
+<phpunit bootstrap="vendor/autoload.php"
          colors="true"
-         cacheDirectory=".phpunit.cache"
+         cacheResult="false"
          failOnWarning="true"
          failOnRisky="false">
     <testsuites>
@@ -14,11 +17,6 @@
             <directory>tests/Feature</directory>
         </testsuite>
     </testsuites>
-    <source>
-        <include>
-            <directory>src</directory>
-        </include>
-    </source>
     <php>
         <env name="APP_ENV" value="testing"/>
     </php>

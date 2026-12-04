@@ -39,7 +39,7 @@ final class CliSummaryRenderer
         foreach ($result->operations as $op) {
             $rows[] = [
                 $op->slug,
-                $op->kind->value,
+                $op->kind,
                 (string) $op->completeness->score(),
                 $op->eligibility->readOk ? 'yes' : 'no',
                 $op->hasConflict() ? 'yes' : '-',

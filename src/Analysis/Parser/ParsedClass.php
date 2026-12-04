@@ -22,14 +22,14 @@ final class ParsedClass
      * @param  list<string>  $constants  Enum case / class const names.
      */
     public function __construct(
-        public readonly string $fqcn,
-        public readonly string $file,
-        public readonly string $kind,
-        public readonly ?string $extends,
-        public readonly array $implements,
-        public readonly array $methods,
-        public readonly Class_|Enum_ $node,
-        public readonly array $constants = [],
+        public string $fqcn,
+        public string $file,
+        public string $kind,
+        public ?string $extends,
+        public array $implements,
+        public array $methods,
+        public Class_|Enum_ $node,
+        public array $constants = [],
     ) {}
 
     public static function fromClassNode(Class_ $node, string $file): self

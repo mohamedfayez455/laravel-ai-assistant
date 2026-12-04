@@ -19,12 +19,12 @@ final class Parameter
      * @param  list<Citation>  $citations
      */
     public function __construct(
-        public readonly string $name,
-        public readonly ?string $type,
-        public readonly bool $required,
-        public readonly string $source,
-        public readonly bool $isIdentity = false,
-        public readonly array $citations = [],
+        public string $name,
+        public ?string $type,
+        public bool $required,
+        public string $source,
+        public bool $isIdentity = false,
+        public array $citations = [],
     ) {}
 
     /**

@@ -17,14 +17,14 @@ final class EntryPoint
      * @param  list<string>  $middleware
      */
     public function __construct(
-        public readonly string $type,
-        public readonly array $httpMethods,
-        public readonly ?string $uri,
-        public readonly ?string $name = null,
-        public readonly ?string $controllerClass = null,
-        public readonly ?string $controllerMethod = null,
-        public readonly bool $isClosure = false,
-        public readonly array $middleware = [],
+        public string $type,
+        public array $httpMethods,
+        public ?string $uri,
+        public ?string $name = null,
+        public ?string $controllerClass = null,
+        public ?string $controllerMethod = null,
+        public bool $isClosure = false,
+        public array $middleware = [],
     ) {}
 
     public function handlerKey(): ?string

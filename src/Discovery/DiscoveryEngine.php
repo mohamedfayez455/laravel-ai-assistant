@@ -28,18 +28,24 @@ final class DiscoveryEngine
     /** @var list<Analyzer> */
     private array $analyzers;
 
+    private CompletenessEvaluator $completenessEvaluator;
+
+    private EligibilityEvaluator $eligibilityEvaluator;
+
     /**
      * @param  list<Analyzer>|null  $analyzers
      */
     public function __construct(
-        private readonly RouteProvider $routeProvider,
-        private readonly CodebaseIndex $index,
-        private readonly string $basePath,
+        private RouteProvider $routeProvider,
+        private CodebaseIndex $index,
+        private string $basePath,
         ?array $analyzers = null,
-        private readonly bool $ignoreVendor = true,
-        private readonly CompletenessEvaluator $completenessEvaluator = new CompletenessEvaluator,
-        private readonly EligibilityEvaluator $eligibilityEvaluator = new EligibilityEvaluator,
+        private bool $ignoreVendor = true,
+        ?CompletenessEvaluator $completenessEvaluator = null,
+        ?EligibilityEvaluator $eligibilityEvaluator = null,
     ) {
+        $this->completenessEvaluator = $completenessEvaluator ?? new CompletenessEvaluator;
+        $this->eligibilityEvaluator = $eligibilityEvaluator ?? new EligibilityEvaluator;
         $this->analyzers = $analyzers ?? [
             new ParameterAnalyzer,
             new MiddlewareAnalyzer,
@@ -222,7 +228,7 @@ final class DiscoveryEngine
         $result = [];
 
         foreach ($evidence as $item) {
-            $key = $item->category->value.'|'.$item->strength->value.'|'.$item->statement;
+            $key = $item->category.'|'.$item->strength.'|'.$item->statement;
 
             if (! isset($seen[$key])) {
                 $seen[$key] = true;
@@ -253,7 +259,7 @@ final class DiscoveryEngine
         return array_values($operations);
     }
 
-    private function kindRank(OperationKind $kind): int
+    private function kindRank(string $kind): int
     {
         return match ($kind) {
             OperationKind::Destructive => 4,

@@ -31,7 +31,7 @@ final class EligibilityEvaluator
         // READ eligibility.
         $readReasons = [];
         if ($draft->kind !== OperationKind::Read) {
-            $readReasons[] = 'Not classified as a read operation (kind: '.$draft->kind->value.').';
+            $readReasons[] = 'Not classified as a read operation (kind: '.$draft->kind.').';
         }
         if (! $ownershipKnown) {
             $readReasons[] = 'No strong ownership scoping evidence — cannot confirm it only returns the caller\'s own data.';
@@ -46,7 +46,7 @@ final class EligibilityEvaluator
 
         // WRITE eligibility (strict).
         $writeReasons = [];
-        if (! $draft->kind->isWrite()) {
+        if (! OperationKind::isWrite($draft->kind)) {
             $writeReasons[] = 'Not a write/destructive operation.';
         }
         if (! $ownershipKnown) {
@@ -81,7 +81,7 @@ final class EligibilityEvaluator
     }
 
     /** Strong or verified evidence present in the category. */
-    private function strong(OperationDraft $draft, EvidenceCategory $category): bool
+    private function strong(OperationDraft $draft, string $category): bool
     {
         foreach ($draft->evidenceInCategory($category) as $evidence) {
             if (in_array($evidence->strength, [EvidenceStrength::VerifiedFact, EvidenceStrength::StrongInference], true)) {
@@ -93,7 +93,7 @@ final class EligibilityEvaluator
     }
 
     /** Any Unknown or Conflict evidence present in the category (a doubt we must not mask). */
-    private function doubtful(OperationDraft $draft, EvidenceCategory $category): bool
+    private function doubtful(OperationDraft $draft, string $category): bool
     {
         foreach ($draft->evidenceInCategory($category) as $evidence) {
             if ($evidence->isUnknown() || $evidence->isConflict()) {

@@ -15,13 +15,13 @@ final class RouteDefinition
      * @param  list<string>  $middleware
      */
     public function __construct(
-        public readonly array $httpMethods,
-        public readonly string $uri,
-        public readonly ?string $name,
-        public readonly ?string $controllerClass,
-        public readonly ?string $controllerMethod,
-        public readonly bool $isClosure,
-        public readonly array $middleware,
+        public array $httpMethods,
+        public string $uri,
+        public ?string $name,
+        public ?string $controllerClass,
+        public ?string $controllerMethod,
+        public bool $isClosure,
+        public array $middleware,
     ) {}
 
     public function handlerKey(): ?string

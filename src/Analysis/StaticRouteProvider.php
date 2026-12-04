@@ -42,14 +42,18 @@ final class StaticRouteProvider implements RouteProvider
     /** @var list<RouteDefinition> */
     private array $routes = [];
 
+    private FileParser $parser;
+
     /**
      * @param  list<string>  $routeFiles  Relative to base path.
      */
     public function __construct(
-        private readonly string $basePath,
-        private readonly array $routeFiles,
-        private readonly FileParser $parser = new FileParser,
-    ) {}
+        private string $basePath,
+        private array $routeFiles,
+        ?FileParser $parser = null,
+    ) {
+        $this->parser = $parser ?? new FileParser;
+    }
 
     /**
      * @return list<RouteDefinition>

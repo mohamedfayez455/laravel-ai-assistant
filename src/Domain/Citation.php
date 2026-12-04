@@ -18,11 +18,11 @@ final class Citation
      * @param  int|null  $lineEnd  1-based end line, when available.
      */
     public function __construct(
-        public readonly string $file,
-        public readonly ?string $class = null,
-        public readonly ?string $method = null,
-        public readonly ?int $lineStart = null,
-        public readonly ?int $lineEnd = null,
+        public string $file,
+        public ?string $class = null,
+        public ?string $method = null,
+        public ?int $lineStart = null,
+        public ?int $lineEnd = null,
     ) {}
 
     public function label(): string

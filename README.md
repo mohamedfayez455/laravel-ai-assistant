@@ -8,7 +8,7 @@
 > This is **not** a chatbot, an agent runtime, or production-ready. It is the foundation: prove
 > we can understand a real Laravel app's operations before building anything on top.
 
-[![tests](https://img.shields.io/badge/tests-23%20passing-brightgreen)](#testing)
+[![tests](https://img.shields.io/badge/tests-38%20passing-brightgreen)](#testing)
 
 ---
 
@@ -142,13 +142,26 @@ an actual `authorize()`/`Gate`/`can()` call or `can:` middleware on the path.
 
 | | |
 | --- | --- |
-| PHP | `^8.1` (requires `ext-tokenizer`, `ext-json`) |
-| Laravel | 10, 11, 12 (`illuminate/*` `^10\|^11\|^12`) |
-| Parser | `nikic/php-parser` `^5.0` |
-| **Tested on** | **PHP 8.2 + Laravel 12** (via `orchestra/testbench`) |
+| PHP | `^8.0` — 8.0 through 8.5 (requires `ext-tokenizer`, `ext-json`) |
+| Laravel | 8 through 13 (`illuminate/*` `^8\|^9\|^10\|^11\|^12\|^13`) |
+| Parser | `nikic/php-parser` `^4.15\|^5.0` (v4 is common in Laravel 8/9 apps) |
 
-Declared support for Laravel 10/11 is by constraint; CI across all three is planned. We do not
-claim support for versions we have not run.
+Full test suite run locally (Testbench + real dependency resolution per combination):
+
+| PHP | Laravel | php-parser | PHPUnit | Result |
+| --- | --- | --- | --- | --- |
+| 8.2 | 8.83 | 5.10 | 9.6 | ✅ |
+| 8.2 | 9.52 | 5.10 | 9.6 | ✅ |
+| 8.2 | 9.52 | **4.19** | 9.6 | ✅ |
+| 8.2 | 12.75 | 5.10 | 11.5 | ✅ |
+| 8.5 | 12.75 | 5.10 | 12.5 | ✅ |
+| 8.5 | 13.45 | 5.10 | 12.5 | ✅ |
+
+PHP 8.0, 8.1, 8.3 and 8.4 are covered by the GitHub Actions matrix (PHP 8.0–8.5 × Laravel
+8–13); all sources also parse cleanly in PHP 8.0 mode. A combination counts as supported only
+once it passes. Note that Composer 2.9+ blocks resolving Laravel 8–11 for *new* installs because
+of published security advisories on those releases; installing this package into a project that
+already has them locked works normally.
 
 ## Known limitations
 
@@ -184,9 +197,10 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-23 tests, 116 assertions. Accuracy is measured as operation-level **precision/recall against
+38 tests, 147 assertions. Accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for two deliberately different fixtures — `CleanShop` (modern) and
-`LegacyShop` (messy, with an IDOR gap and a GET-that-writes conflict). Current fixtures:
+`LegacyShop` (messy, with an IDOR gap and a GET-that-writes conflict); `TrickyShop` holds
+false-positive traps the engine must not fall for. Current fixtures:
 precision = recall = 1.0. These numbers are measured, not claimed, and prove the approach on
 these fixtures only — not on every Laravel app.
 

@@ -18,9 +18,9 @@ final class DiscoveryResult
      * @param  array<string, mixed>  $meta
      */
     public function __construct(
-        public readonly array $operations,
-        public readonly array $skippedRoutes,
-        public readonly array $meta = [],
+        public array $operations,
+        public array $skippedRoutes,
+        public array $meta = [],
     ) {}
 
     /**
@@ -35,7 +35,7 @@ final class DiscoveryResult
         $scoreSum = 0.0;
 
         foreach ($this->operations as $op) {
-            $byKind[$op->kind->value] = ($byKind[$op->kind->value] ?? 0) + 1;
+            $byKind[$op->kind] = ($byKind[$op->kind] ?? 0) + 1;
             $withConflict += $op->hasConflict() ? 1 : 0;
             $readOk += $op->eligibility->readOk ? 1 : 0;
             $writeOk += $op->eligibility->writeOk ? 1 : 0;

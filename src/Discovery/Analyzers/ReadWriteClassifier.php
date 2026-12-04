@@ -41,7 +41,7 @@ final class ReadWriteClassifier implements Analyzer
 
         $draft->addEvidence(Evidence::fact(
             EvidenceCategory::ReadWrite,
-            'Classified as '.$draft->kind->label().' (verbs: '.implode('|', $verbs).($draft->writesData ? '; writes detected' : '; no writes detected').').',
+            'Classified as '.OperationKind::label($draft->kind).' (verbs: '.implode('|', $verbs).($draft->writesData ? '; writes detected' : '; no writes detected').').',
             [$citation],
         ));
 

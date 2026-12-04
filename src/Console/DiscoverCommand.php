@@ -16,6 +16,7 @@ use MohamedFayez\AiAssistant\Reporting\CliSummaryRenderer;
 use MohamedFayez\AiAssistant\Reporting\JsonReporter;
 use MohamedFayez\AiAssistant\Reporting\MarkdownReporter;
 use MohamedFayez\AiAssistant\Support\AnalysisCache;
+use MohamedFayez\AiAssistant\Support\OutputDirectory;
 
 /**
  * `php artisan ai:discover` — analyze the current application and emit a
@@ -41,7 +42,7 @@ final class DiscoverCommand extends Command
         $basePath = $this->resolveBasePath();
         $scanPaths = $this->resolveScanPaths($basePath);
 
-        $this->components->info('Analyzing: '.$basePath);
+        $this->info('Analyzing: '.$basePath);
 
         $cache = new AnalysisCache((string) config('ai-assistant.storage.cache_path', $basePath.'/storage/ai-assistant/cache'));
         $cacheEnabled = (bool) config('ai-assistant.storage.cache_enabled', true) && ! $this->option('fresh');
@@ -107,7 +108,7 @@ final class DiscoverCommand extends Command
                 $renderer->rows($result),
             );
         } else {
-            $this->components->warn('No candidate operations found. Check scan paths and that routes map to controllers in those paths.');
+            $this->warn('No candidate operations found. Check scan paths and that routes map to controllers in those paths.');
         }
     }
 
@@ -118,10 +119,13 @@ final class DiscoverCommand extends Command
         }
 
         $format = (string) $this->option('format');
-        $dir = (string) ($this->option('output') ?: config('ai-assistant.storage.reports_path', getcwd().'/ai-assistant-reports'));
+        $explicit = (string) $this->option('output');
+        $dir = $explicit !== '' ? $explicit : (string) config('ai-assistant.storage.reports_path', getcwd().'/ai-assistant-reports');
 
-        if (! is_dir($dir) && ! @mkdir($dir, 0o755, true) && ! is_dir($dir)) {
-            $this->components->error('Could not create report directory: '.$dir);
+        // Only git-ignore directories we create under the default storage path,
+        // never a directory the user pointed us at explicitly.
+        if (! OutputDirectory::ensure($dir, $explicit === '')) {
+            $this->error('Could not create report directory: '.$dir);
 
             return;
         }
@@ -129,13 +133,13 @@ final class DiscoverCommand extends Command
         if (in_array($format, ['all', 'json'], true)) {
             $path = rtrim($dir, '/').'/discovery.json';
             file_put_contents($path, (new JsonReporter)->render($result));
-            $this->components->twoColumnDetail('JSON report', $path);
+            $this->line('  JSON report: '.$path);
         }
 
         if (in_array($format, ['all', 'markdown'], true)) {
             $path = rtrim($dir, '/').'/discovery.md';
             file_put_contents($path, (new MarkdownReporter)->render($result));
-            $this->components->twoColumnDetail('Markdown report', $path);
+            $this->line('  Markdown report: '.$path);
         }
     }
 

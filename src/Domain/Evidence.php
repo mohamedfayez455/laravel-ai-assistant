@@ -14,11 +14,19 @@ final class Evidence
      * @param  list<Citation>  $citations
      */
     public function __construct(
-        public readonly EvidenceCategory $category,
-        public readonly EvidenceStrength $strength,
-        public readonly string $statement,
-        public readonly array $citations = [],
+        public string $category,
+        public string $strength,
+        public string $statement,
+        public array $citations = [],
     ) {
+        // Without native enums (PHP 8.0 support), validate the vocabulary here.
+        if (! EvidenceCategory::isValid($category)) {
+            throw new \InvalidArgumentException("Unknown evidence category: {$category}");
+        }
+        if (! EvidenceStrength::isValid($strength)) {
+            throw new \InvalidArgumentException("Unknown evidence strength: {$strength}");
+        }
+
         // Invariant: anything other than Unknown must be grounded in a source.
         if ($strength !== EvidenceStrength::Unknown && $citations === []) {
             throw new \InvalidArgumentException(
@@ -30,7 +38,7 @@ final class Evidence
     /**
      * @param  list<Citation>  $citations
      */
-    public static function fact(EvidenceCategory $category, string $statement, array $citations = []): self
+    public static function fact(string $category, string $statement, array $citations = []): self
     {
         return new self($category, EvidenceStrength::VerifiedFact, $statement, $citations);
     }
@@ -38,7 +46,7 @@ final class Evidence
     /**
      * @param  list<Citation>  $citations
      */
-    public static function strong(EvidenceCategory $category, string $statement, array $citations = []): self
+    public static function strong(string $category, string $statement, array $citations = []): self
     {
         return new self($category, EvidenceStrength::StrongInference, $statement, $citations);
     }
@@ -46,12 +54,12 @@ final class Evidence
     /**
      * @param  list<Citation>  $citations
      */
-    public static function weak(EvidenceCategory $category, string $statement, array $citations = []): self
+    public static function weak(string $category, string $statement, array $citations = []): self
     {
         return new self($category, EvidenceStrength::WeakInference, $statement, $citations);
     }
 
-    public static function unknown(EvidenceCategory $category, string $statement): self
+    public static function unknown(string $category, string $statement): self
     {
         return new self($category, EvidenceStrength::Unknown, $statement, []);
     }
@@ -59,7 +67,7 @@ final class Evidence
     /**
      * @param  list<Citation>  $citations
      */
-    public static function conflict(EvidenceCategory $category, string $statement, array $citations = []): self
+    public static function conflict(string $category, string $statement, array $citations = []): self
     {
         return new self($category, EvidenceStrength::Conflict, $statement, $citations);
     }
@@ -80,8 +88,8 @@ final class Evidence
     public function toArray(): array
     {
         return [
-            'category' => $this->category->value,
-            'strength' => $this->strength->value,
+            'category' => $this->category,
+            'strength' => $this->strength,
             'statement' => $this->statement,
             'citations' => array_map(static fn (Citation $c): array => $c->toArray(), $this->citations),
         ];

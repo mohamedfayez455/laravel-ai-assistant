@@ -16,10 +16,10 @@ final class Eligibility
      * @param  list<string>  $writeReasons
      */
     public function __construct(
-        public readonly bool $readOk,
-        public readonly bool $writeOk,
-        public readonly array $readReasons = [],
-        public readonly array $writeReasons = [],
+        public bool $readOk,
+        public bool $writeOk,
+        public array $readReasons = [],
+        public array $writeReasons = [],
     ) {}
 
     /**
