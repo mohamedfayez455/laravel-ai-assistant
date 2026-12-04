@@ -7,7 +7,6 @@ namespace MohamedFayez\AiAssistant\Discovery;
 use MohamedFayez\AiAssistant\Analysis\RouteDefinition;
 use MohamedFayez\AiAssistant\Domain\EntryPoint;
 use MohamedFayez\AiAssistant\Domain\Evidence;
-use MohamedFayez\AiAssistant\Domain\EvidenceCategory;
 use MohamedFayez\AiAssistant\Domain\OperationKind;
 use MohamedFayez\AiAssistant\Domain\Parameter;
 
@@ -17,7 +16,7 @@ use MohamedFayez\AiAssistant\Domain\Parameter;
  */
 final class OperationDraft
 {
-    public OperationKind $kind = OperationKind::Unknown;
+    public string $kind = OperationKind::Unknown;
 
     public ?string $title = null;
 
@@ -78,7 +77,7 @@ final class OperationDraft
     /**
      * @return list<Evidence>
      */
-    public function evidenceInCategory(EvidenceCategory $category): array
+    public function evidenceInCategory(string $category): array
     {
         return array_values(array_filter(
             $this->evidence,

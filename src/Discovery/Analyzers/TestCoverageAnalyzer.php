@@ -24,7 +24,7 @@ final class TestCoverageAnalyzer implements Analyzer
     /**
      * @param  list<string>  $testDirs  Directories (relative to base path) to scan.
      */
-    public function __construct(private readonly array $testDirs = ['tests']) {}
+    public function __construct(private array $testDirs = ['tests']) {}
 
     public function analyze(OperationDraft $draft, AnalysisContext $context): void
     {

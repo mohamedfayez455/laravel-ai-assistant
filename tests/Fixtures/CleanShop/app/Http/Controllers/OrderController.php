@@ -10,7 +10,7 @@ use Fixtures\CleanShop\Services\OrderService;
 
 class OrderController extends Controller
 {
-    public function __construct(private readonly OrderService $orders) {}
+    public function __construct(private OrderService $orders) {}
 
     // Ground truth: read, ownership-scoped (user's own orders).
     public function index()

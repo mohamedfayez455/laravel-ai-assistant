@@ -18,11 +18,11 @@ final class OperationMetrics
      * @param  list<string>  $extra
      */
     public function __construct(
-        public readonly float $precision,
-        public readonly float $recall,
-        public readonly array $matched,
-        public readonly array $missed,
-        public readonly array $extra,
+        public float $precision,
+        public float $recall,
+        public array $matched,
+        public array $missed,
+        public array $extra,
     ) {}
 
     /**

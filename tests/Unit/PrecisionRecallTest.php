@@ -30,6 +30,10 @@ final class PrecisionRecallTest extends TestCase
     }
 
     /**
+     * The annotation serves PHPUnit 9; the attribute serves PHPUnit 10+.
+     *
+     * @dataProvider fixtures
+     *
      * @param  list<string>  $routeFiles
      */
     #[DataProvider('fixtures')]
@@ -54,6 +58,8 @@ final class PrecisionRecallTest extends TestCase
     }
 
     /**
+     * @dataProvider fixtures
+     *
      * @param  list<string>  $routeFiles
      */
     #[DataProvider('fixtures')]
@@ -68,7 +74,7 @@ final class PrecisionRecallTest extends TestCase
 
             $op = $this->operation($result, $slug);
             self::assertNotNull($op, "Expected operation {$slug} not found");
-            self::assertSame($expectations['kind'], $op->kind->value, "kind mismatch for {$slug}");
+            self::assertSame($expectations['kind'], $op->kind, "kind mismatch for {$slug}");
         }
     }
 }

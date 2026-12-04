@@ -12,7 +12,7 @@ use MohamedFayez\AiAssistant\Analysis\CodebaseIndex;
 final class AnalysisContext
 {
     public function __construct(
-        public readonly CodebaseIndex $index,
-        public readonly string $basePath,
+        public CodebaseIndex $index,
+        public string $basePath,
     ) {}
 }

@@ -23,11 +23,17 @@ use PhpParser\ParserFactory;
  */
 final class FileParser
 {
-    private readonly Parser $parser;
+    private Parser $parser;
 
     public function __construct()
     {
-        $this->parser = (new ParserFactory)->createForHostVersion();
+        $factory = new ParserFactory;
+
+        // nikic/php-parser ^5 exposes createForHostVersion(); ^4 (common in
+        // Laravel 8/9 apps via psy/psysh) only has create(PREFER_PHP7).
+        $this->parser = method_exists($factory, 'createForHostVersion')
+            ? $factory->createForHostVersion()
+            : $factory->create(ParserFactory::PREFER_PHP7);
     }
 
     /**

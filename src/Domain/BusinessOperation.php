@@ -20,22 +20,22 @@ final class BusinessOperation
      * @param  list<string>  $groupingNotes  Why routes were (or were not) merged.
      */
     public function __construct(
-        public readonly string $slug,
-        public readonly string $title,
-        public readonly ?string $description,
-        public readonly OperationKind $kind,
-        public readonly array $entryPoints,
-        public readonly array $parameters,
-        public readonly array $evidence,
-        public readonly Completeness $completeness,
-        public readonly Eligibility $eligibility,
-        public readonly array $groupingNotes = [],
+        public string $slug,
+        public string $title,
+        public ?string $description,
+        public string $kind,
+        public array $entryPoints,
+        public array $parameters,
+        public array $evidence,
+        public Completeness $completeness,
+        public Eligibility $eligibility,
+        public array $groupingNotes = [],
     ) {}
 
     /**
      * @return list<Evidence>
      */
-    public function evidenceByCategory(EvidenceCategory $category): array
+    public function evidenceByCategory(string $category): array
     {
         return array_values(array_filter(
             $this->evidence,
@@ -73,7 +73,7 @@ final class BusinessOperation
             'slug' => $this->slug,
             'title' => $this->title,
             'description' => $this->description,
-            'kind' => $this->kind->value,
+            'kind' => $this->kind,
             'entry_points' => array_map(static fn (EntryPoint $e): array => $e->toArray(), $this->entryPoints),
             'parameters' => array_map(static fn (Parameter $p): array => $p->toArray(), $this->parameters),
             'evidence' => array_map(static fn (Evidence $e): array => $e->toArray(), $this->evidence),

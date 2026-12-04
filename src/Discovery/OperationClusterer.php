@@ -35,8 +35,8 @@ final class OperationClusterer
     private array $skipped = [];
 
     public function __construct(
-        private readonly CodebaseIndex $index,
-        private readonly bool $ignoreVendor = true,
+        private CodebaseIndex $index,
+        private bool $ignoreVendor = true,
     ) {}
 
     /**
@@ -71,11 +71,101 @@ final class OperationClusterer
             $draft->entryPoints[] = $this->entryPoint($route);
         }
 
+        $this->disambiguateSlugs(array_values($drafts));
+
         foreach ($drafts as $handler => $draft) {
+            $draft->title = $this->headline($draft->slug);
+            $draft->description = $this->description($draft->routes[0], $draft->title);
             $this->recordEntryPointEvidence($draft, $handler);
         }
 
         return array_values($drafts);
+    }
+
+    /**
+     * Slugs are derived from the controller's short name, so two controllers
+     * with the same name in different namespaces (Admin\HomeController vs
+     * Site\HomeController) would collide. Qualify colliding slugs with the
+     * shortest namespace suffix that makes them unique; fall back to the raw
+     * method name (same controller, aliased actions), then to a numeric suffix.
+     *
+     * @param  list<OperationDraft>  $drafts
+     */
+    private function disambiguateSlugs(array $drafts): void
+    {
+        /** @var array<string, list<OperationDraft>> $bySlug */
+        $bySlug = [];
+        foreach ($drafts as $draft) {
+            $bySlug[$draft->slug][] = $draft;
+        }
+
+        foreach ($bySlug as $slug => $group) {
+            if (count($group) < 2) {
+                continue;
+            }
+
+            $segments = array_map(
+                fn (OperationDraft $d): array => $this->namespaceSegments($d->routes[0]->controllerClass ?? ''),
+                $group,
+            );
+            $maxDepth = max(array_map('count', $segments));
+            $qualifiers = null;
+
+            for ($depth = 1; $depth <= $maxDepth; $depth++) {
+                $candidates = array_map(
+                    static fn (array $s): string => implode('.', array_map(
+                        static fn (string $part): string => Str::snake($part),
+                        array_slice($s, -$depth),
+                    )),
+                    $segments,
+                );
+
+                if (count(array_unique($candidates)) === count($candidates)) {
+                    $qualifiers = $candidates;
+
+                    break;
+                }
+            }
+
+            foreach ($group as $i => $draft) {
+                if ($qualifiers !== null && $qualifiers[$i] !== '') {
+                    $draft->slug = $qualifiers[$i].'.'.$slug;
+                    $draft->addGroupingNote("Slug qualified with namespace '{$qualifiers[$i]}' — another controller with the same name exists.");
+                } else {
+                    // Same namespace: distinguish by the raw controller method.
+                    $draft->slug = $this->resourceOf($draft->routes[0]).'.'.Str::snake((string) $draft->routes[0]->controllerMethod);
+                }
+            }
+        }
+
+        // Final guarantee: globally unique slugs.
+        $seen = [];
+        foreach ($drafts as $draft) {
+            $base = $draft->slug;
+            $n = 2;
+            while (isset($seen[$draft->slug])) {
+                $draft->slug = $base.'-'.$n++;
+            }
+            $seen[$draft->slug] = true;
+        }
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function namespaceSegments(string $fqcn): array
+    {
+        $parts = explode('\\', ltrim($fqcn, '\\'));
+        array_pop($parts); // drop the class name
+
+        return array_values(array_filter($parts, static fn (string $p): bool => $p !== ''));
+    }
+
+    private function headline(string $slug): string
+    {
+        $words = preg_split('/[\s._-]+/', $slug, -1, PREG_SPLIT_NO_EMPTY) ?: [$slug];
+
+        return implode(' ', array_map(static fn (string $w): string => ucfirst($w), $words));
     }
 
     /**
@@ -88,12 +178,8 @@ final class OperationClusterer
 
     private function newDraft(RouteDefinition $route): OperationDraft
     {
-        $slug = $this->slugFor($route);
-        $draft = new OperationDraft($slug);
-        $draft->title = Str::headline(str_replace(['.', '-', '_'], ' ', $slug));
-        $draft->description = $this->description($route, $draft->title);
-
-        return $draft;
+        // Title/description are set after slug disambiguation in cluster().
+        return new OperationDraft($this->slugFor($route));
     }
 
     private function recordEntryPointEvidence(OperationDraft $draft, string $handler): void
@@ -142,21 +228,30 @@ final class OperationClusterer
 
     private function slugFor(RouteDefinition $route): string
     {
-        $short = Str::of($route->controllerClass ?? 'operation')
-            ->afterLast('\\')
-            ->replaceLast('Controller', '')
-            ->toString();
-        $resource = Str::snake($short !== '' ? $short : 'operation');
-
+        $resource = $this->resourceOf($route);
         $method = $route->controllerMethod ?? 'invoke';
 
         if ($method === '__invoke') {
-            return Str::slug(Str::snake($short !== '' ? $short : 'operation'), '-');
+            return Str::slug($resource, '-');
         }
 
         $action = self::ACTION_ALIASES[$method] ?? Str::snake($method);
 
         return $resource.'.'.$action;
+    }
+
+    /** Controller short name without the "Controller" suffix, snake_cased. */
+    private function resourceOf(RouteDefinition $route): string
+    {
+        $class = $route->controllerClass ?? 'operation';
+        $pos = strrpos($class, '\\');
+        $short = $pos === false ? $class : substr($class, $pos + 1);
+
+        if (str_ends_with($short, 'Controller') && $short !== 'Controller') {
+            $short = substr($short, 0, -strlen('Controller'));
+        }
+
+        return Str::snake($short !== '' ? $short : 'operation');
     }
 
     private function description(RouteDefinition $route, ?string $title): string

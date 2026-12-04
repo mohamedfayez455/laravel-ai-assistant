@@ -30,7 +30,7 @@ final class CompletenessEvaluator
         );
     }
 
-    private function known(OperationDraft $draft, EvidenceCategory $category): bool
+    private function known(OperationDraft $draft, string $category): bool
     {
         foreach ($draft->evidenceInCategory($category) as $evidence) {
             if (! $evidence->isUnknown()) {
@@ -41,7 +41,7 @@ final class CompletenessEvaluator
         return false;
     }
 
-    private function strong(OperationDraft $draft, EvidenceCategory $category): bool
+    private function strong(OperationDraft $draft, string $category): bool
     {
         foreach ($draft->evidenceInCategory($category) as $evidence) {
             if (in_array($evidence->strength, [EvidenceStrength::VerifiedFact, EvidenceStrength::StrongInference], true)) {

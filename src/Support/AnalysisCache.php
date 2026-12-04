@@ -17,7 +17,7 @@ use MohamedFayez\AiAssistant\Discovery\DiscoveryResult;
  */
 final class AnalysisCache
 {
-    public function __construct(private readonly string $cacheDir) {}
+    public function __construct(private string $cacheDir) {}
 
     /**
      * Fingerprint the given files (and directories, scanned for *.php) by content.
@@ -70,7 +70,7 @@ final class AnalysisCache
 
     public function store(string $fingerprint, DiscoveryResult $result): void
     {
-        if (! is_dir($this->cacheDir) && ! @mkdir($this->cacheDir, 0o755, true) && ! is_dir($this->cacheDir)) {
+        if (! OutputDirectory::ensure($this->cacheDir)) {
             return;
         }
 

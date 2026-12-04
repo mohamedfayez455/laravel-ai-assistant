@@ -12,12 +12,12 @@ namespace MohamedFayez\AiAssistant\Domain;
 final class Completeness
 {
     public function __construct(
-        public readonly bool $entry,
-        public readonly bool $params,
-        public readonly bool $authz,
-        public readonly bool $ownership,
-        public readonly bool $risk,
-        public readonly bool $tests,
+        public bool $entry,
+        public bool $params,
+        public bool $authz,
+        public bool $ownership,
+        public bool $risk,
+        public bool $tests,
     ) {}
 
     /**
