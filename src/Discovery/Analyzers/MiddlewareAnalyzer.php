@@ -25,13 +25,8 @@ final class MiddlewareAnalyzer implements Analyzer
 
     public function analyze(OperationDraft $draft, AnalysisContext $context): void
     {
-        $authState = [];
-
         foreach ($draft->entryPoints as $entry) {
-            $hasAuth = $this->hasAuth($entry->middleware);
-            $authState[$this->entryKey($entry)] = $hasAuth;
-
-            if ($hasAuth) {
+            if ($this->hasAuth($entry->middleware)) {
                 $draft->addEvidence(Evidence::fact(
                     EvidenceCategory::Authentication,
                     'Route requires authentication (middleware: '.implode(', ', $this->authMiddleware($entry->middleware)).'). Authentication only — not proof of ownership.',
@@ -58,14 +53,23 @@ final class MiddlewareAnalyzer implements Analyzer
             ));
         }
 
-        $this->detectAuthConflict($draft, $authState);
+        $this->detectAuthConflict($draft);
     }
 
     /**
-     * @param  array<string, bool>  $authState
+     * Flag entry points of one draft that disagree on authentication. Public so
+     * the engine can re-run it after merging drafts (per-draft analysis cannot
+     * see a protected/open mismatch that only appears once routes are merged).
      */
-    private function detectAuthConflict(OperationDraft $draft, array $authState): void
+    public function detectAuthConflict(OperationDraft $draft): void
     {
+        $authState = [];
+        $citations = [];
+        foreach ($draft->entryPoints as $entry) {
+            $authState[$this->entryKey($entry)] = $this->hasAuth($entry->middleware);
+            $citations[] = new Citation(file: 'route', method: $entry->handlerKey());
+        }
+
         if (count($authState) < 2) {
             return;
         }
@@ -79,7 +83,7 @@ final class MiddlewareAnalyzer implements Analyzer
             $draft->addEvidence(Evidence::conflict(
                 EvidenceCategory::Authentication,
                 'Merged entry points disagree on authentication: protected ['.implode(', ', $protectedKeys).'] vs open ['.implode(', ', $openKeys).']. Review before treating as one operation.',
-                [new Citation(file: 'route')],
+                $citations,
             ));
         }
     }

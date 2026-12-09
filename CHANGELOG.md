@@ -10,6 +10,29 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-09
+
+### Fixed
+- **Authentication conflicts were lost when operations merged.** Two routes delegating to the
+  same service method (e.g. a protected web route and an open API route) merged into one
+  operation with no conflict, so it could look eligible. The merged operation is now re-checked
+  and carries exactly one authentication conflict citing every entry point.
+- Merging operations dropped the "destructive write" signal of the merged-in drafts.
+- `--source=static` resource routes now match Laravel: wildcards use the singular resource name
+  (`orders/{order}`, nested `photos/{photo}/comments/{comment}`) instead of a hard-coded `{id}`,
+  and `update` registers `PUT` and `PATCH`. `->parameters()`, `->parameter()`, `->names()` and
+  `->shallow()` are honoured.
+- `--source=static` no longer drops routes silently: routes with a non-literal URI, verb list or
+  resource name now appear in `skipped_routes` with a reason (a non-literal `Route::match()`
+  verb list used to fall back to `GET`).
+- The analysis cache now notices changes to the host app's `tests/` directory (used by the
+  test-coverage signal) and to `ignore_vendor`, `scan_paths`, `route_files` and the base path.
+  Previously editing a test or toggling `ignore_vendor` could reuse a stale result.
+
+### Removed
+- Internal: the `OperationKind::ADMIN` constant. No analyzer ever produced it and it never
+  appeared in a report.
+
 ## [0.2.0] - 2026-12-04
 
 ### Added
@@ -59,6 +82,7 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/releases/tag/v0.1.0

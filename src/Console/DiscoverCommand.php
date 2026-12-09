@@ -10,6 +10,7 @@ use MohamedFayez\AiAssistant\Analysis\CodebaseIndex;
 use MohamedFayez\AiAssistant\Analysis\Contracts\RouteProvider;
 use MohamedFayez\AiAssistant\Analysis\RuntimeRouteProvider;
 use MohamedFayez\AiAssistant\Analysis\StaticRouteProvider;
+use MohamedFayez\AiAssistant\Discovery\Analyzers\TestCoverageAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\DiscoveryEngine;
 use MohamedFayez\AiAssistant\Discovery\DiscoveryResult;
 use MohamedFayez\AiAssistant\Reporting\CliSummaryRenderer;
@@ -62,7 +63,18 @@ final class DiscoverCommand extends Command
 
         $cache = new AnalysisCache((string) config('ai-assistant.storage.cache_path', $basePath.'/storage/ai-assistant/cache'));
         $cacheEnabled = (bool) config('ai-assistant.storage.cache_enabled', true) && ! $this->option('fresh');
-        $fingerprint = $cache->fingerprint($scanPaths, $this->routeFilePaths($basePath), 'source:'.$source);
+        $fingerprint = $cache->fingerprint(
+            // The test-coverage analyzer reads the host app's tests/ directory.
+            array_merge($scanPaths, array_map(static fn (string $d): string => $basePath.'/'.$d, TestCoverageAnalyzer::DEFAULT_DIRS)),
+            $this->routeFilePaths($basePath),
+            implode('|', [
+                'source:'.$source,
+                'base:'.$basePath,
+                'ignore_vendor:'.((bool) config('ai-assistant.discovery.ignore_vendor', true) ? '1' : '0'),
+                'scan_paths:'.implode(',', array_map('strval', (array) config('ai-assistant.discovery.scan_paths', ['app']))),
+                'route_files:'.implode(',', array_map('strval', (array) config('ai-assistant.discovery.route_files', ['routes/web.php', 'routes/api.php']))),
+            ]),
+        );
 
         $result = $cacheEnabled ? $cache->load($fingerprint) : null;
 
@@ -72,14 +84,19 @@ final class DiscoverCommand extends Command
             $index = CodebaseIndex::build($basePath, $scanPaths);
             $this->line('  Indexed '.$index->count().' class(es) from '.implode(', ', (array) config('ai-assistant.discovery.scan_paths', ['app'])));
 
+            $provider = $this->routeProvider($basePath, $source);
             $engine = new DiscoveryEngine(
-                routeProvider: $this->routeProvider($basePath, $source),
+                routeProvider: $provider,
                 index: $index,
                 basePath: $basePath,
                 ignoreVendor: (bool) config('ai-assistant.discovery.ignore_vendor', true),
             );
 
             $result = $engine->discover();
+
+            if ($provider instanceof StaticRouteProvider) {
+                $result->skippedRoutes = array_merge($result->skippedRoutes, $provider->skipped());
+            }
 
             if ((bool) config('ai-assistant.storage.cache_enabled', true)) {
                 $cache->store($fingerprint, $result);

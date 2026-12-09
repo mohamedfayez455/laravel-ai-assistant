@@ -20,11 +20,9 @@ final class OperationKind
 
     public const Destructive = 'destructive';
 
-    public const Admin = 'admin';
-
     public const Unknown = 'unknown';
 
-    public const ALL = [self::Read, self::Write, self::Destructive, self::Admin, self::Unknown];
+    public const ALL = [self::Read, self::Write, self::Destructive, self::Unknown];
 
     public static function isValid(string $kind): bool
     {

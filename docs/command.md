@@ -62,7 +62,9 @@ php artisan ai:discover --fresh
 ## Caching
 
 Results are cached under `storage.cache_path`, keyed by a fingerprint of every scanned PHP file,
-the route files, the route source and the package's cache schema version. A second run on
+the route files, the host app's `tests/` files, the route source, the discovery options that
+affect the result (`base_path`, `scan_paths`, `route_files`, `ignore_vendor`) and the package's
+cache schema version. A second run on
 unchanged code prints `Reusing cached analysis` and returns instantly. See
 [Configuration](configuration.md#storage) to relocate or disable the cache.
 

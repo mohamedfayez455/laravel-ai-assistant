@@ -102,6 +102,37 @@ final class DiscoverCommandTest extends TestCase
         self::assertStringNotContainsString('Reusing cached analysis', Artisan::output());
     }
 
+    public function test_toggling_ignore_vendor_invalidates_the_cache(): void
+    {
+        self::assertSame(0, Artisan::call('ai:discover', $this->args()));
+
+        config()->set('ai-assistant.discovery.ignore_vendor', false);
+        self::assertSame(0, Artisan::call('ai:discover', $this->args()));
+        self::assertStringNotContainsString('Reusing cached analysis', Artisan::output());
+    }
+
+    public function test_changing_a_host_test_file_invalidates_the_cache(): void
+    {
+        $app = sys_get_temp_dir().'/ai-app-'.uniqid();
+        mkdir($app.'/tests', 0755, true);
+        file_put_contents($app.'/tests/OrderTest.php', '<?php // v1');
+        $args = ['--path' => $app] + $this->args();
+
+        try {
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+            self::assertStringContainsString('Reusing cached analysis', Artisan::output());
+
+            file_put_contents($app.'/tests/OrderTest.php', '<?php // v2 changed');
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+            self::assertStringNotContainsString('Reusing cached analysis', Artisan::output());
+        } finally {
+            @unlink($app.'/tests/OrderTest.php');
+            @rmdir($app.'/tests');
+            @rmdir($app);
+        }
+    }
+
     public function test_route_source_defaults_to_config(): void
     {
         config()->set('ai-assistant.discovery.route_source', 'static');

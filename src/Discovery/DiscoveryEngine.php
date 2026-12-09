@@ -159,6 +159,7 @@ final class DiscoveryEngine
             $primary->routes = array_merge($primary->routes, $other->routes);
             $primary->evidence = array_merge($primary->evidence, $other->evidence);
             $primary->writesData = $primary->writesData || $other->writesData;
+            $primary->hasDestructiveWrite = $primary->hasDestructiveWrite || $other->hasDestructiveWrite;
 
             foreach ($other->parameters as $parameter) {
                 $primary->addParameter($parameter);
@@ -171,6 +172,14 @@ final class DiscoveryEngine
                 $primary->kind = $other->kind;
             }
         }
+
+        // Auth posture was only checked per draft; re-check across the merged entry points.
+        // Drop conflicts inherited from source drafts so one conflict covers all entries.
+        $primary->evidence = array_values(array_filter(
+            $primary->evidence,
+            static fn (Evidence $e): bool => ! ($e->category === EvidenceCategory::Authentication && $e->isConflict()),
+        ));
+        (new MiddlewareAnalyzer)->detectAuthConflict($primary);
 
         $primary->addEvidence(Evidence::strong(
             EvidenceCategory::Grouping,
@@ -266,7 +275,6 @@ final class DiscoveryEngine
         return match ($kind) {
             OperationKind::Destructive => 4,
             OperationKind::Write => 3,
-            OperationKind::Admin => 3,
             OperationKind::Read => 2,
             OperationKind::Unknown => 1,
         };

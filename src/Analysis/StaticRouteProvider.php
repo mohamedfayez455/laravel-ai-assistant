@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MohamedFayez\AiAssistant\Analysis;
 
+use Illuminate\Support\Str;
 use MohamedFayez\AiAssistant\Analysis\Contracts\RouteProvider;
 use MohamedFayez\AiAssistant\Analysis\Parser\Ast;
 use MohamedFayez\AiAssistant\Analysis\Parser\FileParser;
@@ -29,18 +30,22 @@ final class StaticRouteProvider implements RouteProvider
 {
     private const VERBS = ['get', 'post', 'put', 'patch', 'delete', 'options'];
 
+    /** Action => [verbs, needs the resource wildcard, suffix after it]. */
     private const RESOURCE_ACTIONS = [
-        'index' => ['GET', ''],
-        'create' => ['GET', '/create'],
-        'store' => ['POST', ''],
-        'show' => ['GET', '/{id}'],
-        'edit' => ['GET', '/{id}/edit'],
-        'update' => ['PUT', '/{id}'],
-        'destroy' => ['DELETE', '/{id}'],
+        'index' => [['GET'], false, ''],
+        'create' => [['GET'], false, '/create'],
+        'store' => [['POST'], false, ''],
+        'show' => [['GET'], true, ''],
+        'edit' => [['GET'], true, '/edit'],
+        'update' => [['PUT', 'PATCH'], true, ''],
+        'destroy' => [['DELETE'], true, ''],
     ];
 
     /** @var list<RouteDefinition> */
     private array $routes = [];
+
+    /** @var list<array{route: string, reason: string}> */
+    private array $skipped = [];
 
     private FileParser $parser;
 
@@ -61,6 +66,7 @@ final class StaticRouteProvider implements RouteProvider
     public function routes(): array
     {
         $this->routes = [];
+        $this->skipped = [];
 
         foreach ($this->routeFiles as $relative) {
             $absolute = rtrim($this->basePath, '/').'/'.ltrim($relative, '/');
@@ -74,6 +80,17 @@ final class StaticRouteProvider implements RouteProvider
         }
 
         return $this->routes;
+    }
+
+    /**
+     * Route registrations that could not be resolved statically (dynamic URI,
+     * verb list or resource arguments). Valid after routes() has run.
+     *
+     * @return list<array{route: string, reason: string}>
+     */
+    public function skipped(): array
+    {
+        return $this->skipped;
     }
 
     /**
@@ -145,6 +162,9 @@ final class StaticRouteProvider implements RouteProvider
         $name = null;
         $only = null;
         $except = null;
+        $parameters = [];
+        $names = null;
+        $shallow = false;
 
         // First pass: gather modifiers (accumulating across the whole chain).
         foreach ($segments as $seg) {
@@ -171,6 +191,23 @@ final class StaticRouteProvider implements RouteProvider
                 case 'except':
                     $except = $this->stringList($seg['args']);
                     break;
+                case 'parameters':
+                    $parameters = array_merge($parameters, $this->stringMap($seg['args'][0]->value ?? null));
+                    break;
+                case 'parameter':
+                    $key = $this->stringArg($seg['args'], 0);
+                    $value = $this->stringArg($seg['args'], 1);
+                    if ($key !== null && $value !== null) {
+                        $parameters[$key] = $value;
+                    }
+                    break;
+                case 'shallow':
+                    $shallow = true;
+                    break;
+                case 'names':
+                    $value = $seg['args'][0]->value ?? null;
+                    $names = $value instanceof String_ ? $value->value : $this->stringMap($value);
+                    break;
             }
         }
 
@@ -183,7 +220,7 @@ final class StaticRouteProvider implements RouteProvider
             } elseif ($seg['name'] === 'match') {
                 $this->addMatch($seg['args'], $localPrefix, $localMiddleware, $localController, $name);
             } elseif ($seg['name'] === 'resource' || $seg['name'] === 'apiResource') {
-                $this->addResource($seg['args'], $localPrefix, $localMiddleware, $seg['name'] === 'apiResource', $only, $except);
+                $this->addResource($seg['args'], $localPrefix, $localMiddleware, $seg['name'] === 'apiResource', $only, $except, $parameters, $names, $shallow);
             } elseif ($seg['name'] === 'group') {
                 $this->handleGroup($seg['args'], $localPrefix, $localMiddleware, $localController);
             }
@@ -220,6 +257,8 @@ final class StaticRouteProvider implements RouteProvider
         $uri = $this->stringArg($args, 0);
 
         if ($uri === null) {
+            $this->skip(implode('|', $methods).' <dynamic>', 'Route URI is not a string literal; cannot be resolved statically.');
+
             return;
         }
 
@@ -243,8 +282,13 @@ final class StaticRouteProvider implements RouteProvider
     private function addMatch(array $args, string $prefix, array $middleware, ?string $controller, ?string $name): void
     {
         $methods = array_map('strtoupper', $this->stringList([$args[0] ?? null]));
+        if ($methods === []) {
+            $this->skip('<dynamic verbs> '.($this->stringArg($args, 1) ?? '<dynamic>'), 'Route::match() verbs are not string literals; cannot be resolved statically.');
+
+            return;
+        }
         $rest = array_slice($args, 1);
-        $this->addVerb($methods !== [] ? $methods : ['GET'], $rest, $prefix, $middleware, $controller, $name);
+        $this->addVerb($methods, $rest, $prefix, $middleware, $controller, $name);
     }
 
     /**
@@ -252,17 +296,31 @@ final class StaticRouteProvider implements RouteProvider
      * @param  list<string>  $middleware
      * @param  list<string>|null  $only
      * @param  list<string>|null  $except
+     * @param  array<string, string>  $parameters  Resource segment => wildcard name.
+     * @param  string|array<string, string>|null  $names  Name prefix, or action => name map.
      */
-    private function addResource(array $args, string $prefix, array $middleware, bool $api, ?array $only = null, ?array $except = null): void
+    private function addResource(array $args, string $prefix, array $middleware, bool $api, ?array $only = null, ?array $except = null, array $parameters = [], string|array|null $names = null, bool $shallow = false): void
     {
         $name = $this->stringArg($args, 0);
         $controller = $this->classArg($args, 1);
 
         if ($name === null || $controller === null) {
+            $this->skip('resource '.($name ?? '<dynamic>'), 'Resource name or controller is not a literal; cannot be resolved statically.');
+
             return;
         }
 
-        foreach (self::RESOURCE_ACTIONS as $method => [$verb, $suffix]) {
+        // Nested resources: 'photos.comments' => photos/{photo}/comments.
+        $segments = explode('.', $name);
+        $last = array_pop($segments);
+        $base = '';
+        foreach ($segments as $segment) {
+            $base .= $segment.'/{'.$this->wildcard($segment, $parameters).'}/';
+        }
+        $base .= $last;
+        $wildcard = '{'.$this->wildcard($last, $parameters).'}';
+
+        foreach (self::RESOURCE_ACTIONS as $method => [$verbs, $hasWildcard, $suffix]) {
             if ($api && in_array($method, ['create', 'edit'], true)) {
                 continue;
             }
@@ -273,16 +331,62 @@ final class StaticRouteProvider implements RouteProvider
                 continue;
             }
 
+            // Shallow nesting: member routes drop the parent prefix (comments/{comment}).
+            $isShallow = $shallow && $hasWildcard && $segments !== [];
+            $baseName = $isShallow ? $last : $name;
+            $routeName = $baseName.'.'.$method;
+            if (is_string($names)) {
+                $routeName = $names.'.'.$method;
+            } elseif (is_array($names) && isset($names[$method])) {
+                $routeName = $names[$method];
+            }
+
             $this->routes[] = new RouteDefinition(
-                httpMethods: [$verb],
-                uri: $this->joinPrefix($prefix, $name.$suffix),
-                name: $name.'.'.$method,
+                httpMethods: $verbs,
+                uri: $this->joinPrefix($prefix, ($isShallow ? $last : $base).($hasWildcard ? '/'.$wildcard : '').$suffix),
+                name: $routeName,
                 controllerClass: $controller,
                 controllerMethod: $method,
                 isClosure: false,
                 middleware: array_values(array_unique($middleware)),
             );
         }
+    }
+
+    /**
+     * Laravel's default resource wildcard: singular, hyphens to underscores,
+     * unless overridden through ->parameters().
+     *
+     * @param  array<string, string>  $parameters
+     */
+    private function wildcard(string $segment, array $parameters): string
+    {
+        $value = $parameters[$segment] ?? Str::singular($segment);
+
+        return str_replace('-', '_', $value);
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function stringMap(?Node $value): array
+    {
+        $map = [];
+
+        if ($value instanceof Array_) {
+            foreach ($value->items as $item) {
+                if ($item instanceof ArrayItem && $item->key instanceof String_ && $item->value instanceof String_) {
+                    $map[$item->key->value] = $item->value->value;
+                }
+            }
+        }
+
+        return $map;
+    }
+
+    private function skip(string $route, string $reason): void
+    {
+        $this->skipped[] = ['route' => $route, 'reason' => $reason];
     }
 
     /**
