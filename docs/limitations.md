@@ -26,8 +26,11 @@ toward **under-claiming** (an `unknown` instead of a false "protected").
 
 `--source=static` does not resolve routes registered on a non-`Route` receiver (`$router->get`),
 file-based group callbacks, `view`/`redirect`/`fallback`/`singleton` routes, or routes built in
-loops/at runtime. A route file with a parse error yields no routes for that file. Use the
-default `runtime` source for completeness.
+loops/at runtime. A route file with a parse error yields no routes for that file. Routes whose
+URI, verb list or resource name is not a string literal are listed in `skipped_routes`.
+Resource routes follow Laravel's naming (singular wildcards, `PUT`/`PATCH` update,
+`->only`/`->except`/`->parameters`/`->names`/`->shallow`). Use the default `runtime` source for
+completeness.
 
 ## Reporting
 

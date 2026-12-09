@@ -18,13 +18,16 @@ use MohamedFayez\AiAssistant\Domain\EvidenceCategory;
  */
 final class TestCoverageAnalyzer implements Analyzer
 {
+    /** Test directories scanned by default (relative to base path); also fingerprinted by the cache. */
+    public const DEFAULT_DIRS = ['tests'];
+
     /** @var array<string, string>|null  relative path => lowercased contents */
     private ?array $testFiles = null;
 
     /**
      * @param  list<string>  $testDirs  Directories (relative to base path) to scan.
      */
-    public function __construct(private array $testDirs = ['tests']) {}
+    public function __construct(private array $testDirs = self::DEFAULT_DIRS) {}
 
     public function analyze(OperationDraft $draft, AnalysisContext $context): void
     {

@@ -23,11 +23,16 @@ final class AnalysisCacheTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (glob($this->tmp.'/*') ?: [] as $file) {
-            @unlink($file);
-        }
-        @rmdir($this->tmp);
+        $this->removeDir($this->tmp);
         parent::tearDown();
+    }
+
+    private function removeDir(string $dir): void
+    {
+        foreach (glob($dir.'/*') ?: [] as $entry) {
+            is_dir($entry) ? $this->removeDir($entry) : @unlink($entry);
+        }
+        @rmdir($dir);
     }
 
     public function test_fingerprint_is_stable_and_changes_with_content(): void
@@ -62,5 +67,19 @@ final class AnalysisCacheTest extends TestCase
             array_map(static fn ($o) => $o->slug, $result->operations),
             array_map(static fn ($o) => $o->slug, $loaded->operations),
         );
+    }
+
+    public function test_fingerprint_changes_when_a_file_in_a_dir_changes_or_salt_changes(): void
+    {
+        mkdir($this->tmp.'/tests');
+        file_put_contents($this->tmp.'/tests/FooTest.php', '<?php // v1');
+
+        $cache = new AnalysisCache($this->tmp);
+        $before = $cache->fingerprint([$this->tmp.'/tests'], [], 'ignore_vendor:1');
+
+        self::assertNotSame($before, $cache->fingerprint([$this->tmp.'/tests'], [], 'ignore_vendor:0'));
+
+        file_put_contents($this->tmp.'/tests/FooTest.php', '<?php // v2 changed');
+        self::assertNotSame($before, $cache->fingerprint([$this->tmp.'/tests'], [], 'ignore_vendor:1'));
     }
 }
