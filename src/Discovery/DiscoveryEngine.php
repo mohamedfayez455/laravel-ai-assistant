@@ -28,6 +28,9 @@ use MohamedFayez\AiAssistant\Support\PackageVersion;
  */
 final class DiscoveryEngine
 {
+    /** Version of the JSON report contract (meta.schema_version). */
+    public const SCHEMA_VERSION = '1.0';
+
     /** @var list<Analyzer> */
     private array $analyzers;
 
@@ -130,6 +133,7 @@ final class DiscoveryEngine
                 'analyzer_count' => count($this->analyzers),
                 'llm_used' => false,
                 'package_version' => PackageVersion::get(),
+                'schema_version' => self::SCHEMA_VERSION,
             ],
         );
     }

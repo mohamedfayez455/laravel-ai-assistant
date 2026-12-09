@@ -3,23 +3,16 @@
 [← Documentation](README.md)
 
 The package is built as **complete target architecture, incremental implementation**. The full
-design is in [ARCHITECTURE-DESIGN-v2.md](../ARCHITECTURE-DESIGN-v2.md). Only discovery exists
-today.
+design is in [ARCHITECTURE-DESIGN-v2.md](../ARCHITECTURE-DESIGN-v2.md). Discovery is stable (1.0); the phases below are built in order, each as a minor release.
 
-## Discovery quality (next)
+## Done in 0.3 / 1.0
 
-Driven by running the engine on real applications:
+Inherited and vendor base-controller actions (via Composer maps, never executed), injected and
+container-resolved services, declarative repository conventions (configurable adapters),
+dangling-route detection, constructor/FormRequest authorization, and ownership from policies,
+global scopes, route binding and owner-check helpers.
 
-- Analyze actions **inherited from base controllers**, including vendor base classes located
-  through Composer's class map (without executing them).
-- Follow services **injected into action methods**, not only constructors.
-- Adapters for declarative CRUD controller conventions (request/repository maps defined in a
-  controller property).
-- Distinguish routes whose controller class does not exist (dangling routes) from vendor
-  controllers.
-- Read authorization declared in controller constructors.
-
-## Later phases
+## Next phases
 
 | Phase | Capability |
 | --- | --- |
