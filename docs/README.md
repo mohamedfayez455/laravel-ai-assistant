@@ -4,8 +4,9 @@
 exposes — with source-cited evidence — so they can later become safe AI tools. This is the
 documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 
-> The package **only reads**. It never executes your business logic, never calls an LLM and
-> never modifies your source code.
+> Discovery **only reads**: it never executes your business logic and never modifies your source
+> code. Since 1.1, eligible *read* operations can be run — through your app's own middleware and
+> policies — and offered to a Claude model in a chat. See [Running reads & chat](execution.md).
 
 ## Start here
 
@@ -15,6 +16,7 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [The `ai:discover` command](command.md) | Every option, exit codes, examples |
 | [Configuration](configuration.md) | Every config key and when to change it |
 | [Report format](report-format.md) | JSON schema field by field, the Markdown report, the CLI table |
+| [Running reads & chat](execution.md) | `ai:publish-tools`, the execution gateway, `AiAssistant::chat()`, redaction, audit |
 
 ## Concepts
 

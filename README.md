@@ -5,14 +5,15 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **Stable discovery engine (1.x).** This release does **one** thing: it statically analyzes an existing Laravel
-> application and discovers **candidate business operations** — with source-cited evidence —
-> that could later become AI tools. It **reads only**: it never executes your business logic,
-> never calls an LLM, and never modifies your source code.
+> **Discovery engine + read-only execution (1.1).** The package statically analyzes an existing
+> Laravel application and discovers **candidate business operations** — with source-cited
+> evidence. Discovery never executes your business logic and never modifies your source code.
 >
-> It is **not** (yet) a chatbot or an agent runtime. It is the foundation: understand a real
-> Laravel app's operations reliably before building anything on top. The command and the JSON
-> report format are a stable contract since 1.0.0 — see [Releasing](docs/releasing.md).
+> Since 1.1, operations proven to be safe *reads* can be published as tools and run **through
+> your app's own middleware and policies, as the current user** — directly or from a minimal
+> Claude chat (`AiAssistant::chat()`). Writes are never exposed. See
+> [Running reads & chat](docs/execution.md). The discovery command and JSON report format are a
+> stable contract since 1.0.0.
 
 ## Why
 
@@ -66,6 +67,7 @@ Reports land in `storage/ai-assistant/reports/` — open `discovery.md`. Operati
 | [The `ai:discover` command](docs/command.md) | Options, exit codes, caching, examples |
 | [Configuration](docs/configuration.md) | Every config key |
 | [Report format](docs/report-format.md) | JSON schema, Markdown report, CI usage |
+| [Running reads & chat](docs/execution.md) | `ai:publish-tools`, execution gateway, `AiAssistant::chat()` |
 | [Business operations](docs/concepts/business-operations.md) | Grouping, slugs, kinds |
 | [Evidence model](docs/concepts/evidence-model.md) | Strengths, citations, completeness, eligibility |
 | [Security model](docs/concepts/security-model.md) | Authentication vs authorization vs ownership |
@@ -89,7 +91,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-414 tests. Discovery accuracy is measured as operation-level **precision/recall against
+623 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

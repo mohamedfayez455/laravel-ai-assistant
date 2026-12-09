@@ -1,0 +1,250 @@
+{
+    "tools": [
+        {
+            "name": "admin_order_list",
+            "slug": "admin_order.list",
+            "description": "Admin Order List (candidate; GET admin/orders). Read-only. Returns JSON from GET admin/orders.",
+            "input_schema": {
+                "type": "object",
+                "properties": [],
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "admin/orders",
+                "route_name": "admin.orders.index",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController@index",
+                "path_params": [],
+                "query_params": [],
+                "auth_guards": [
+                    "admin"
+                ]
+            }
+        },
+        {
+            "name": "api_order_list",
+            "slug": "api_order.list",
+            "description": "Api Order List (candidate; GET api/orders). Read-only. Returns JSON from GET api/orders.",
+            "input_schema": {
+                "type": "object",
+                "properties": [],
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "api/orders",
+                "route_name": "api.orders.index",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController@index",
+                "path_params": [],
+                "query_params": [],
+                "auth_guards": [
+                    "token"
+                ]
+            }
+        },
+        {
+            "name": "order_export",
+            "slug": "order.export",
+            "description": "Order Export (candidate; GET orders/export). Read-only. Returns JSON from GET orders/export.",
+            "input_schema": {
+                "type": "object",
+                "properties": [],
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders/export",
+                "route_name": "orders.export",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@export",
+                "path_params": [],
+                "query_params": [],
+                "auth_guards": []
+            }
+        },
+        {
+            "name": "report_summary",
+            "slug": "report.summary",
+            "description": "Report Summary (candidate; GET reports/summary). Read-only. Returns JSON from GET reports/summary.",
+            "input_schema": {
+                "type": "object",
+                "properties": [],
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "reports/summary",
+                "route_name": "reports.summary",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ReportController@summary",
+                "path_params": [],
+                "query_params": [],
+                "auth_guards": []
+            }
+        },
+        {
+            "name": "whoami",
+            "slug": "whoami",
+            "description": "Whoami (candidate; GET whoami). Read-only. Returns JSON from GET whoami.",
+            "input_schema": {
+                "type": "object",
+                "properties": [],
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "whoami",
+                "route_name": "whoami",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController@__invoke",
+                "path_params": [],
+                "query_params": [],
+                "auth_guards": []
+            }
+        },
+        {
+            "name": "order_get",
+            "slug": "order.get",
+            "description": "Order Get (candidate; GET orders/{order}). Read-only. Returns JSON from GET orders/{order}.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "order": {
+                        "type": "integer",
+                        "pattern": "^(?:[0-9]+)$"
+                    }
+                },
+                "required": [
+                    "order"
+                ],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders/{order}",
+                "route_name": "orders.show",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                "path_params": [
+                    "order"
+                ],
+                "query_params": [],
+                "auth_guards": []
+            }
+        },
+        {
+            "name": "order_invoice",
+            "slug": "order.invoice",
+            "description": "Order Invoice (candidate; GET orders/{order}/invoice). Read-only. Returns JSON from GET orders/{order}/invoice.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "order": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$"
+                    }
+                },
+                "required": [
+                    "order"
+                ],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders/{order}/invoice",
+                "route_name": "orders.invoice",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@invoice",
+                "path_params": [
+                    "order"
+                ],
+                "query_params": [],
+                "auth_guards": []
+            }
+        },
+        {
+            "name": "order_list",
+            "slug": "order.list",
+            "description": "Order List (candidate; GET orders). Read-only. Returns JSON from GET orders.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "since": {
+                        "type": "string",
+                        "format": "date",
+                        "maxLength": 1000
+                    }
+                },
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders",
+                "route_name": "orders.index",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@index",
+                "path_params": [],
+                "query_params": [
+                    "status",
+                    "page",
+                    "since"
+                ],
+                "auth_guards": []
+            }
+        },
+        {
+            "name": "post_get",
+            "slug": "post.get",
+            "description": "Post Get (candidate; GET posts/{post}). Read-only. Returns JSON from GET posts/{post}.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "post": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$"
+                    }
+                },
+                "required": [
+                    "post"
+                ],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "posts/{post}",
+                "route_name": "posts.show",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController@show",
+                "path_params": [
+                    "post"
+                ],
+                "query_params": [],
+                "auth_guards": []
+            }
+        }
+    ],
+    "skipped": [
+        {
+            "slug": "order.delete",
+            "reason": "kind=destructive"
+        },
+        {
+            "slug": "order.create",
+            "reason": "kind=write"
+        },
+        {
+            "slug": "order.everyone",
+            "reason": "not read_ok"
+        },
+        {
+            "slug": "order.legacy",
+            "reason": "not read_ok"
+        }
+    ]
+}

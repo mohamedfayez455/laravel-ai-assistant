@@ -4,18 +4,114 @@ declare(strict_types=1);
 
 namespace MohamedFayez\AiAssistant;
 
+use Illuminate\Container\Container;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Support\ServiceProvider;
+use MohamedFayez\AiAssistant\Audit\AuditLogger;
+use MohamedFayez\AiAssistant\Chat\Orchestrator;
 use MohamedFayez\AiAssistant\Console\DiscoverCommand;
+use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
+use MohamedFayez\AiAssistant\Execution\ArgumentValidator;
+use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
+use MohamedFayez\AiAssistant\Execution\ExecutionScope;
+use MohamedFayez\AiAssistant\Execution\HttpDispatchStrategy;
+use MohamedFayez\AiAssistant\Execution\Redactor;
+use MohamedFayez\AiAssistant\Execution\RequestScope;
+use MohamedFayez\AiAssistant\Execution\ResponseInterpreter;
+use MohamedFayez\AiAssistant\Execution\SubRequestFactory;
+use MohamedFayez\AiAssistant\Llm\Anthropic\AnthropicProvider;
+use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
+use MohamedFayez\AiAssistant\Llm\LlmException;
+use MohamedFayez\AiAssistant\Tools\ToolManifest;
+use MohamedFayez\AiAssistant\Tools\ToolRegistry;
 
 final class AiAssistantServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
         $this->mergeConfigFrom(__DIR__.'/../config/ai-assistant.php', 'ai-assistant');
+
+        // Per-process execution state. Everything else is bound NON-shared (Octane-safe);
+        // only the immutable manifest is memoized (by path + mtime).
+        $this->app->singleton(ExecutionScope::class);
+
+        $this->app->bind(Redactor::class, fn (Container $app): Redactor => new Redactor(
+            array_map('strval', (array) $app['config']->get('ai-assistant.execution.redact_keys', [])),
+        ));
+
+        $this->app->bind(ToolRegistry::class, fn (Container $app): ToolRegistry => new ToolRegistry(
+            (string) $app['config']->get('ai-assistant.tools.manifest_path'),
+            array_map('strval', (array) $app['config']->get('ai-assistant.tools.exclude', [])),
+            ToolManifest::configuredKey(),
+        ));
+
+        $this->app->bind(HttpDispatchStrategy::class, fn (Container $app): HttpDispatchStrategy => new HttpDispatchStrategy(
+            $app,
+            new SubRequestFactory(
+                array_map('strval', (array) $app['config']->get('ai-assistant.execution.forward_headers', [])),
+                is_string($remote = $app['config']->get('ai-assistant.execution.remote_addr')) && $remote !== '' ? $remote : null,
+            ),
+            new RequestScope($app),
+            $app->make(ExecutionScope::class),
+            new ResponseInterpreter(
+                $app->make(Redactor::class),
+                (int) $app['config']->get('ai-assistant.execution.max_response_bytes', 32768),
+            ),
+        ));
+
+        $this->app->bind(AuditLogger::class, fn (Container $app): AuditLogger => new AuditLogger(
+            (bool) $app['config']->get('ai-assistant.audit.enabled', true),
+            $app['config']->get('ai-assistant.audit.channel'),
+            $app->make(Dispatcher::class),
+        ));
+
+        $this->app->bind(ExecutionGateway::class, fn (Container $app): ExecutionGateway => new ExecutionGateway(
+            $app->make(ToolRegistry::class),
+            new ArgumentValidator,
+            [$app->make(HttpDispatchStrategy::class)],
+            $app->make(ExecutionScope::class),
+            $app->make(AuditLogger::class),
+            (bool) $app['config']->get('ai-assistant.execution.enabled', true),
+        ));
+
+        $this->app->bind(LlmProvider::class, function (Container $app): LlmProvider {
+            $provider = (string) $app['config']->get('ai-assistant.llm.provider', 'anthropic');
+
+            if ($provider !== 'anthropic') {
+                throw LlmException::notConfigured('Unsupported LLM provider "'.$provider.'".');
+            }
+
+            return new AnthropicProvider((array) $app['config']->get('ai-assistant.llm.anthropic', []));
+        });
+
+        $this->app->bind(Orchestrator::class, fn (Container $app): Orchestrator => new Orchestrator(
+            $app->make(LlmProvider::class),
+            $app->make(ToolRegistry::class),
+            $app->make(ExecutionGateway::class),
+            $app->make(ExecutionScope::class),
+            $app->make(Redactor::class),
+            $app->make(AuditLogger::class),
+            (array) $app['config']->get('ai-assistant.chat', []) + ['max_tokens' => (int) $app['config']->get('ai-assistant.llm.anthropic.max_tokens', 1024)],
+        ));
+
+        // Holds only the container: the facade caches this instance, and everything
+        // per-request (auth, config, provider, orchestrator) is resolved on each call.
+        $this->app->bind(Assistant::class, fn (Container $app): Assistant => new Assistant($app));
     }
 
     public function boot(): void
     {
+        // Backstop for the gateway's pre-dispatch route check; a no-op outside a dispatch.
+        $this->app->make(Dispatcher::class)->listen(
+            RouteMatched::class,
+            fn (RouteMatched $event) => $this->app->make(ExecutionScope::class)->onRouteMatched($event),
+        );
+
+        if ((bool) $this->app['config']->get('ai-assistant.http.enabled', false)) {
+            $this->loadRoutesFrom(__DIR__.'/../routes/ai-assistant.php');
+        }
+
         if ($this->app->runningInConsole()) {
             $this->publishes([
                 __DIR__.'/../config/ai-assistant.php' => $this->app->configPath('ai-assistant.php'),
@@ -23,6 +119,7 @@ final class AiAssistantServiceProvider extends ServiceProvider
 
             $this->commands([
                 DiscoverCommand::class,
+                PublishToolsCommand::class,
             ]);
         }
     }
