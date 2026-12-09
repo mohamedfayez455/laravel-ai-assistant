@@ -10,6 +10,26 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-10
+
+### Added
+- **Execution gateway (read).** `ai:publish-tools` turns eligible read operations from a discovery
+  report into an HMAC-signed tool manifest; `AiAssistant::execute()` runs a tool as an internal
+  `GET` sub-request through the host's full middleware/binding/FormRequest/policy stack as the
+  current user, with strict argument validation, header allow-listing, route-shadow checks,
+  recursion guard and full request/session/auth/URL state restoration. Writes, destructive and
+  unknown operations can never be published. See [docs/execution.md](docs/execution.md) and
+  [ADR 0009](docs/adr/0009-execution-gateway.md).
+- **Minimal chat.** `AiAssistant::chat()` runs a sequential tool loop with Anthropic's Messages
+  API (default model `claude-sonnet-5-5`), limited by iterations, tool calls and wall-clock time.
+  Tool results are redacted and treated as untrusted data. Nothing is sent unless
+  `ANTHROPIC_API_KEY` is set.
+- Optional `POST /ai-assistant/chat` endpoint (disabled by default).
+- Redaction of credential-like keys and token-shaped values; audit log lines and
+  `ToolExecuted` / `ChatCompleted` events (no values or bodies logged).
+- Config sections `tools`, `execution`, `llm`, `chat`, `http`, `audit`.
+- Dependencies: `illuminate/auth`, `illuminate/contracts`, `illuminate/http`, `guzzlehttp/guzzle`.
+
 ## [1.0.0] - 2026-12-09
 
 ### Changed
@@ -196,7 +216,8 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.0.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.1.0...HEAD
+[1.1.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.0...v0.2.1

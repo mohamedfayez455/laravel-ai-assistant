@@ -62,6 +62,37 @@ Example for an app with a `user()` helper and repositories resolved by name:
 
 Adapter settings are part of the cache key, so changing them re-analyzes.
 
+## Execution & chat (1.1)
+
+See [Running reads & chat](execution.md) for how these fit together.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `tools.manifest_path` | `storage_path('ai-assistant/tools/manifest.json')` | Where `ai:publish-tools` writes the signed manifest and where runtime reads it. |
+| `tools.auto_enable_reads` | `true` | Publish every qualifying read. `false`: only slugs in `tools.include` (which must still qualify). |
+| `tools.include` / `tools.exclude` | `[]` | Slug patterns (`*` allowed). `exclude` is also applied at load time — a kill switch without republishing. |
+| `tools.descriptions` | `[]` | Per-slug description overrides shown to the model. |
+| `execution.enabled` | `true` | Master kill switch for running tools. |
+| `execution.forward_headers` | `['Authorization', 'Accept-Language']` | Outer-request headers copied to the sub-request (only when it runs as the outer request's own user). `Host`, `Cookie`, `X-Forwarded-*` are never forwarded. |
+| `execution.remote_addr` | `null` | Client IP of the sub-request. `null` = the outer client IP, or `127.0.0.1` in console/queue. |
+| `execution.max_response_bytes` | `32768` | Larger responses are truncated (`truncated: true`); more than 8× this is refused. |
+| `execution.redact_keys` | credential keys | Extra keys whose values become `[redacted]` (built-in rules always apply). |
+| `llm.provider` | `anthropic` | The only provider in 1.1. |
+| `llm.anthropic.api_key` | `env('ANTHROPIC_API_KEY')` | **Nothing is sent to the model while this is empty.** |
+| `llm.anthropic.model` | `env('AI_ASSISTANT_MODEL', 'claude-sonnet-5-5')` | Model id. |
+| `llm.anthropic.base_url` | `https://api.anthropic.com` | Must be `https` (plain `http` only for localhost). Redirects are not followed. |
+| `llm.anthropic.version` / `max_tokens` / `timeout` | `2023-06-01` / `1024` / `60` | API version header, output tokens per turn, seconds per attempt. |
+| `chat.max_iterations` | `5` | Model round-trips per `chat()`. |
+| `chat.max_tool_calls` | `10` | Tool calls per `chat()`. |
+| `chat.max_duration_seconds` | `60` | Wall-clock budget, including model calls and retries. |
+| `chat.system_prompt` | `null` | Replaces the default wording; the "tool output is untrusted data" rule is always appended. Do not put secrets here. |
+| `http.enabled` | `false` | Registers `POST /{prefix}/chat`. |
+| `http.prefix` | `ai-assistant` | Route prefix. |
+| `http.middleware` | `['web', 'auth', 'throttle:20,1']` | Keep `auth` and a `throttle`. |
+| `http.max_messages` / `http.max_chars` / `http.max_total_chars` | `30` / `8000` / `32000` | Request size limits (422 when exceeded). |
+| `audit.enabled` | `true` | Log line per tool call / chat (events are always dispatched). |
+| `audit.channel` | `null` | Log channel; `null` = default. |
+
 ## `storage`
 
 | Key | Default | Description |

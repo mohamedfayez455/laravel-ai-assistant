@@ -1,0 +1,147 @@
+# Running read operations & chat (1.1)
+
+[← Documentation](README.md)
+
+Since 1.1 the package can **run** the read operations that discovery marked eligible, and let a
+Claude model call them in a chat. The rule never changes: *the model chooses the intent; your
+Laravel app decides permission and execution.* Design record:
+[ADR 0009](adr/0009-execution-gateway.md).
+
+> ⚠️ **Data leaves your server.** When you enable chat, the *results* of the tools the model
+> calls — your user's own data — are sent to Anthropic's API so the model can answer. Nothing is
+> sent until `ANTHROPIC_API_KEY` is set. Sensitive fields are redacted first (see
+> [Redaction](#redaction)), but review which operations you publish.
+
+## 1. Publish tools
+
+```bash
+php artisan ai:discover --format=json --output=storage/ai-assistant/discovery.json
+php artisan ai:publish-tools --report=storage/ai-assistant/discovery.json
+```
+
+`ai:publish-tools` turns the report into a **tool manifest**
+(`storage/ai-assistant/tools/manifest.json`). At runtime only the manifest is read — no static
+analysis happens during a request.
+
+An operation becomes a tool only if **all** of these hold — no configuration can override them:
+
+- kind `read`, eligibility `read_ok`, no conflict;
+- a `GET` entry point handled by a controller (not a closure) that still exists in the live
+  route table with the same action;
+- every route parameter can be expressed safely.
+
+Writes, destructive and unknown operations are **never** published.
+
+| Option | Description |
+| --- | --- |
+| `--report=` | Discovery JSON to read (default: the latest report). |
+| `--output=` | Where to write the manifest (default `tools.manifest_path`). |
+| `--dry-run` | Show what would be published, write nothing. |
+| `--check` | Exit non-zero if the published manifest is missing, tampered or out of date (use in CI/deploy). |
+
+The manifest is signed with an HMAC keyed by your `APP_KEY`. A modified manifest is refused at
+runtime; **rotating `APP_KEY` requires re-running `ai:publish-tools`**.
+
+Tool parameters come from route parameters (with their `where()` constraints) and scalar
+FormRequest fields. Identity-like inputs (`user_id`, …), underscore/dotted/array fields and
+credential-like names (`token`, `api_token`, `signature`, `key`, …) are never offered to the model.
+
+## 2. Run a tool directly
+
+```php
+use MohamedFayez\AiAssistant\Facades\AiAssistant;
+
+AiAssistant::tools();                            // tools available to the current user
+$result = AiAssistant::execute('order.get', ['order' => 42]);
+$result->ok; $result->status; $result->data;     // e.g. true, 'ok', [...]
+```
+
+A call becomes an internal `GET` sub-request that goes through **your app's full stack** —
+global and route middleware, route model binding, FormRequests, policies — as the current
+user. If your policy denies it, the result is `forbidden`; the package never makes its own
+authorization decision.
+
+| Status | Meaning |
+| --- | --- |
+| `ok` | 2xx JSON response (data redacted, possibly `truncated`) |
+| `unauthenticated` / `forbidden` / `not_found` / `rate_limited` / `validation_error` | Your app answered 401 / 403 / 404 / 429 / 422 |
+| `invalid_arguments` | Rejected before dispatch (unknown/oversized/malformed argument) |
+| `unknown_tool` / `disabled` / `manifest_invalid` | Not in the manifest, kill-switched, or the manifest failed verification |
+| `redirect` / `unsupported_response` / `response_too_large` / `server_error` | Not usable as data (5xx bodies are never returned) |
+| `route_mismatch` / `recursive_execution` | Safety checks (a value resolved to a different route; a tool tried to call the assistant) |
+
+Arguments are validated against the tool's schema and percent-encoded when the path is built,
+so a value can never add path segments, query parameters or headers. Only `Authorization` and
+`Accept-Language` are forwarded (configurable); `Host`, `Cookie` and `X-Forwarded-*` never are.
+Request, session, auth guards, URL generator, cookies and locale are restored after every call.
+
+## 3. Chat
+
+```php
+$result = AiAssistant::chat([
+    ['role' => 'user', 'content' => 'What is the status of my last order?'],
+]);
+
+$result->reply;       // the model's answer
+$result->toolCalls;   // [['name' => 'order.list', 'status' => 'ok', 'ms' => 12], ...]
+$result->stopReason;  // end_turn, tool_limit, time_limit, max_iterations, ...
+```
+
+- Identity is the current user (or pass `$as` — a user or an `AuthContext` — and `$guard` from
+  a queue/CLI). A guest is refused before anything is sent.
+- The model only sees tools available to that user's guard, and every call runs as that user.
+- Limits: `chat.max_iterations` (5), `chat.max_tool_calls` (10), `chat.max_duration_seconds`
+  (60, including model calls).
+- Tool output is treated as **untrusted data** — the system prompt says so, and even a
+  prompt-injected model can only call reads the user could already make. If your UI renders
+  Markdown, do not auto-load remote images from replies (they can exfiltrate data in the URL).
+- `Message` arrays passed to `chat()` are trusted as-is. If you forward client input, build
+  messages with `Message::fromClient()` so clients cannot forge tool results.
+- Do not put secrets in `chat.system_prompt`; a model can be talked into revealing it.
+
+### Optional HTTP endpoint
+
+Disabled by default. Enable with `ai-assistant.http.enabled = true` to get
+`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`). It uses
+only the request's own user, accepts only text messages (client tool blocks, system prompts,
+model or tool choices are ignored), and enforces size limits (`http.max_messages`,
+`http.max_chars`, `http.max_total_chars`). Unexpected errors return a generic 500 with no details. Keep a `throttle` middleware in
+`http.middleware` — every request costs model tokens.
+
+## Redaction
+
+Before data reaches the model (and in 422 errors), values are replaced with `[redacted]` when
+the key — normalised (case and `_`/`-` ignored) — is in `execution.redact_keys` or contains
+`password`, `secret`, `token` (except counters such as `input_tokens`), `apikey`,
+`authorization`, `privatekey` or `cardnumber`, or is exactly `otp`, `pin`, `cvv`, `cvc`. String
+values that look like `Bearer …` tokens or JWTs are masked under any key, and JSON embedded in a
+string is redacted too. Redaction is a safety net, not a filter for what a user may see: the
+user could already read the same data over HTTP.
+
+## Audit
+
+Each tool call logs `ai_assistant.tool_executed` (tool, user id, status, timing, the route
+**template** and query **key names** — never values or response bodies), and each chat logs
+counts and token usage. The events `ToolExecuted` and `ChatCompleted` let you store them.
+`audit.enabled = false` silences the log lines; events are always dispatched.
+
+## Kill switches
+
+| Switch | Effect |
+| --- | --- |
+| `execution.enabled = false` | No tool runs. |
+| `tools.exclude = ['order.*']` | Applied at load time — takes effect without republishing. |
+| `http.enabled = false` | The HTTP endpoint does not exist (default). |
+| Remove `ANTHROPIC_API_KEY` | Chat refuses; nothing is sent. |
+
+## Limitations
+
+- Only `GET` reads that return JSON. Views, downloads, redirects and streams are refused.
+- Terminable middleware of the sub-request does not run; config, DB connection and static
+  state changed by host middleware during a sub-request are not restored.
+- In console/queue context the sub-request's client IP is `127.0.0.1` unless you set
+  `execution.remote_addr` — middleware that trusts localhost will see those calls as local.
+- With route caching, the optional chat route must be part of your cached routes.
+- One provider (Anthropic); no streaming yet.
+
+Next: [Configuration](configuration.md)

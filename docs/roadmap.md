@@ -16,7 +16,7 @@ global scopes, route binding and owner-check helpers.
 
 | Phase | Capability |
 | --- | --- |
-| Execution gateway | Run *read* operations through the host's own middleware/policy stack |
+| ~~Execution gateway~~ ✅ 1.1 | Run *read* operations through the host's own middleware/policy stack, plus a minimal chat ([docs](execution.md)) |
 | Review API | Developer overrides, versioned tool definitions, audit history |
 | Dynamic corroboration | Use existing tests/tracing in dev environments as evidence |
 | Knowledge base + RAG | Pluggable vector storage, tenant isolation |

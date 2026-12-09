@@ -126,4 +126,142 @@ return [
         'cache_enabled' => true,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Tools — the manifest of read operations offered to the assistant
+    |--------------------------------------------------------------------------
+    |
+    | `php artisan ai:publish-tools` turns a discovery report into a versioned
+    | tool manifest. Only operations classified as reads, marked read_ok by the
+    | discovery engine and free of conflicts can ever be published; no setting
+    | below can force a write, destructive, unknown or non-read_ok operation in.
+    */
+
+    'tools' => [
+        // Where the published manifest is written and read from.
+        'manifest_path' => storage_path('ai-assistant/tools/manifest.json'),
+
+        // true: publish every qualifying read. false: publish only the slugs
+        // listed in `include` (which must still qualify).
+        'auto_enable_reads' => true,
+
+        // Operation slugs (`*` wildcards allowed) published when auto_enable_reads is false.
+        'include' => [],
+
+        // Operation slugs (`*` wildcards allowed) that are never published. Also
+        // re-applied when the manifest is loaded, so it works as a kill switch
+        // without republishing.
+        'exclude' => [],
+
+        // Per-slug tool description overrides: ['order.show' => 'Show one of my orders.'].
+        'descriptions' => [],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Execution — how a tool call is run
+    |--------------------------------------------------------------------------
+    */
+
+    'execution' => [
+        // Master kill switch for running tools.
+        'enabled' => true,
+
+        // Headers copied from the outer request onto the in-process sub-request.
+        // Host, Cookie and X-Forwarded-* are never forwarded, even if listed.
+        'forward_headers' => ['Authorization', 'Accept-Language'],
+
+        // REMOTE_ADDR of the in-process sub-request. null (default) = the outer
+        // request's client IP, or 127.0.0.1 in console/queue context. NOTE: any
+        // middleware that trusts localhost (IP allow-lists, "local" shortcuts) will
+        // therefore see console/queue tool calls as coming from 127.0.0.1; set an
+        // address here (e.g. a documentation IP) if that is not what you want.
+        'remote_addr' => null,
+
+        // A tool response larger than this (compact JSON bytes) is truncated.
+        'max_response_bytes' => 32768,
+
+        // Keys (case-insensitive, matched at any depth) whose values are
+        // replaced with "[redacted]" in tool responses.
+        'redact_keys' => [
+            'password', 'password_confirmation', 'remember_token', 'api_token',
+            'token', 'access_token', 'refresh_token', 'secret', 'client_secret',
+            'two_factor_secret', 'two_factor_recovery_codes',
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | LLM provider
+    |--------------------------------------------------------------------------
+    */
+
+    'llm' => [
+        'provider' => 'anthropic',
+
+        'anthropic' => [
+            'api_key' => env('ANTHROPIC_API_KEY'),
+            'model' => env('AI_ASSISTANT_MODEL', 'claude-sonnet-5-5'),
+            'base_url' => 'https://api.anthropic.com',
+            'version' => '2023-06-01',
+            'max_tokens' => 1024,
+            // Seconds.
+            'timeout' => 60,
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Chat loop limits
+    |--------------------------------------------------------------------------
+    */
+
+    'chat' => [
+        // Model round-trips per chat() call.
+        'max_iterations' => 5,
+
+        // Tool calls per chat() call.
+        'max_tool_calls' => 10,
+
+        // Checked between tool calls (an in-process call cannot be pre-empted).
+        'max_duration_seconds' => 60,
+
+        // null = the package's default system prompt.
+        'system_prompt' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Optional HTTP chat endpoint — POST /{prefix}/chat (disabled by default)
+    |--------------------------------------------------------------------------
+    */
+
+    'http' => [
+        'enabled' => false,
+        'prefix' => 'ai-assistant',
+
+        // A throttle middleware is REQUIRED: every call costs model tokens (and the
+        // user's tool quota). Keep `throttle:...` in this list.
+        'middleware' => ['web', 'auth', 'throttle:20,1'],
+
+        // Request limits (422 when exceeded). Keeping the history short bounds the
+        // cost of one call: the whole history is sent to the model every time.
+        'max_messages' => 30,
+        'max_chars' => 8000,       // per message
+        'max_total_chars' => 32000, // all messages together
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Audit — one log record per tool execution / chat
+    |--------------------------------------------------------------------------
+    */
+
+    'audit' => [
+        'enabled' => true,
+
+        // Log channel; null = the default channel.
+        'channel' => null,
+    ],
+
 ];
