@@ -77,4 +77,27 @@ final class PrecisionRecallTest extends TestCase
             self::assertSame($expectations['kind'], $op->kind, "kind mismatch for {$slug}");
         }
     }
+
+    /**
+     * @dataProvider fixtures
+     *
+     * @param  list<string>  $routeFiles
+     */
+    #[DataProvider('fixtures')]
+    public function test_eligibility_matches_ground_truth(string $name, array $routeFiles): void
+    {
+        $result = $this->discoverFixture($name, $routeFiles);
+
+        foreach ($this->groundTruth($name) as $slug => $expectations) {
+            $op = $this->operation($result, $slug);
+            self::assertNotNull($op, "Expected operation {$slug} not found");
+
+            if (isset($expectations['read_ok'])) {
+                self::assertSame($expectations['read_ok'], $op->eligibility->readOk, "read_ok mismatch for {$slug}");
+            }
+            if (isset($expectations['write_ok'])) {
+                self::assertSame($expectations['write_ok'], $op->eligibility->writeOk, "write_ok mismatch for {$slug}");
+            }
+        }
+    }
 }

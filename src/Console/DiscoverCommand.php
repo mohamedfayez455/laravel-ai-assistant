@@ -7,9 +7,12 @@ namespace MohamedFayez\AiAssistant\Console;
 use Illuminate\Console\Command;
 use Illuminate\Routing\Router;
 use MohamedFayez\AiAssistant\Analysis\CodebaseIndex;
+use MohamedFayez\AiAssistant\Analysis\ComposerAutoloadMap;
 use MohamedFayez\AiAssistant\Analysis\Contracts\RouteProvider;
+use MohamedFayez\AiAssistant\Analysis\Parser\FileParser;
 use MohamedFayez\AiAssistant\Analysis\RuntimeRouteProvider;
 use MohamedFayez\AiAssistant\Analysis\StaticRouteProvider;
+use MohamedFayez\AiAssistant\Discovery\AdapterConfig;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\TestCoverageAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\DiscoveryEngine;
 use MohamedFayez\AiAssistant\Discovery\DiscoveryResult;
@@ -61,18 +64,26 @@ final class DiscoverCommand extends Command
 
         $this->info('Analyzing: '.$basePath.'  (laravel-ai-assistant '.PackageVersion::get().', routes: '.$source.')');
 
+        $adapters = AdapterConfig::fromArray((array) config('ai-assistant.discovery', []));
+
         $cache = new AnalysisCache((string) config('ai-assistant.storage.cache_path', $basePath.'/storage/ai-assistant/cache'));
         $cacheEnabled = (bool) config('ai-assistant.storage.cache_enabled', true) && ! $this->option('fresh');
         $fingerprint = $cache->fingerprint(
             // The test-coverage analyzer reads the host app's tests/ directory.
-            array_merge($scanPaths, array_map(static fn (string $d): string => $basePath.'/'.$d, TestCoverageAnalyzer::DEFAULT_DIRS)),
-            $this->routeFilePaths($basePath),
+            // routes/ (recursively: Route::bind() / Route::model() declarations there affect ownership) and the tests.
+            array_merge($scanPaths, [$basePath.'/routes'], array_map(static fn (string $d): string => $basePath.'/'.$d, TestCoverageAnalyzer::DEFAULT_DIRS)),
+            array_merge($this->routeFilePaths($basePath), [$basePath.'/bootstrap/app.php'], array_map(
+                static fn (string $f): string => $basePath.'/vendor/composer/'.$f,
+                ['installed.json', 'installed.php', 'autoload_psr4.php', 'autoload_classmap.php', 'autoload_namespaces.php', 'autoload_files.php'],
+            ), array_map(static fn (string $f): string => str_starts_with($f, '/') ? $f : $basePath.'/'.ltrim($f, '/'), $adapters->dataFiles()), [$basePath.'/composer.json'], (new ComposerAutoloadMap($basePath, new FileParser))->autoloadFiles()),
             implode('|', [
+                'package:'.PackageVersion::get(),
                 'source:'.$source,
                 'base:'.$basePath,
                 'ignore_vendor:'.((bool) config('ai-assistant.discovery.ignore_vendor', true) ? '1' : '0'),
                 'scan_paths:'.implode(',', array_map('strval', (array) config('ai-assistant.discovery.scan_paths', ['app']))),
                 'route_files:'.implode(',', array_map('strval', (array) config('ai-assistant.discovery.route_files', ['routes/web.php', 'routes/api.php']))),
+                $adapters->salt(),
             ]),
         );
 
@@ -90,6 +101,7 @@ final class DiscoverCommand extends Command
                 index: $index,
                 basePath: $basePath,
                 ignoreVendor: (bool) config('ai-assistant.discovery.ignore_vendor', true),
+                adapters: $adapters,
             );
 
             $result = $engine->discover();
@@ -217,9 +229,9 @@ final class DiscoverCommand extends Command
     {
         $files = (array) config('ai-assistant.discovery.route_files', ['routes/web.php', 'routes/api.php']);
 
-        return array_map(
+        return array_values(array_map(
             static fn (string $f): string => str_starts_with($f, '/') ? $f : $basePath.'/'.ltrim($f, '/'),
             array_map('strval', $files),
-        );
+        ));
     }
 }

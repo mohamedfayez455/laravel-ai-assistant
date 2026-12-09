@@ -46,6 +46,9 @@ final class OperationDraft
     /** Set when deterministic write/persistence was found on the execution path. */
     public bool $writesData = false;
 
+    /** Set only for confirmed writes (receiver known to be a model/builder); weak/uncertain writes leave it false. */
+    public bool $writesDataConfirmed = false;
+
     /** Set when a destructive write (delete/forceDelete/destroy/truncate) was found. */
     public bool $hasDestructiveWrite = false;
 

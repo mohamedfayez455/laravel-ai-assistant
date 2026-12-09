@@ -7,20 +7,22 @@ toward **under-claiming** (an `unknown` instead of a false "protected").
 
 ## Code it cannot follow
 
-- **Methods inherited from a base controller outside the scan paths.** Controllers that extend
-  a vendor base class and inherit `index`/`show`/`store`… (for example declarative RESTful base
-  controllers configured through a property array) are discovered as operations, but their
-  bodies are not analyzed — ownership, authorization and writes stay unknown.
-- **Services injected as method parameters.** Delegation is followed for services injected
-  through the constructor (`$this->orders->cancel()`), not for services injected into the
-  action method (`public function index(Request $r, OrderService $orders)`).
-- **Deeper call chains.** Delegation is followed one hop (controller → service method).
+- **Declarative CRUD base controllers.** Inherited actions are resolved through base classes and
+  traits, including vendor base classes located through Composer's autoload maps (read as data,
+  never executed). But when a generic base action is driven by configuration (a property array
+  naming the model/request/repository), that configuration is not interpreted — the generic body
+  is analyzed as written.
+- **Deeper call chains.** Delegation is followed one hop into a service (injected through the
+  constructor, the action's parameters, or `app()`/`resolve()`/`App::make()`), plus up to two
+  hops into the controller's own non-public helper methods and `parent::` calls. Calls beyond
+  that are reported as possible (weak) writes rather than followed.
 - **Dynamic code.** Dynamic dispatch, magic methods, `__call`, string-built class names and
   runtime-built routes are invisible to static analysis.
-- **Authorization in controller constructors** (`$this->middleware('auth')`, `HasMiddleware`,
-  `authorizeResource`) is not read yet.
-- **Policies** are not opened: an `authorize('view', $order)` call counts as authorization, but
-  the policy's own ownership logic is not analyzed.
+- **Indirect authorization data.** A FormRequest `authorize()` that reads the route model into a
+  local variable first, or `->withoutMiddleware()` on a route, is not interpreted.
+- **Policies** are opened only for class-based policies; abilities defined with
+  `Gate::define()` closures are not analyzed for ownership. Policy abilities that delegate to a
+  helper method are treated as unproven.
 
 ## Static route parsing
 
@@ -34,12 +36,16 @@ completeness.
 
 ## Reporting
 
-- A route whose controller **class does not exist at all** is reported as "not found in scan
-  paths", the same as a vendor controller.
+- A route whose controller class does not exist is reported as a **dangling route** only when
+  the host's Composer autoload metadata is present to prove it; without it, it is reported like
+  a vendor controller.
 - Route- and middleware-level evidence cites the route table, not a file and line.
-- The test-coverage signal is a text match on class/route names — a coverage hint, not proof of
-  a business rule. It can only add to write eligibility, which independently requires strong
-  ownership and authorization.
+- The test-coverage signal shows that a test **exercises** a route, not that it asserts the
+  business rule. Dynamic route names (`route($name)`) and URLs built entirely at runtime are not
+  resolved. It can only add to write eligibility, which independently requires strong ownership
+  and authorization.
+- Writes on receivers whose type can't be inferred are reported as **possible** (weak) writes. A
+  `GET` route with only possible writes is classified `write` with a note, not a conflict.
 
 ## Scope of this release
 

@@ -55,8 +55,10 @@ final class EligibilityEvaluator
         if (! $authzKnown) {
             $writeReasons[] = 'No strong in-code authorization (authorize()/Gate/can) on the path.';
         }
-        if (! $completeness->tests) {
-            $writeReasons[] = 'No test coverage reference found.';
+        if (! $this->strong($draft, EvidenceCategory::Test)) {
+            $writeReasons[] = $completeness->tests
+                ? 'Test evidence is only a class reference (weak) — no test calls the route, URI or action.'
+                : 'No test coverage reference found.';
         }
         if ($hasConflict) {
             $writeReasons[] = 'Has an unresolved conflict.';

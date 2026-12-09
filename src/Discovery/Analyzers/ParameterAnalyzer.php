@@ -56,12 +56,17 @@ final class ParameterAnalyzer implements Analyzer
             ));
         }
 
-        $controller = $route->controllerClass !== null ? $context->index->find($route->controllerClass) : null;
-        $method = $controller?->method($route->controllerMethod ?? '');
+        // Actions inherited from a base controller/trait are cited at their defining file.
+        $resolved = $route->controllerClass !== null
+            ? $context->index->findMethod($route->controllerClass, $route->controllerMethod ?? '')
+            : null;
 
-        if ($controller === null || $method === null) {
+        if ($resolved === null) {
             return;
         }
+
+        $controller = $resolved->class;
+        $method = $resolved->method;
 
         $this->fromFormRequest($draft, $controller, $method, $context->index);
         $this->fromSignature($draft, $controller, $method);

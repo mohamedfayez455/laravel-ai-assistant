@@ -22,7 +22,7 @@ final class AnalysisCache
      * so a package upgrade never reuses a cache written by an older version
      * (v0.1.0 serialized native enums, for example).
      */
-    public const SCHEMA = 2;
+    public const SCHEMA = 3;
 
     public function __construct(private string $cacheDir) {}
 

@@ -48,9 +48,17 @@ stay visible.
 | --- | --- |
 | **ParameterAnalyzer** | Route segments (`{order}`, optional `{x?}`), FormRequest `rules()` (field, type, required), primitive signature parameters; flags identity fields (`user_id`, `tenant_id`, …) |
 | **MiddlewareAnalyzer** | Authentication middleware; `can:` authorization middleware; merged entry points that disagree on authentication (conflict) |
-| **ControllerBodyAnalyzer** | Authorization calls, ownership scoping, write side effects (`save`, `create`, `update`, `delete`, `insert`, `upsert`, `DB::insert/update/delete/statement`, …), delegation to services injected through the constructor — following **one hop** into the service method |
-| **ReadWriteClassifier** | `read` / `write` / `destructive` from verbs + observed writes; `GET`-that-writes conflict |
-| **TestCoverageAnalyzer** | Existing tests under `tests/` that mention the controller, service or route name |
+| **ControllerBodyAnalyzer** | Authorization calls, ownership scoping, write side effects (`save`, `create`, `update`, `delete`, `insert`, `upsert`, `DB::insert/update/delete/statement`, …), delegation to services (constructor- or action-injected, or resolved via `app()`/`resolve()`) — following **one hop** into the service method, plus the controller's own helpers and `parent::` calls. Inherited and trait actions are resolved, including vendor base classes found through Composer's autoload maps (parsed, never executed) |
+| **ReadWriteClassifier** | `read` / `write` / `destructive` from verbs + observed writes; `GET`-that-writes conflict (only for confirmed writes) |
+| **TestCoverageAnalyzer** | Parses tests under `tests/` (PHPUnit and Pest). **Strong** when a test calls the route by name (`route('…')`), requests its URI with an accepted verb (most specific route wins), or references the action (`[Controller::class, 'method']`). **Weak** when it only references the controller/service class |
+
+**Write detection is fail-safe.** A write call (`save`, `update`, `delete`, …) is a **confirmed**
+(strong) write when its receiver is an Eloquent model, query builder, relation or DB handle. It is
+ignored only when the receiver is known not to be data (`Cache`, `Storage`, `Session`, `Log`,
+`Http`, the request/response, a support collection). When the receiver's type can't be
+determined (untyped variable, interface, vendor class), it is still counted as a write —
+destructive for `delete`/`forceDelete`/`destroy`/`truncate` — with **weak** evidence, so a real
+delete is never hidden.
 
 ## 5. Service-method merge
 

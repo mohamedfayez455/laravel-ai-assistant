@@ -133,6 +133,60 @@ final class DiscoverCommandTest extends TestCase
         }
     }
 
+    public function test_changing_a_nested_route_file_or_bootstrap_app_invalidates_the_cache(): void
+    {
+        $app = sys_get_temp_dir().'/ai-app-'.uniqid();
+        mkdir($app.'/routes/extra', 0755, true);
+        mkdir($app.'/bootstrap', 0755, true);
+        file_put_contents($app.'/routes/extra/binds.php', '<?php // v1');
+        file_put_contents($app.'/bootstrap/app.php', '<?php // v1');
+        $args = ['--path' => $app] + $this->args();
+
+        try {
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+
+            foreach (['/routes/extra/binds.php', '/bootstrap/app.php'] as $file) {
+                self::assertSame(0, Artisan::call('ai:discover', $args));
+                self::assertStringContainsString('Reusing cached analysis', Artisan::output());
+
+                file_put_contents($app.$file, '<?php // changed '.$file);
+                self::assertSame(0, Artisan::call('ai:discover', $args));
+                self::assertStringNotContainsString('Reusing cached analysis', Artisan::output(), $file);
+            }
+        } finally {
+            foreach (['/routes/extra/binds.php', '/bootstrap/app.php'] as $file) {
+                @unlink($app.$file);
+            }
+            @rmdir($app.'/routes/extra');
+            @rmdir($app.'/routes');
+            @rmdir($app.'/bootstrap');
+            @rmdir($app);
+        }
+    }
+
+    public function test_changing_composer_metadata_invalidates_the_cache(): void
+    {
+        $app = sys_get_temp_dir().'/ai-app-'.uniqid();
+        mkdir($app.'/vendor/composer', 0755, true);
+        file_put_contents($app.'/vendor/composer/installed.json', '{"packages":[]}');
+        $args = ['--path' => $app] + $this->args();
+
+        try {
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+            self::assertStringContainsString('Reusing cached analysis', Artisan::output());
+
+            file_put_contents($app.'/vendor/composer/installed.json', '{"packages":[{"name":"acme/crud"}]}');
+            self::assertSame(0, Artisan::call('ai:discover', $args));
+            self::assertStringNotContainsString('Reusing cached analysis', Artisan::output());
+        } finally {
+            @unlink($app.'/vendor/composer/installed.json');
+            @rmdir($app.'/vendor/composer');
+            @rmdir($app.'/vendor');
+            @rmdir($app);
+        }
+    }
+
     public function test_route_source_defaults_to_config(): void
     {
         config()->set('ai-assistant.discovery.route_source', 'static');

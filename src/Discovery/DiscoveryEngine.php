@@ -7,7 +7,9 @@ namespace MohamedFayez\AiAssistant\Discovery;
 use MohamedFayez\AiAssistant\Analysis\CodebaseIndex;
 use MohamedFayez\AiAssistant\Analysis\Contracts\RouteProvider;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\ControllerBodyAnalyzer;
+use MohamedFayez\AiAssistant\Discovery\Analyzers\FormRequestAuthorizationAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\MiddlewareAnalyzer;
+use MohamedFayez\AiAssistant\Discovery\Analyzers\OwnershipSourcesAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\ParameterAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\ReadWriteClassifier;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\TestCoverageAnalyzer;
@@ -44,13 +46,17 @@ final class DiscoveryEngine
         private bool $ignoreVendor = true,
         ?CompletenessEvaluator $completenessEvaluator = null,
         ?EligibilityEvaluator $eligibilityEvaluator = null,
+        private ?AdapterConfig $adapters = null,
     ) {
+        $this->adapters ??= new AdapterConfig;
         $this->completenessEvaluator = $completenessEvaluator ?? new CompletenessEvaluator;
         $this->eligibilityEvaluator = $eligibilityEvaluator ?? new EligibilityEvaluator;
         $this->analyzers = $analyzers ?? [
             new ParameterAnalyzer,
             new MiddlewareAnalyzer,
             new ControllerBodyAnalyzer,
+            new FormRequestAuthorizationAnalyzer, // after ControllerBodyAnalyzer: reconciles its ownership/IDOR verdict
+            new OwnershipSourcesAnalyzer, // after the authorization analyzers: policies, global scopes and route binding
             new ReadWriteClassifier,
             new TestCoverageAnalyzer,
         ];
@@ -58,16 +64,34 @@ final class DiscoveryEngine
 
     public function discover(): DiscoveryResult
     {
+        Adapters::activate($this->adapters ?? new AdapterConfig, $this->index);
+
+        try {
+            return $this->run();
+        } finally {
+            Adapters::deactivate();
+        }
+    }
+
+    private function run(): DiscoveryResult
+    {
         $routes = $this->routeProvider->routes();
 
         $clusterer = new OperationClusterer($this->index, $this->ignoreVendor);
         $drafts = $clusterer->cluster($routes);
 
-        $context = new AnalysisContext($this->index, $this->basePath);
+        $context = new AnalysisContext($this->index, $this->basePath, $routes, $this->adapters);
 
         foreach ($drafts as $draft) {
             foreach ($this->analyzers as $analyzer) {
-                $analyzer->analyze($draft, $context);
+                try {
+                    $analyzer->analyze($draft, $context);
+                } catch (\Throwable $e) {
+                    // One failing step must not abort discovery (nor credit anything): say so and carry on.
+                    $note = 'Analysis step '.(new \ReflectionClass($analyzer))->getShortName().' failed: '.get_class($e).': '.$e->getMessage().' — evidence for this operation may be incomplete.';
+                    $draft->addEvidence(Evidence::unknown(EvidenceCategory::Grouping, $note));
+                    $draft->addEvidence(Evidence::unknown(EvidenceCategory::Ownership, $note)); // keeps it from reading as eligible
+                }
             }
         }
 
@@ -159,6 +183,7 @@ final class DiscoveryEngine
             $primary->routes = array_merge($primary->routes, $other->routes);
             $primary->evidence = array_merge($primary->evidence, $other->evidence);
             $primary->writesData = $primary->writesData || $other->writesData;
+            $primary->writesDataConfirmed = $primary->writesDataConfirmed || $other->writesDataConfirmed;
             $primary->hasDestructiveWrite = $primary->hasDestructiveWrite || $other->hasDestructiveWrite;
 
             foreach ($other->parameters as $parameter) {
@@ -179,7 +204,16 @@ final class DiscoveryEngine
             $primary->evidence,
             static fn (Evidence $e): bool => ! ($e->category === EvidenceCategory::Authentication && $e->isConflict()),
         ));
-        (new MiddlewareAnalyzer)->detectAuthConflict($primary);
+        (new MiddlewareAnalyzer)->detectAuthConflict($primary, $this->index);
+
+        // A merged conflict makes the per-draft "Authenticated, but ..." IDOR wording untrue.
+        if ($this->hasAuthConflict($primary)) {
+            foreach ($primary->evidence as $i => $e) {
+                if ($e->category === EvidenceCategory::Ownership && $e->isUnknown() && $e->statement === ControllerBodyAnalyzer::IDOR_WORDING) {
+                    $primary->evidence[$i] = Evidence::unknown(EvidenceCategory::Ownership, ControllerBodyAnalyzer::CONFLICT_WORDING);
+                }
+            }
+        }
 
         $primary->addEvidence(Evidence::strong(
             EvidenceCategory::Grouping,
@@ -189,6 +223,17 @@ final class DiscoveryEngine
         $primary->addGroupingNote('Merged on shared service method '.$serviceMethod.' (strong inference).');
 
         return $primary;
+    }
+
+    private function hasAuthConflict(OperationDraft $draft): bool
+    {
+        foreach ($draft->evidenceInCategory(EvidenceCategory::Authentication) as $e) {
+            if ($e->isConflict()) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -276,7 +321,7 @@ final class DiscoveryEngine
             OperationKind::Destructive => 4,
             OperationKind::Write => 3,
             OperationKind::Read => 2,
-            OperationKind::Unknown => 1,
+            default => 1,
         };
     }
 

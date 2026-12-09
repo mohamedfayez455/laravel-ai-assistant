@@ -88,7 +88,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-57 tests. Discovery accuracy is measured as operation-level **precision/recall against
+414 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

@@ -45,11 +45,20 @@ final class ReadWriteClassifier implements Analyzer
             [$citation],
         ));
 
-        // Conflict: a read verb that nonetheless performs writes.
-        if ($onlyRead && $draft->writesData) {
+        // Conflict: a read verb that nonetheless performs CONFIRMED writes.
+        if ($onlyRead && $draft->writesDataConfirmed) {
             $draft->addEvidence(Evidence::conflict(
                 EvidenceCategory::ReadWrite,
                 'GET route performs data writes — verb and behaviour disagree. Treat with caution.',
+                [$citation],
+            ));
+        }
+
+        // Only unconfirmed writes (receiver type not established): a note, never a conflict.
+        if ($onlyRead && $draft->writesData && ! $draft->writesDataConfirmed) {
+            $draft->addEvidence(Evidence::weak(
+                EvidenceCategory::ReadWrite,
+                'GET route may write data — receiver type unconfirmed.',
                 [$citation],
             ));
         }

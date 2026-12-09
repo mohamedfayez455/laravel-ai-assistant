@@ -61,7 +61,8 @@ release exposes nothing.
 - kind is `write` or `destructive`
 - strong/verified ownership evidence and no unknown/conflict ownership evidence
 - strong/verified **in-code** authorization and no unknown/conflict authorization evidence
-- a test reference
+- **strong** test evidence: a test that calls the route, its URI or its action (a bare class
+  reference is not enough)
 - no conflicts
 
 The "no unknown/conflict" clauses matter when operations are merged: a safe handler cannot hide

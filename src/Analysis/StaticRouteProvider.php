@@ -232,14 +232,14 @@ final class StaticRouteProvider implements RouteProvider
      */
     private function flatten(StaticCall $root): array
     {
-        $segments = [['name' => $root->name instanceof Node\Identifier ? $root->name->toString() : '', 'args' => $root->getArgs()]];
+        $segments = [['name' => $root->name instanceof Node\Identifier ? $root->name->toString() : '', 'args' => Ast::args($root)]];
 
         // Walk up the parent chain of ->method() calls applied to this StaticCall.
         $current = $root->getAttribute('parent');
         while ($current instanceof MethodCall) {
             $segments[] = [
                 'name' => $current->name instanceof Node\Identifier ? $current->name->toString() : '',
-                'args' => $current->getArgs(),
+                'args' => Ast::args($current),
             ];
             $current = $current->getAttribute('parent');
         }

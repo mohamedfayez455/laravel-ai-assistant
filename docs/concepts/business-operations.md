@@ -44,12 +44,15 @@ Each operation gets a slug built from the controller's short name and the action
 | `CancelOrderController` (invokable) | `cancel-order` |
 
 **Uniqueness.** When two controllers share a short name in different namespaces, slugs are
-qualified with the shortest namespace suffix that tells them apart:
+qualified with the shortest namespace part that tells them apart. Namespace segments shared by
+every colliding controller are ignored:
 
 | Controller | Slug |
 | --- | --- |
 | `App\Modules\Home\Controllers\Admin\HomeController@index` | `admin.home.list` |
 | `App\Modules\Home\Controllers\Site\HomeController@index` | `site.home.list` |
+| `App\Modules\Users\Controllers\Site\Auth\LogoutController@logout` | `users.logout.logout` |
+| `App\Modules\Customers\Controllers\Site\Auth\LogoutController@logout` | `customers.logout.logout` |
 
 If two actions of the same controller collide (e.g. `index` aliases to `list` and a method is
 literally named `list`), the raw method names are used (`order.index`, `order.list`). A numeric

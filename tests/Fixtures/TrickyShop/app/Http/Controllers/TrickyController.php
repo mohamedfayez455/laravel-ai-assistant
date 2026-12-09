@@ -7,7 +7,10 @@ namespace Fixtures\TrickyShop\Http\Controllers;
 use Fixtures\TrickyShop\Models\Order;
 use Fixtures\TrickyShop\Models\User;
 use Fixtures\TrickyShop\Support\GateKeeper;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Every method here is a trap for a naive analyzer. The engine must NOT claim
@@ -60,5 +63,73 @@ class TrickyController
     public function policyButNoCall($id)
     {
         return Order::find($id);
+    }
+
+    // Cache/Storage/request/collection calls that share names with Eloquent writes.
+    public function cacheForget()
+    {
+        Cache::forget('k');
+
+        return response()->noContent();
+    }
+
+    public function cacheHelperForget()
+    {
+        cache()->forget('k');
+
+        return response()->noContent();
+    }
+
+    public function storageDelete()
+    {
+        Storage::delete('a.txt');
+        Storage::disk('s3')->delete('b.txt');
+
+        return response()->noContent();
+    }
+
+    public function requestMerge(Request $request)
+    {
+        $request->merge(['a' => 1]);
+        $request->update(['b' => 2]);
+
+        return response()->noContent();
+    }
+
+    public function collectPush()
+    {
+        collect([1])->push(2);
+
+        return response()->noContent();
+    }
+
+    // Typed model parameter: delete() is a real destructive write.
+    public function typedDelete(Order $order)
+    {
+        $order->delete();
+
+        return response()->noContent();
+    }
+
+    public function queryUpdate($id)
+    {
+        Order::where('id', $id)->update(['status' => 'x']);
+
+        return response()->noContent();
+    }
+
+    public function dbTableInsert()
+    {
+        DB::table('x')->insert(['a' => 1]);
+
+        return response()->noContent();
+    }
+
+    // Receiver type cannot be inferred: only a weak note, never a strong write.
+    public function untypedSave($thing)
+    {
+        $thing->save();
+
+        return response()->noContent();
     }
 }
