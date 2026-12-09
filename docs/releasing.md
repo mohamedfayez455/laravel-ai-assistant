@@ -9,16 +9,19 @@ The package follows [Semantic Versioning](https://semver.org/). Versions come fr
 version is reported at runtime (`meta.package_version`) from Composer's metadata, so there is
 no hand-maintained constant to forget.
 
-While the package is an MVP it stays on `0.x`:
+Since `1.0.0` the **discovery contract is stable**: the `ai-assistant:discover` command, its
+options and exit codes, and the JSON report format (`meta.schema_version`). Breaking any of
+them requires a major version.
 
 | Change | Bump | Example |
 | --- | --- | --- |
-| Bug fix, no behaviour change for users | patch | `0.2.0 → 0.2.1` |
-| New feature, new option, new analyzer, wider compatibility | minor | `0.2.1 → 0.3.0` |
-| Breaking change to the command or the report format | minor while `0.x` (called out under **Changed**), major after `1.0` | `0.3.0 → 0.4.0` |
-| API declared stable | `1.0.0` | — |
+| Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |
+| New feature, new option, new analyzer, new report field, wider compatibility | minor | `1.0.1 → 1.1.0` |
+| Breaking change to the command, config keys or report format | major | `1.x → 2.0.0` |
 
-`1.0.0` is reserved for when the discovery contract (command + JSON format) is declared stable.
+Evidence becoming **stricter** (an operation no longer credited with ownership it never had) is a
+security fix, not a breaking change — it ships in a patch or minor and is called out under
+**Security** in the changelog.
 
 ## Every change ships with
 

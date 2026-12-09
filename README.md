@@ -5,13 +5,14 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **MVP.** This release does **one** thing: it statically analyzes an existing Laravel
+> **Stable discovery engine (1.x).** This release does **one** thing: it statically analyzes an existing Laravel
 > application and discovers **candidate business operations** — with source-cited evidence —
 > that could later become AI tools. It **reads only**: it never executes your business logic,
 > never calls an LLM, and never modifies your source code.
 >
-> It is **not** a chatbot, an agent runtime, or production-ready. It is the foundation: prove we
-> can understand a real Laravel app's operations before building anything on top.
+> It is **not** (yet) a chatbot or an agent runtime. It is the foundation: understand a real
+> Laravel app's operations reliably before building anything on top. The command and the JSON
+> report format are a stable contract since 1.0.0 — see [Releasing](docs/releasing.md).
 
 ## Why
 

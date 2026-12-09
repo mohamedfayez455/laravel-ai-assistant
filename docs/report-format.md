@@ -34,7 +34,8 @@ then lowest completeness.
 | `analyzed_operations` | int | Operations produced. |
 | `analyzer_count` | int | Analyzers in the pipeline. |
 | `llm_used` | bool | Always `false` in this release. |
-| `package_version` | string | Installed package version, e.g. `v0.2.0` or `dev-main`. |
+| `package_version` | string | Installed package version, e.g. `v1.0.0` or `dev-main`. |
+| `schema_version` | string | Report format version (`1.0`). The major part changes only on a breaking change to this format; new fields bump the minor part. |
 
 ### `stats`
 

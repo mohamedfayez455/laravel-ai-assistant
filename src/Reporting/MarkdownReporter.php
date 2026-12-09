@@ -49,7 +49,7 @@ final class MarkdownReporter
         $meta = $result->meta;
 
         return [
-            '- **Generated:** '.($meta['generated_at'] ?? 'n/a').' · **Package:** '.($meta['package_version'] ?? 'unknown'),
+            '- **Generated:** '.($meta['generated_at'] ?? 'n/a').' · **Package:** '.($meta['package_version'] ?? 'unknown').' · **Schema:** '.($meta['schema_version'] ?? 'unknown'),
             '- **Base path:** `'.($meta['base_path'] ?? 'n/a').'`',
             '- **Routes seen:** '.($meta['total_routes'] ?? 0).' · **Operations:** '.($meta['analyzed_operations'] ?? 0),
             '',

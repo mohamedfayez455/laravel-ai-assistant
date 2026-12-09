@@ -34,7 +34,7 @@ You will see a summary and a table, ordered **exceptions first** (conflicts and 
 understood operations at the top):
 
 ```
-Analyzing: /var/www/app  (laravel-ai-assistant v0.2.0, routes: runtime)
+Analyzing: /var/www/app  (laravel-ai-assistant v1.0.0, routes: runtime)
   Indexed 1530 class(es) from app
 
   Operations: 518  (write=204 read=238 destructive=76)

@@ -83,6 +83,7 @@ final class DiscoverCommandTest extends TestCase
         self::assertFalse($json['meta']['llm_used']);
         self::assertIsString($json['meta']['package_version']);
         self::assertNotSame('', $json['meta']['package_version']);
+        self::assertSame('1.0', $json['meta']['schema_version']);
     }
 
     public function test_it_reuses_cached_analysis_on_a_second_run(): void

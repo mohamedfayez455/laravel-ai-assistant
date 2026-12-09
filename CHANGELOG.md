@@ -10,6 +10,16 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-09
+
+### Changed
+- **The discovery contract is declared stable**: the `ai-assistant:discover` command, its options
+  and exit codes, the configuration keys and the JSON report format. From now on breaking changes
+  to them require a major version. No behaviour change from 0.3.0.
+
+### Added
+- `meta.schema_version` (`"1.0"`) in the JSON report and the Markdown report header.
+
 ## [0.3.0] - 2026-12-09
 
 ### Added
@@ -186,7 +196,8 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.1.0...v0.2.0
