@@ -10,6 +10,110 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-09
+
+### Added
+- **Configurable adapters for non-standard conventions** (all opt-in, see
+  [Configuration](docs/configuration.md#adapters-for-non-standard-conventions)):
+  `discovery.auth_helpers` (+ auto-detection of `user()`-style helpers),
+  `auth_id_methods`, `property_types`, `property_type_resolvers` (type `$this->repository` from a
+  class constant), `delegation_depth` (1–3), `owner_columns` (incl. embedded fields such as
+  `customer.id` with required companion filters), and `ownership_checks` (owner-check helpers,
+  credited only as a correctly-negated positive gate; auto-detected when the body is a plain
+  owner equality). Every credit names its source in the evidence.
+- **Ownership from policies, global scopes and route binding.** Ownership is now credited when
+  the action invokes a policy on the route-bound model and the policy ability requires the
+  caller to be the owner; when the model carries an owner/tenant global scope; or when a custom
+  `resolveRouteBinding()` / `Route::bind()` resolves it through an ownership query. Every
+  route-bound model on every entry point must be covered. Nested bindings, class-string
+  authorization, role-only or `return true` abilities, and scope opt-outs never count. A policy
+  `before()` that allows everyone raises a conflict.
+- **FormRequest `authorize()` is analyzed.** A `can()`/`Gate`/permission check in it is strong
+  authorization; comparing the caller with the route model's owner is strong ownership;
+  `return true;` is reported as "no authorization"; a role check alone is a weak note.
+- **Controller-declared middleware is read:** `$this->middleware(...)` in the constructor (with
+  `->only()`/`->except()`), `authorizeResource()` (Laravel's resource ability map), Laravel 11+
+  `HasMiddleware::middleware()`, and base-controller constructors. Constructor `auth` no longer
+  produces a false "no authentication" or open-vs-protected conflict.
+- **Inherited and trait actions are analyzed.** An action inherited from a base controller or a
+  trait is now resolved and analyzed, with citations pointing at the file that defines it. Vendor
+  base classes are located through the host's Composer autoload maps, which are read as data —
+  vendor code is parsed, never included or executed. Previously such actions were discovered with
+  no evidence at all.
+- Delegation now follows services injected into the **action method** and resolved with
+  `app()`, `resolve()` or `App::make()`, not only constructor-injected services; plus the
+  controller's own non-public helper methods and `parent::` calls.
+- Skipped routes now distinguish **"controller class not found (dangling route)"** from
+  **"vendor controller outside scan paths"**.
+
+### Changed
+- Faster on large apps: per-class property typing, method resolution and AST lookups are
+  memoized (a 518-route app analyzes in ~2.5 s).
+- The analysis cache is invalidated by `composer update` (Composer metadata is fingerprinted)
+  and by upgrading the package (cache schema 3 + package version in the key).
+- **Precise test-coverage evidence.** Tests are now parsed (PHPUnit and Pest) instead of being
+  text-matched. A test is **strong** evidence only when it calls the route by name, requests its
+  URI with an accepted verb (the most specific route wins, so `/users/me` is not credited to
+  `users/{user}`), or references the action. A bare class reference is **weak**. Previously any
+  file containing the word `home` counted as a strong test of route `home`, and
+  `AdminUserControllerTest` counted for `UserController`.
+- **Write eligibility now requires strong test evidence**, not just a class mention.
+- **Fail-safe write detection.** Write calls are confirmed (strong) only on Eloquent models,
+  query builders, relations and DB handles, and are ignored only on receivers known not to be
+  data (`Cache`, `Storage`, `Session`, the request, support collections…). Previously
+  `Cache::forget()`, `Storage::delete()` or `$request->merge()` could make an operation
+  destructive and raise a false `GET`-writes conflict. Writes on receivers whose type can't be
+  inferred (interfaces, untyped variables, vendor models) still count — destructive for
+  `delete`-style calls — with weak evidence, so a real delete is never hidden. A `GET` with only
+  such possible writes gets a note instead of a conflict.
+- Write detection now recognises `request()->user()`, typed `Request`/`FormRequest` `->user()`,
+  `tap($model)`, `foreach` over query results, and typed `DatabaseManager`/`Connection` handles.
+- **Shorter disambiguated slugs.** When controllers with the same short name collide, the
+  namespace qualifier now drops segments shared by every colliding controller, so
+  `Users\Controllers\Site\Auth\LogoutController` and
+  `Customers\Controllers\Site\Auth\LogoutController` give `users.logout.logout` and
+  `customers.logout.logout` (previously `users.controllers.site.auth.logout.logout`). Slugs that
+  did not collide are unchanged. Found on a real modular project.
+
+### Security
+- **Stricter ownership evidence (fixes over-claiming present since 0.1).** Ownership from a
+  `where`/relation in the action or a service is now credited only when:
+  - the compared value is the caller's own id (`auth()->id()`, `auth()->user()->id`) — not any
+    expression that merely mentions the caller (`$request->input('user_id', auth()->id())`,
+    `auth()->user()->manager_id`);
+  - the method on the authenticated user is a real relation (`auth()->user()->orders()`), not a
+    finder (`auth()->user()->find($id)` queries the whole users table);
+  - the query runs unconditionally, has no `orWhere`/`withoutGlobalScope`, and its result is what
+    the action returns or writes (a scoped `count()` followed by an unscoped `find($id)` no
+    longer counts).
+  Reports from earlier versions may show ownership that 0.3.0 no longer credits — that is the
+  fix.
+- **Authorization must be enforced to count.** `$this->authorize()` / `Gate::authorize()` count
+  only when unconditional; `Gate::allows/denies`, `can/cannot` count only as the condition of an
+  `if` that denies (or inside `abort_if`/`abort_unless`) with the right polarity. A discarded
+  `$user->can()` or a non-denying `if` is now a weak note.
+- Ownership from queries, FormRequests and owner-check helpers now requires an authenticated
+  route (`where('user_id', auth()->id())` on a guest route matches unowned rows).
+- FormRequest `authorize()`: nullsafe deny checks (`abort_if($this->user()?->cannot(...))`) and
+  loose `==` comparisons are no longer credited; the route side of an owner comparison must be an
+  owner column or relation.
+
+### Fixed
+- **No crash on first-class callables** (`intval(...)`, `$this->f(...)`). A failing analysis
+  step is now recorded on the operation (and blocks eligibility) instead of aborting the run.
+- PHP 8.0: removed an 8.1-only syntax.
+- **Guest-accepting auth is no longer counted as authentication.** `auth:guest,customer`,
+  `auth:customer,guest` and optional-auth middleware accept unauthenticated callers; they now get
+  a weak note instead of an authentication fact, and merging them with a protected route raises a
+  conflict.
+- **Clearer ownership flags.** Operations with no object identifier in the request (no route
+  parameter, no `*_id` input) are no longer labelled "Possible IDOR" — they get a note that they
+  act on the caller's context or public data (still not eligible). Staff/admin-guarded routes
+  (`auth:admin`, `role:admin`, `is_admin`…) are labelled as role-gated rather than per-customer
+  IDOR. Merged operations with inconsistent authentication say so.
+- PHP 8.5 deprecation in the test suite (`ReflectionMethod::setAccessible()`).
+- Defensive: an unexpected operation kind no longer throws when sorting the report.
+
 ## [0.2.1] - 2026-12-09
 
 ### Fixed
@@ -82,7 +186,8 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/releases/tag/v0.1.0

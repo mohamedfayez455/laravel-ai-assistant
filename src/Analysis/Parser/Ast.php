@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MohamedFayez\AiAssistant\Analysis\Parser;
 
+use MohamedFayez\AiAssistant\Analysis\AuthHelpers;
 use PhpParser\Node;
 use PhpParser\Node\Expr\FuncCall;
 use PhpParser\Node\Expr\MethodCall;
@@ -19,6 +20,9 @@ use PhpParser\NodeFinder;
  */
 final class Ast
 {
+    /** @var \WeakMap<Node, array<string, array<int, Node>>>|null */
+    private static ?\WeakMap $memo = null;
+
     /**
      * @template T of Node
      *
@@ -32,8 +36,58 @@ final class Ast
             return [];
         }
 
+        // Analyzers re-query the same method bodies many times; AST nodes are
+        // immutable once parsed, so memoize per root node (weakly, keyed by the
+        // first root node; array roots add their node identities to the key).
+        $nodes = is_array($root) ? array_values($root) : [$root];
+        if ($nodes === []) {
+            return [];
+        }
+
+        self::$memo ??= new \WeakMap;
+        $key = $type;
+        if (is_array($root)) {
+            foreach ($nodes as $node) {
+                $key .= '|'.spl_object_id($node);
+            }
+        }
+
+        $entry = self::$memo[$nodes[0]] ?? [];
+
+        if (! isset($entry[$key])) {
+            $found = (new NodeFinder)->findInstanceOf($root, $type);
+
+            // A cached value that references its own WeakMap key would keep it alive forever: do not cache those.
+            if (in_array($nodes[0], $found, true)) {
+                return $found;
+            }
+
+            $entry[$key] = $found;
+            self::$memo[$nodes[0]] = $entry;
+        }
+
         /** @var array<int, T> */
-        return (new NodeFinder)->findInstanceOf($root, $type);
+        return $entry[$key];
+    }
+
+    /**
+     * The arguments of a call node; empty for first-class callable syntax (`f(...)`, `$o->m(...)`,
+     * `C::m(...)`), where php-parser's getArgs() would throw or yield a placeholder.
+     *
+     * @return array<int, Node\Arg>
+     */
+    public static function args(Node $call): array
+    {
+        if (! ($call instanceof FuncCall || $call instanceof MethodCall || $call instanceof NullsafeMethodCall
+            || $call instanceof StaticCall || $call instanceof Node\Expr\New_)) {
+            return [];
+        }
+
+        if (method_exists($call, 'isFirstClassCallable') && $call->isFirstClassCallable()) {
+            return [];
+        }
+
+        return array_values(array_filter($call->args, static fn ($a): bool => $a instanceof Node\Arg));
     }
 
     /**
@@ -80,7 +134,7 @@ final class Ast
      */
     public static function stringArg(MethodCall|StaticCall|NullsafeMethodCall|FuncCall $call, int $index = 0): ?string
     {
-        $args = $call->getArgs();
+        $args = self::args($call);
 
         if (! isset($args[$index])) {
             return null;
@@ -113,6 +167,13 @@ final class Ast
             }
         }
 
+        // user() — a configured / auto-detected auth helper (discovery.auth_helpers).
+        foreach (self::nodesOf($root, FuncCall::class) as $call) {
+            if (AuthHelpers::isCall($call)) {
+                return true;
+            }
+        }
+
         return false;
     }
 
@@ -128,7 +189,7 @@ final class Ast
             if ($node->var instanceof FuncCall && self::callName($node->var) === 'auth') {
                 return true;
             }
-            if ($node->var instanceof Variable && is_string($node->var->name) && str_contains(strtolower($node->var->name), 'req')) {
+            if ($node->var instanceof Variable && $node->var->name === 'request') {
                 return true;
             }
         }
@@ -137,7 +198,7 @@ final class Ast
             return true;
         }
 
-        return false;
+        return $node !== null && AuthHelpers::isCall($node);
     }
 
     private static function isAuthUserAccess(MethodCall $call): bool
@@ -154,7 +215,7 @@ final class Ast
         }
 
         // $request->user() / $request->id()  (request-like variable)
-        if ($call->var instanceof Variable && is_string($call->var->name) && str_contains(strtolower($call->var->name), 'req')) {
+        if ($call->var instanceof Variable && $call->var->name === 'request') {
             return true;
         }
 

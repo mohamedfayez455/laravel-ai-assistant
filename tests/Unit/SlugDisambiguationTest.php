@@ -41,6 +41,16 @@ final class SlugDisambiguationTest extends TestCase
         self::assertSame(['admin.home.list', 'site.home.list'], $slugs);
     }
 
+    public function test_qualifier_drops_shared_namespace_noise(): void
+    {
+        $slugs = $this->slugs([
+            $this->route('App\\Modules\\Users\\Controllers\\Site\\Auth\\LogoutController', 'logout', 'users/logout'),
+            $this->route('App\\Modules\\Customers\\Controllers\\Site\\Auth\\LogoutController', 'logout', 'customers/logout'),
+        ]);
+
+        self::assertSame(['users.logout.logout', 'customers.logout.logout'], $slugs);
+    }
+
     public function test_aliased_actions_in_one_controller_stay_distinct(): void
     {
         // index -> "list" alias collides with a method literally named list().

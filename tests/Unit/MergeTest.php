@@ -54,7 +54,9 @@ final class MergeTest extends TestCase
             '/nonexistent',
         );
         $method = new \ReflectionMethod($engine, 'mergeByServiceMethod');
-        $method->setAccessible(true);
+        if (PHP_VERSION_ID < 80100) {
+            $method->setAccessible(true);
+        }
 
         return $method->invoke($engine, $drafts);
     }

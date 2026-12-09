@@ -60,7 +60,10 @@ final class OperationClusterer
             }
 
             if ($this->ignoreVendor && ! $this->index->has($route->controllerClass ?? '')) {
-                $this->skip($route, 'Controller not found in scan paths (vendor/framework or outside app).');
+                // Composer metadata tells a missing class apart from one living outside the scan paths.
+                $this->skip($route, $this->index->composerKnows($route->controllerClass ?? '') === false
+                    ? 'controller class not found (dangling route)'
+                    : 'vendor controller outside scan paths');
 
                 continue;
             }
@@ -108,6 +111,7 @@ final class OperationClusterer
                 fn (OperationDraft $d): array => $this->namespaceSegments($d->routes[0]->controllerClass ?? ''),
                 $group,
             );
+            $segments = $this->stripCommonSegments($segments);
             $maxDepth = max(array_map('count', $segments));
             $qualifiers = null;
 
@@ -151,6 +155,37 @@ final class OperationClusterer
     }
 
     /**
+     * Drop leading and trailing namespace segments shared by every colliding
+     * controller (e.g. App\\Modules, Controllers\\Site\\Auth) so qualifiers keep only
+     * the segments that distinguish them. Never empties a list.
+     *
+     * @param  list<list<string>>  $segments
+     * @return list<list<string>>
+     */
+    private function stripCommonSegments(array $segments): array
+    {
+        foreach ([true, false] as $fromEnd) {
+            while (true) {
+                $edges = array_map(
+                    static fn (array $s): string => $fromEnd ? $s[count($s) - 1] : $s[0],
+                    array_filter($segments, static fn (array $s): bool => count($s) > 1),
+                );
+
+                if (count($edges) !== count($segments) || count(array_unique($edges)) !== 1) {
+                    break;
+                }
+
+                $segments = array_map(
+                    static fn (array $s): array => $fromEnd ? array_slice($s, 0, -1) : array_slice($s, 1),
+                    $segments,
+                );
+            }
+        }
+
+        return $segments;
+    }
+
+    /**
      * @return list<string>
      */
     private function namespaceSegments(string $fqcn): array
@@ -187,15 +222,16 @@ final class OperationClusterer
         $class = $draft->routes[0]->controllerClass;
         $parsed = $class !== null ? $this->index->find($class) : null;
         $method = $draft->routes[0]->controllerMethod;
-        $citation = $parsed !== null
+        $resolved = $class !== null && $method !== null ? $this->index->findMethod($class, $method) : null;
+        $citation = $resolved !== null
             ? new Citation(
-                file: $parsed->file,
-                class: $parsed->fqcn,
+                file: $resolved->class->file,
+                class: $resolved->class->fqcn,
                 method: $method,
-                lineStart: $method !== null ? $parsed->method($method)?->getStartLine() : null,
-                lineEnd: $method !== null ? $parsed->method($method)?->getEndLine() : null,
+                lineStart: $resolved->method->getStartLine(),
+                lineEnd: $resolved->method->getEndLine(),
             )
-            : new Citation(file: 'unknown', class: $class, method: $method);
+            : new Citation(file: $parsed?->file ?? 'unknown', class: $class, method: $method);
 
         $uris = array_map(static fn (EntryPoint $e): string => $e->signature(), $draft->entryPoints);
 

@@ -26,7 +26,8 @@ production (for example inside your Docker/Sail container).
 
 - Your controllers are outside `discovery.scan_paths` — add their directories
   (e.g. `app/Modules`, `modules`, `src`). Check `skipped_routes` in the JSON report: routes
-  skipped with "Controller not found in scan paths" point here.
+  skipped with "vendor controller outside scan paths" point here. Routes skipped as
+  "controller class not found (dangling route)" point to a controller that no longer exists.
 - All routes are closures — closures cannot be analyzed.
 - With `--source=static`, your routes are registered somewhere other than `route_files`.
 

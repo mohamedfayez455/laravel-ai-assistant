@@ -82,4 +82,23 @@ final class AnalysisCacheTest extends TestCase
         file_put_contents($this->tmp.'/tests/FooTest.php', '<?php // v2 changed');
         self::assertNotSame($before, $cache->fingerprint([$this->tmp.'/tests'], [], 'ignore_vendor:1'));
     }
+
+    public function test_schema_bump_invalidates_an_old_cache_entry(): void
+    {
+        self::assertGreaterThanOrEqual(3, AnalysisCache::SCHEMA);
+
+        $file = $this->tmp.'/a.php';
+        file_put_contents($file, '<?php // x');
+        $cache = new AnalysisCache($this->tmp);
+
+        // Recompute a fingerprint the way schema 2 (v0.2.1) did.
+        $contents = (string) file_get_contents($file);
+        $hash = hash_init('sha256');
+        hash_update($hash, "schema:2\n");
+        hash_update($hash, "salt:\n");
+        hash_update($hash, $file.':'.strlen($contents).':'.md5($contents)."\n");
+        $old = hash_final($hash);
+
+        self::assertNotSame($old, $cache->fingerprint([], [$file]));
+    }
 }

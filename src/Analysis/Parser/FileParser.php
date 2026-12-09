@@ -8,6 +8,8 @@ use PhpParser\Error;
 use PhpParser\Node;
 use PhpParser\Node\Stmt\Class_;
 use PhpParser\Node\Stmt\Enum_;
+use PhpParser\Node\Stmt\Function_;
+use PhpParser\Node\Stmt\Trait_;
 use PhpParser\NodeTraverser;
 use PhpParser\NodeVisitor\NameResolver;
 use PhpParser\NodeVisitor\ParentConnectingVisitor;
@@ -25,6 +27,9 @@ final class FileParser
 {
     private Parser $parser;
 
+    /** @var list<Function_> Functions declared by the most recent parseFile() call. */
+    private array $lastFunctions = [];
+
     public function __construct()
     {
         $factory = new ParserFactory;
@@ -37,12 +42,13 @@ final class FileParser
     }
 
     /**
-     * Parse a file and return the class-likes (classes + enums) it declares.
+     * Parse a file and return the class-likes (classes, enums + traits) it declares.
      *
      * @return list<ParsedClass>
      */
     public function parseFile(string $absolutePath, string $relativePath): array
     {
+        $this->lastFunctions = [];
         $code = @file_get_contents($absolutePath);
 
         if ($code === false) {
@@ -67,6 +73,17 @@ final class FileParser
         $stmts = $traverser->traverse($stmts);
 
         return $this->collectClasses($stmts, $relativePath);
+    }
+
+    /**
+     * Global/namespaced functions (incl. `if (! function_exists(...)) { function x() {} }`) declared by the
+     * file last passed to parseFile().
+     *
+     * @return list<Function_>
+     */
+    public function lastFunctions(): array
+    {
+        return $this->lastFunctions;
     }
 
     /**
@@ -113,6 +130,10 @@ final class FileParser
                 $classes[] = ParsedClass::fromClassNode($node, $relativePath);
             } elseif ($node instanceof Enum_ && $node->namespacedName !== null) {
                 $classes[] = ParsedClass::fromEnumNode($node, $relativePath);
+            } elseif ($node instanceof Trait_ && $node->namespacedName !== null) {
+                $classes[] = ParsedClass::fromTraitNode($node, $relativePath);
+            } elseif ($node instanceof Function_) {
+                $this->lastFunctions[] = $node;
             }
         }
 

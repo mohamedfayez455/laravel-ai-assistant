@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+use Fixtures\AdapterShop\Http\Controllers\CardsController;
+use Fixtures\AdapterShop\Http\Controllers\GhostController;
+use Fixtures\AdapterShop\Http\Controllers\NotesController;
+use Illuminate\Support\Facades\Route;
+
+Route::middleware('auth')->group(function (): void {
+    Route::get('cards/ownedIndex/{id}', [CardsController::class, 'ownedIndex']);
+    Route::get('cards/show/{id}', [CardsController::class, 'show']);
+    Route::get('cards/showDirect/{id}', [CardsController::class, 'showDirect']);
+    Route::get('cards/showAuto/{id}', [CardsController::class, 'showAuto']);
+    Route::get('cards/showAbort/{id}', [CardsController::class, 'showAbort']);
+    Route::get('cards/showAlias/{id}', [CardsController::class, 'showAlias']);
+    Route::put('cards/{id}', [CardsController::class, 'update']);
+    Route::get('cards/showViaRepo/{id}', [CardsController::class, 'showViaRepo']);
+    Route::get('cards/deepIndex/{id}', [CardsController::class, 'deepIndex']);
+    Route::get('cards/showInverted/{id}', [CardsController::class, 'showInverted']);
+    Route::get('cards/showInvertedDirect/{id}', [CardsController::class, 'showInvertedDirect']);
+    Route::get('cards/showRequestUser/{id}', [CardsController::class, 'showRequestUser']);
+    Route::get('cards/showRequestHelper/{id}', [CardsController::class, 'showRequestHelper']);
+    Route::get('cards/showFetched/{id}', [CardsController::class, 'showFetched']);
+    Route::get('cards/showNested/{id}', [CardsController::class, 'showNested']);
+    Route::get('cards/showNoDeny/{id}', [CardsController::class, 'showNoDeny']);
+    Route::get('cards/showFakeDeny/{id}', [CardsController::class, 'showFakeDeny']);
+    Route::get('cards/showReload/{id}', [CardsController::class, 'showReload']);
+    Route::get('cards/showAndChain/{id}', [CardsController::class, 'showAndChain']);
+    Route::get('cards/showUnused/{id}', [CardsController::class, 'showUnused']);
+    Route::get('cards/showReassigned/{id}', [CardsController::class, 'showReassigned']);
+    Route::get('cards/showOrHelper/{id}', [CardsController::class, 'showOrHelper']);
+    Route::get('cards/showNotEqualHelper/{id}', [CardsController::class, 'showNotEqualHelper']);
+    Route::get('cards/showViaRepoNull/{id}', [CardsController::class, 'showViaRepoNull']);
+    Route::get('cards/showViaRepoFlag/{id}', [CardsController::class, 'showViaRepoFlag']);
+    Route::get('cards/showViaRepoConditional/{id}', [CardsController::class, 'showViaRepoConditional']);
+    Route::get('cards/showEarlyReturn/{id}', [CardsController::class, 'showEarlyReturn']);
+    Route::get('cards/showDeleteBeforeGate/{id}', [CardsController::class, 'showDeleteBeforeGate']);
+    Route::get('cards/showGoto/{id}', [CardsController::class, 'showGoto']);
+    Route::get('cards/showQuietDeny/{id}', [CardsController::class, 'showQuietDeny']);
+    Route::get('cards/showDenyEmbeds/{id}', [CardsController::class, 'showDenyEmbeds']);
+    Route::get('cards/showTouchOnly/{id}', [CardsController::class, 'showTouchOnly']);
+    Route::get('cards/showOtherLoad/{id}', [CardsController::class, 'showOtherLoad']);
+    Route::get('cards/showAliasForeach/{id}', [CardsController::class, 'showAliasForeach']);
+    Route::get('cards/showAliasList/{id}', [CardsController::class, 'showAliasList']);
+    Route::get('cards/showLooseHelper/{id}', [CardsController::class, 'showLooseHelper']);
+    Route::get('cards/argCompanionIndex/{id}', [CardsController::class, 'argCompanionIndex']);
+    Route::get('cards/noCompanionIndex/{id}', [CardsController::class, 'noCompanionIndex']);
+    Route::get('cards/literalCompanionIndex/{id}', [CardsController::class, 'literalCompanionIndex']);
+    Route::get('cards/requestOwnerIndex/{id}', [CardsController::class, 'requestOwnerIndex']);
+    Route::get('cards/whenAskedIndex/{id}', [CardsController::class, 'whenAskedIndex']);
+    Route::get('cards/earlyReturnIndex/{id}', [CardsController::class, 'earlyReturnIndex']);
+    Route::get('cards/fetchedAccountIndex/{id}', [CardsController::class, 'fetchedAccountIndex']);
+    Route::get('notes/mine', [NotesController::class, 'mine']);
+    Route::get('notes/mineByFetched', [NotesController::class, 'mineByFetched']);
+    Route::get('notes/mineByRequestUser', [NotesController::class, 'mineByRequestUser']);
+    Route::get('ghost', [GhostController::class, 'index']);
+});
+Route::get('guest/cards/showDirectGuest/{id}', [CardsController::class, 'showDirectGuest']);
+Route::get('guest/cards/ownedIndexGuest/{id}', [CardsController::class, 'ownedIndexGuest']);
