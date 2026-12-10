@@ -17,6 +17,7 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Configuration](configuration.md) | Every config key and when to change it |
 | [Report format](report-format.md) | JSON schema field by field, the Markdown report, the CLI table |
 | [Running reads & chat](execution.md) | `ai:publish-tools`, the execution gateway, `AiAssistant::chat()`, redaction, audit |
+| [Review API](review.md) | Developer overrides, `ai:review`, forced reads, versions, diff, rollback, review audit |
 
 ## Concepts
 

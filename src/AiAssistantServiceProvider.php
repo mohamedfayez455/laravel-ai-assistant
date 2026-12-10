@@ -7,11 +7,13 @@ namespace MohamedFayez\AiAssistant;
 use Illuminate\Container\Container;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Routing\Events\RouteMatched;
+use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
 use MohamedFayez\AiAssistant\Chat\Orchestrator;
 use MohamedFayez\AiAssistant\Console\DiscoverCommand;
 use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
+use MohamedFayez\AiAssistant\Console\ReviewCommand;
 use MohamedFayez\AiAssistant\Execution\ArgumentValidator;
 use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
 use MohamedFayez\AiAssistant\Execution\ExecutionScope;
@@ -23,6 +25,12 @@ use MohamedFayez\AiAssistant\Execution\SubRequestFactory;
 use MohamedFayez\AiAssistant\Llm\Anthropic\AnthropicProvider;
 use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
 use MohamedFayez\AiAssistant\Llm\LlmException;
+use MohamedFayez\AiAssistant\Review\FileOverrideRepository;
+use MohamedFayez\AiAssistant\Review\FileVersionRepository;
+use MohamedFayez\AiAssistant\Review\ReviewJournal;
+use MohamedFayez\AiAssistant\Review\ReviewManager;
+use MohamedFayez\AiAssistant\Support\FileLock;
+use MohamedFayez\AiAssistant\Support\PackageVersion;
 use MohamedFayez\AiAssistant\Tools\ToolManifest;
 use MohamedFayez\AiAssistant\Tools\ToolRegistry;
 
@@ -44,7 +52,31 @@ final class AiAssistantServiceProvider extends ServiceProvider
             (string) $app['config']->get('ai-assistant.tools.manifest_path'),
             array_map('strval', (array) $app['config']->get('ai-assistant.tools.exclude', [])),
             ToolManifest::configuredKey(),
+            (bool) $app['config']->get('ai-assistant.tools.allow_forced_reads', true),
         ));
+
+        $this->app->bind(ReviewManager::class, function (Container $app): ReviewManager {
+            $config = $app['config'];
+            $manifestPath = (string) $config->get('ai-assistant.tools.manifest_path');
+            $history = is_string($h = $config->get('ai-assistant.review.history_path')) && $h !== '' ? $h : dirname($manifestPath).'/history';
+            $lock = new FileLock(is_string($l = $config->get('ai-assistant.review.lock_path')) && $l !== '' ? $l : storage_path('ai-assistant/review.lock'));
+            $key = ToolManifest::configuredKey();
+
+            return new ReviewManager(
+                new FileOverrideRepository((string) $config->get('ai-assistant.review.overrides_path'), $lock),
+                new FileVersionRepository($history, $key, (int) $config->get('ai-assistant.review.history_keep', 100)),
+                new ReviewJournal(rtrim($history, '/').'/journal.jsonl'),
+                $app->make(AuditLogger::class),
+                $lock,
+                $app->make(Router::class),
+                (array) $config->get('ai-assistant.tools', []),
+                $manifestPath,
+                rtrim((string) $config->get('ai-assistant.storage.reports_path'), '/').'/discovery.json',
+                $key,
+                PackageVersion::get(),
+                base_path(),
+            );
+        });
 
         $this->app->bind(HttpDispatchStrategy::class, fn (Container $app): HttpDispatchStrategy => new HttpDispatchStrategy(
             $app,
@@ -120,6 +152,7 @@ final class AiAssistantServiceProvider extends ServiceProvider
             $this->commands([
                 DiscoverCommand::class,
                 PublishToolsCommand::class,
+                ReviewCommand::class,
             ]);
         }
     }

@@ -35,9 +35,10 @@ final class PublishToolsCommandTest extends TestCase
 
     protected function tearDown(): void
     {
-        foreach (array_merge(glob($this->dir.'/tools/*') ?: [], glob($this->dir.'/cache/*') ?: [], glob($this->dir.'/*') ?: []) as $file) {
+        foreach (array_merge(glob($this->dir.'/tools/history/{,.}*', GLOB_BRACE) ?: [], glob($this->dir.'/tools/*') ?: [], glob($this->dir.'/cache/*') ?: [], glob($this->dir.'/*') ?: []) as $file) {
             @unlink($file);
         }
+        @rmdir($this->dir.'/tools/history');
         @rmdir($this->dir.'/tools');
         @rmdir($this->dir.'/cache');
         @rmdir($this->dir);
@@ -52,6 +53,8 @@ final class PublishToolsCommandTest extends TestCase
         $app['config']->set('ai-assistant.storage.cache_path', $this->dir.'/cache');
         $app['config']->set('ai-assistant.storage.reports_path', $this->dir);
         $app['config']->set('ai-assistant.tools.manifest_path', $this->dir.'/tools/manifest.json');
+        $app['config']->set('ai-assistant.review.overrides_path', $this->dir.'/overrides.json');
+        $app['config']->set('ai-assistant.review.lock_path', $this->dir.'/review.lock');
     }
 
     private function manifestPath(): string

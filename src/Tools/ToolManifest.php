@@ -27,6 +27,8 @@ final class ToolManifest
      * @param  array<string, mixed>  $report  {path, sha256, generated_at} of the source discovery report.
      * @param  list<ToolDefinition>  $tools
      * @param  list<array{slug: string, reason: string}>  $skipped
+     * @param  ?array{path: string, sha256: string}  $overrides  Unsigned: where the overrides came from.
+     * @param  list<array{slug: string, status: string, detail: string}>  $reviewFindings  Unsigned.
      */
     public function __construct(
         public int $schemaVersion,
@@ -37,7 +39,40 @@ final class ToolManifest
         public array $skipped,
         public string $manifestHash,
         public string $hashAlgo = self::ALGO_PLAIN,
+        public ?int $version = null,
+        public ?int $parentVersion = null,
+        public ?int $rolledBackFrom = null,
+        public ?array $overrides = null,
+        public array $reviewFindings = [],
     ) {}
+
+    /**
+     * A copy carrying the (unsigned, informational) version metadata.
+     */
+    public function withVersion(int $version, ?int $parent, ?int $rolledBackFrom): self
+    {
+        $copy = clone $this;
+        $copy->version = $version;
+        $copy->parentVersion = $parent;
+        $copy->rolledBackFrom = $rolledBackFrom;
+
+        return $copy;
+    }
+
+    /**
+     * A copy carrying override provenance and review findings (both unsigned).
+     *
+     * @param  ?array{path: string, sha256: string}  $overrides
+     * @param  list<array{slug: string, status: string, detail: string}>  $findings
+     */
+    public function withReview(?array $overrides, array $findings): self
+    {
+        $copy = clone $this;
+        $copy->overrides = $overrides;
+        $copy->reviewFindings = $findings;
+
+        return $copy;
+    }
 
     /**
      * The key manifests are signed with: the application key. null when it is
@@ -79,16 +114,34 @@ final class ToolManifest
      */
     public function toArray(): array
     {
-        return [
+        $out = [
             'schema_version' => $this->schemaVersion,
             'generated_at' => $this->generatedAt,
             'package_version' => $this->packageVersion,
             'report' => $this->report,
             'hash_algo' => $this->hashAlgo,
             'manifest_hash' => $this->manifestHash,
-            'tools' => array_map(static fn (ToolDefinition $t): array => $t->toArray(), $this->tools),
-            'skipped' => $this->skipped,
         ];
+
+        // Additive, unsigned and informational: no decision reads them. Absent = exactly the 1.1 layout.
+        if ($this->version !== null) {
+            $out['version'] = $this->version;
+            $out['parent_version'] = $this->parentVersion;
+            $out['rolled_back_from'] = $this->rolledBackFrom;
+        }
+
+        if ($this->overrides !== null) {
+            $out['overrides'] = $this->overrides;
+        }
+
+        if ($this->reviewFindings !== []) {
+            $out['review_findings'] = $this->reviewFindings;
+        }
+
+        $out['tools'] = array_map(static fn (ToolDefinition $t): array => $t->toArray(), $this->tools);
+        $out['skipped'] = $this->skipped;
+
+        return $out;
     }
 
     public function toJson(): string
@@ -173,6 +226,17 @@ final class ToolManifest
             }
         }
 
+        $findings = [];
+        foreach (is_array($data['review_findings'] ?? null) ? $data['review_findings'] : [] as $f) {
+            if (is_array($f) && is_string($f['slug'] ?? null) && is_string($f['status'] ?? null) && is_string($f['detail'] ?? null)) {
+                $findings[] = ['slug' => $f['slug'], 'status' => $f['status'], 'detail' => $f['detail']];
+            }
+        }
+
+        $overrides = is_array($data['overrides'] ?? null) && is_string($data['overrides']['path'] ?? null) && is_string($data['overrides']['sha256'] ?? null)
+            ? ['path' => $data['overrides']['path'], 'sha256' => $data['overrides']['sha256']]
+            : null;
+
         return new self(
             self::SCHEMA_VERSION,
             (string) ($data['generated_at'] ?? ''),
@@ -182,6 +246,11 @@ final class ToolManifest
             $skipped,
             $data['manifest_hash'],
             $expectedAlgo,
+            is_int($data['version'] ?? null) ? $data['version'] : null,
+            is_int($data['parent_version'] ?? null) ? $data['parent_version'] : null,
+            is_int($data['rolled_back_from'] ?? null) ? $data['rolled_back_from'] : null,
+            $overrides,
+            $findings,
         );
     }
 

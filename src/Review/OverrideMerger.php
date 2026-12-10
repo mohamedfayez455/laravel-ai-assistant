@@ -1,0 +1,157 @@
+<?php
+
+declare(strict_types=1);
+
+namespace MohamedFayez\AiAssistant\Review;
+
+use MohamedFayez\AiAssistant\Tools\ManifestPublisher;
+
+/**
+ * Steps 3-7 of ADR 0010 §4 for ONE operation that has an override: freshness,
+ * suspension, the ForceGate and the publication policy. It never widens the
+ * hard gates (kind, GET, closure, package route, conflict): those are decided
+ * before / outside it.
+ */
+final class OverrideMerger
+{
+    public const FRESH = 'fresh';
+
+    public const STALE = 'stale';
+
+    public const UNPINNED = 'unpinned';
+
+    public function __construct(private OperationFingerprint $fingerprints, private EvidenceDigest $digests) {}
+
+    /**
+     * @param  array<string, mixed>  $op
+     * @param  ?array{route: mixed, built: array<string, mixed>, binding: array<string, mixed>}  $bound
+     * @return array{0: string, 1: ?string} [fresh|stale|unpinned, detail]
+     */
+    public function status(array $op, ?array $bound, ?string $bindReason, Override $ov): array
+    {
+        if ($ov->isPlainDisable()) {
+            return [self::FRESH, null];
+        }
+
+        if ($ov->fingerprint() === null) {
+            return [self::UNPINNED, 'no pinned fingerprint; run ai:review accept'];
+        }
+
+        if ($bound === null) {
+            return [self::STALE, 'route not bindable: '.$bindReason];
+        }
+
+        $diff = $this->fingerprints->diff($ov->fingerprint(), $this->fingerprints->of($bound));
+
+        if ($diff !== []) {
+            return [self::STALE, implode('; ', $diff)];
+        }
+
+        $force = $ov->forceEnable();
+        if ($force !== null && $force['evidence_digest'] !== $this->digests->of($op)) {
+            return [self::STALE, 'evidence digest changed'];
+        }
+
+        return [self::FRESH, null];
+    }
+
+    /**
+     * The ForceGate. Returns why a force cannot apply, or null when every gate passes.
+     * (kind = read and "bound" are checked by the caller.)
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public function forceRefusal(array $op, string $status, ?string $detail, bool $keyed, bool $allowForced): ?string
+    {
+        if (($op['has_conflict'] ?? true) !== false) {
+            return 'force refused: conflicted';
+        }
+
+        if ($status !== self::FRESH) {
+            return 'override needs review: '.$detail;
+        }
+
+        if (! $keyed) {
+            return 'force refused: the manifest is not signed (app.key is empty)';
+        }
+
+        if (! $allowForced) {
+            return 'force refused: tools.allow_forced_reads is off';
+        }
+
+        return null;
+    }
+
+    /**
+     * @param  array<string, mixed>  $op  kind = read, not excluded
+     * @param  ?array{route: mixed, built: array<string, mixed>, binding: array<string, mixed>}  $bound
+     * @param  list<string>  $include
+     * @return array{skip: ?string, forced: bool, fresh: bool, findings: list<ReviewFinding>}
+     */
+    public function decide(array $op, Override $ov, ?array $bound, ?string $bindReason, bool $auto, array $include, bool $keyed, bool $allowForced): array
+    {
+        $slug = (string) $op['slug'];
+        [$status, $detail] = $this->status($op, $bound, $bindReason, $ov);
+        $fresh = $status === self::FRESH;
+        $findings = [];
+
+        if (! $fresh) {
+            $findings[] = new ReviewFinding($slug, $status, (string) $detail);
+        }
+
+        $out = function (?string $skip, bool $forced = false) use (&$findings, $fresh): array {
+            return ['skip' => $skip, 'forced' => $forced, 'fresh' => $fresh, 'findings' => $findings];
+        };
+
+        // Applied even when stale: the fail-safe direction.
+        if ($ov->enabled() === false) {
+            return $out('disabled by review override');
+        }
+
+        if ($bound === null) {
+            return $out((string) $bindReason);
+        }
+
+        $forced = false;
+
+        if (($op['eligibility']['read_ok'] ?? false) === true && ($op['has_conflict'] ?? true) === false) {
+            if ($ov->forceEnable() !== null) {
+                $findings[] = new ReviewFinding($slug, ReviewFinding::REDUNDANT_FORCE, 'already read_ok on discovered evidence; the force is ignored');
+            }
+        } elseif ($ov->forceEnable() !== null) {
+            $refusal = $this->forceRefusal($op, $status, $detail, $keyed, $allowForced);
+
+            if ($refusal !== null) {
+                if (! str_starts_with($refusal, 'override needs review')) {
+                    $findings[] = new ReviewFinding($slug, ReviewFinding::FORCE_REFUSED, $refusal);
+                }
+
+                return $out($refusal);
+            }
+
+            $forced = true;
+        } else {
+            return $out(($op['eligibility']['read_ok'] ?? false) !== true ? 'not read_ok' : 'conflicted');
+        }
+
+        if (! ($auto || $forced || ($fresh && $ov->enabled() === true) || $this->included($slug, $include))) {
+            return $out('not in tools.include (auto_enable_reads=false)');
+        }
+
+        return $out(null, $forced);
+    }
+
+    /**
+     * @param  list<string>  $include
+     */
+    private function included(string $slug, array $include): bool
+    {
+        foreach ($include as $pattern) {
+            if (ManifestPublisher::matches($slug, $pattern)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+}

@@ -15,6 +15,7 @@ use MohamedFayez\AiAssistant\Execution\GuardAuthContext;
 use MohamedFayez\AiAssistant\Execution\ToolResult;
 use MohamedFayez\AiAssistant\Llm\LlmException;
 use MohamedFayez\AiAssistant\Llm\Message;
+use MohamedFayez\AiAssistant\Review\ReviewManager;
 use MohamedFayez\AiAssistant\Tools\ToolDefinition;
 use MohamedFayez\AiAssistant\Tools\ToolRegistry;
 
@@ -70,6 +71,15 @@ class Assistant
     public function execute(string $tool, array $args = [], ?AuthContext $ctx = null): ToolResult
     {
         return $this->app->make(ExecutionGateway::class)->execute($tool, $args, $ctx ?? GuardAuthContext::current());
+    }
+
+    /**
+     * The review API (developer overrides, versions, rollback). A fresh instance
+     * per call: it holds only collaborators, never request state.
+     */
+    public function review(): ReviewManager
+    {
+        return $this->app->make(ReviewManager::class);
     }
 
     private function context(Authenticatable|AuthContext|null $as, ?string $guard): AuthContext

@@ -14,12 +14,17 @@ final class ToolNamer
 
     /**
      * @param  list<string>  $slugs  In publication order; earlier slugs keep the plain name.
+     * @param  list<string>  $reserved  Names already taken (developer names); auto names avoid them case-insensitively.
      * @return array<string, string> slug => name
      */
-    public function assign(array $slugs): array
+    public function assign(array $slugs, array $reserved = []): array
     {
         $names = [];
         $taken = [];
+
+        foreach ($reserved as $name) {
+            $taken[strtolower($name)] = true;
+        }
 
         foreach ($slugs as $slug) {
             $base = $this->sanitize($slug);

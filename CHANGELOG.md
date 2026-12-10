@@ -10,6 +10,54 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-10
+
+### Added
+- **Review API.** Developer overrides in a reviewable, committed `ai-assistant/overrides.json`
+  (`schema_version: 1`): enable/disable, tool name, description and parameter descriptions, each
+  pinned to an operation *fingerprint* (route, auth guards, parameters, input-schema hash,
+  authorization middleware). Overrides persist across re-discovery; publishing never writes the
+  file. Stale, unpinned and orphaned overrides are suspended (only `enabled: false` still
+  applies) and reported as findings. See [docs/review.md](docs/review.md) and
+  [ADR 0010](docs/adr/0010-review-api.md).
+- `ai:review` (`list`, `show`, `enable`, `disable`, `edit`, `force`, `unforce`, `accept`, `reset`,
+  `move`, `diff`, `history`, `rollback`, `prune`) and `AiAssistant::review()` (`ReviewManager`).
+- **Forced reads** (opt-in, `AI_ASSISTANT_ALLOW_FORCED_READS`): publish a read that discovery
+  could not prove, behind every gate (read only, `GET`, no conflict, signed manifest, fresh
+  fingerprint and evidence digest, reason ≥ 20 characters). Signed as `forced`, audited, and a
+  runtime kill switch.
+- **Versioned manifests**: signed copies in `history/`, `diff`, `history`, verified `rollback`
+  (`--allow-drops`), retention (`review.history_keep`), file locking.
+- Audit: append-only `history/journal.jsonl`, `ReviewActionRecorded` and `ToolsPublished` events,
+  `forced` on `tool_executed`.
+- `ai:publish-tools --strict`; `--check` also covers pending override changes.
+- Config: `tools.allow_forced_reads`, `review.overrides_path`, `review.history_path`,
+  `review.history_keep`, `review.lock_path`.
+
+### Changed
+- `ai:publish-tools` now versions its output, prints findings and a diff, and journals. The
+  manifest gains a signed per-tool `review` block (only with overrides) and unsigned
+  `version`, `parent_version`, `rolled_back_from`, `overrides`, `review_findings`. It stays
+  `schema_version: 1`; 1.1 manifests still verify and tools without overrides hash identically.
+  A 1.1 package cannot read a 1.2 manifest that contains `review` blocks (it fails closed with
+  `ManifestInvalid`; republish with 1.1).
+- `--output` to a path other than the live manifest is an export: not versioned, journalled.
+  The live manifest is identified by resolved path, not by string.
+
+### Security
+- Overrides can never publish a write, non-`GET`, closure, package-internal or conflicted
+  operation; a malformed `overrides.json` fails closed and leaves the manifest untouched.
+- Rollback re-verifies every restored tool against the current report, live router, `APP_KEY`,
+  `tools.exclude`, include policy, `enabled: false` overrides and (for forced tools) a fresh
+  `force_enable`, comparing the full binding and the input schema.
+- Forced tools are hidden and refused when `allow_forced_reads` is off **or the manifest is
+  unsigned**.
+- The parent version is taken only from verified history files; history, overrides and manifest
+  are written atomically (same-directory temp file, `LOCK_EX`, mode preserved); a failed manifest
+  write is journalled as `tools_publish_failed`; manifest provenance never stores an absolute
+  path.
+- Known limit: authorization-middleware coverage in the fingerprint is name based.
+
 ## [1.1.0] - 2026-12-10
 
 ### Added
@@ -216,7 +264,8 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.2.0...HEAD
+[1.2.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.3.0...v1.0.0
 [0.3.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.2.1...v0.3.0
