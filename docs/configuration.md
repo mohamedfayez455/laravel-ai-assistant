@@ -64,7 +64,7 @@ Adapter settings are part of the cache key, so changing them re-analyzes.
 
 ## Execution & chat (1.1)
 
-See [Running reads & chat](execution.md) for how these fit together.
+See [Running reads & chat](execution.md) for how these fit together; the `review.*` and `tools.allow_forced_reads` keys are explained in [Review API](review.md).
 
 | Key | Default | Description |
 | --- | --- | --- |
@@ -72,6 +72,11 @@ See [Running reads & chat](execution.md) for how these fit together.
 | `tools.auto_enable_reads` | `true` | Publish every qualifying read. `false`: only slugs in `tools.include` (which must still qualify). |
 | `tools.include` / `tools.exclude` | `[]` | Slug patterns (`*` allowed). `exclude` is also applied at load time — a kill switch without republishing. |
 | `tools.descriptions` | `[]` | Per-slug description overrides shown to the model. |
+| `tools.allow_forced_reads` | `env('AI_ASSISTANT_ALLOW_FORCED_READS', false)` | Opt-in for [forced reads](review.md#6-forced-reads). `false`: they are never published and are hidden/refused at runtime even if already in the manifest (a kill switch). |
+| `review.overrides_path` | `base_path('ai-assistant/overrides.json')` | Developer overrides (commit it). Never read at runtime. |
+| `review.history_path` | `null` | Signed version copies and `journal.jsonl`. `null` = `<dirname(tools.manifest_path)>/history`. |
+| `review.history_keep` | `100` | Versions kept (`0` = unlimited); the current one is never pruned. |
+| `review.lock_path` | `null` | Lock file for publish and review writes. `null` = `storage_path('ai-assistant/review.lock')`. |
 | `execution.enabled` | `true` | Master kill switch for running tools. |
 | `execution.forward_headers` | `['Authorization', 'Accept-Language']` | Outer-request headers copied to the sub-request (only when it runs as the outer request's own user). `Host`, `Cookie`, `X-Forwarded-*` are never forwarded. |
 | `execution.remote_addr` | `null` | Client IP of the sub-request. `null` = the outer client IP, or `127.0.0.1` in console/queue. |

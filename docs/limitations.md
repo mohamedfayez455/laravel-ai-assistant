@@ -49,7 +49,9 @@ completeness.
 
 ## Scope of this release
 
-No chat, agent runtime, tool execution, knowledge base/RAG, or write execution — see the
-[Roadmap](roadmap.md). Discovery results are advisory and expose nothing.
+As of 1.2: read-only tool execution and a minimal Claude chat ([Execution](execution.md)), and
+developer review of published tools ([Review](review.md)). Not yet: dynamic corroboration,
+knowledge base/RAG, write execution, or an HTTP review UI — see the [Roadmap](roadmap.md).
+Discovery results remain advisory; only tools published to the signed manifest are executable.
 
 Next: [Troubleshooting](troubleshooting.md)

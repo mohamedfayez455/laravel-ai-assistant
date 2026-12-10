@@ -66,7 +66,11 @@ abstract class GatewayShopTestCase extends TestCase
         $app['config']->set('ai-assistant.storage.cache_path', $this->dir.'/cache');
         $app['config']->set('ai-assistant.storage.reports_path', $this->dir);
         $app['config']->set('ai-assistant.tools.manifest_path', $this->dir.'/tools/manifest.json');
+        $app['config']->set('ai-assistant.review.overrides_path', $this->dir.'/overrides.json');
+        $app['config']->set('ai-assistant.review.lock_path', $this->dir.'/review.lock');
         $app['config']->set('ai-assistant.audit.enabled', false);
+        // Forced-read tests opt in; the shipped default is off.
+        $app['config']->set('ai-assistant.tools.allow_forced_reads', true);
         $app['config']->set('session.driver', 'file');
         $app['config']->set('session.files', $this->dir.'/sessions');
         $app['config']->set('app.key', 'base64:'.base64_encode(str_repeat('k', 32)));

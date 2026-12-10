@@ -8,15 +8,17 @@ use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
 
 /**
- * Runtime view of the published manifest. `tools.exclude` is re-applied on every
- * lookup, so it works as a kill switch without republishing.
+ * Runtime view of the published manifest. `tools.exclude` and
+ * `tools.allow_forced_reads = false` are re-applied on every lookup, so they work
+ * as kill switches without republishing (forced reads are hidden, so the
+ * gateway also refuses them).
  */
 final class ToolRegistry
 {
     /**
      * @param  list<string>  $exclude
      */
-    public function __construct(private string $manifestPath, private array $exclude = [], private ?string $hashKey = null) {}
+    public function __construct(private string $manifestPath, private array $exclude = [], private ?string $hashKey = null, private bool $allowForced = true) {}
 
     /**
      * @throws ManifestInvalid
@@ -35,7 +37,7 @@ final class ToolRegistry
     {
         return array_values(array_filter(
             $this->manifest()->tools,
-            fn (ToolDefinition $t): bool => ! $this->excluded($t),
+            fn (ToolDefinition $t): bool => ! $this->excluded($t) && $this->visible($t),
         ));
     }
 
@@ -46,7 +48,7 @@ final class ToolRegistry
     {
         $tool = $this->manifest()->tool($name);
 
-        return $tool !== null && ! $this->excluded($tool) ? $tool : null;
+        return $tool !== null && ! $this->excluded($tool) && $this->visible($tool) ? $tool : null;
     }
 
     /**
@@ -65,6 +67,12 @@ final class ToolRegistry
             $this->all(),
             static fn (ToolDefinition $t): bool => $t->authGuards() === [] || in_array($guard, $t->authGuards(), true),
         ));
+    }
+
+    private function visible(ToolDefinition $tool): bool
+    {
+        // Forced reads exist only in a SIGNED manifest: an unkeyed (plain sha256) one can be forged.
+        return ! $tool->isForced() || ($this->allowForced && $this->hashKey !== null);
     }
 
     private function excluded(ToolDefinition $tool): bool

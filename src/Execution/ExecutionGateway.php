@@ -147,6 +147,8 @@ final class ExecutionGateway
                 'duration_ms' => $result->durationMs,
                 'response_bytes' => $result->meta['response_bytes'] ?? 0,
                 'truncated' => $result->truncated,
+                // Published on a developer assertion instead of discovered evidence.
+                'forced' => $tool !== null && $tool->isForced(),
             ]);
         } catch (\Throwable) {
             // Never let auditing fail a tool call.

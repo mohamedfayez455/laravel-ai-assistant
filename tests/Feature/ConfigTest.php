@@ -16,6 +16,8 @@ final class ConfigTest extends TestCase
         self::assertSame([], $config['tools']['include']);
         self::assertSame([], $config['tools']['exclude']);
         self::assertSame([], $config['tools']['descriptions']);
+        self::assertFalse($config['tools']['allow_forced_reads'], 'forced reads must be opt-in');
+        self::assertSame(100, $config['review']['history_keep']);
         self::assertStringEndsWith('ai-assistant/tools/manifest.json', $config['tools']['manifest_path']);
 
         self::assertTrue($config['execution']['enabled']);

@@ -15,6 +15,7 @@ final class ToolDefinition
     /**
      * @param  array<string, mixed>  $inputSchema  JSON Schema (object, additionalProperties false).
      * @param  array{method: string, uri: string, route_name: ?string, action: string, path_params: list<string>, query_params: list<string>, auth_guards: list<string>}  $binding
+     * @param  ?array{source: string, fields: list<string>, forced: bool, force_reason?: string, evidence_digest?: string}  $review  Signed override provenance; null = none (serialised exactly as in 1.1).
      */
     public function __construct(
         public string $name,
@@ -22,6 +23,7 @@ final class ToolDefinition
         public string $description,
         public array $inputSchema,
         public array $binding,
+        public ?array $review = null,
     ) {}
 
     /**
@@ -53,7 +55,7 @@ final class ToolDefinition
             'path_params' => self::strings($binding['path_params'] ?? []),
             'query_params' => self::strings($binding['query_params'] ?? []),
             'auth_guards' => self::strings($binding['auth_guards'] ?? []),
-        ]);
+        ], self::reviewFrom($data['review'] ?? null));
     }
 
     /**
@@ -69,13 +71,27 @@ final class ToolDefinition
             $schema['properties'] = new \stdClass;
         }
 
-        return [
+        $out = [
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
             'input_schema' => $schema,
             'binding' => $this->binding,
         ];
+
+        if ($this->review !== null) {
+            $out['review'] = $this->review;
+        }
+
+        return $out;
+    }
+
+    /**
+     * Was this tool published on a developer assertion instead of discovered evidence?
+     */
+    public function isForced(): bool
+    {
+        return ($this->review['forced'] ?? false) === true;
     }
 
     /**
@@ -84,6 +100,36 @@ final class ToolDefinition
     public function authGuards(): array
     {
         return $this->binding['auth_guards'];
+    }
+
+    /**
+     * Only the known keys are kept: anything else a tamperer adds changes the
+     * hash and is refused.
+     *
+     * @param  mixed  $review
+     * @return ?array<string, mixed>
+     *
+     * @throws ManifestInvalid
+     */
+    private static function reviewFrom($review): ?array
+    {
+        if ($review === null) {
+            return null;
+        }
+
+        if (! is_array($review) || ! is_string($review['source'] ?? null) || ! is_bool($review['forced'] ?? null) || ! is_array($review['fields'] ?? null)) {
+            throw new ManifestInvalid('Malformed tool review block in manifest.');
+        }
+
+        $out = ['source' => $review['source'], 'fields' => self::strings($review['fields']), 'forced' => $review['forced']];
+
+        foreach (['force_reason', 'evidence_digest'] as $key) {
+            if (is_string($review[$key] ?? null)) {
+                $out[$key] = $review[$key];
+            }
+        }
+
+        return $out;
     }
 
     /**

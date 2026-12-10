@@ -155,6 +155,31 @@ return [
 
         // Per-slug tool description overrides: ['order.show' => 'Show one of my orders.'].
         'descriptions' => [],
+
+        // false: forced reads (see the review API) are never published and are
+        // hidden / refused at runtime even when already in the manifest.
+        'allow_forced_reads' => (bool) env('AI_ASSISTANT_ALLOW_FORCED_READS', false),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Review — developer overrides, manifest versions, review audit
+    |--------------------------------------------------------------------------
+    */
+
+    'review' => [
+        // Developer overrides (reviewed in VCS, never read at runtime).
+        'overrides_path' => base_path('ai-assistant/overrides.json'),
+
+        // Signed copies of every published manifest + journal.jsonl.
+        // null = <dirname(tools.manifest_path)>/history
+        'history_path' => null,
+
+        // Versions kept in the history (0 = unlimited). The current one is never pruned.
+        'history_keep' => 100,
+
+        // Lock file for publish / review writes. null = storage_path('ai-assistant/review.lock')
+        'lock_path' => null,
     ],
 
     /*

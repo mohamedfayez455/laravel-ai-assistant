@@ -5,7 +5,8 @@
 Since 1.1 the package can **run** the read operations that discovery marked eligible, and let a
 Claude model call them in a chat. The rule never changes: *the model chooses the intent; your
 Laravel app decides permission and execution.* Design record:
-[ADR 0009](adr/0009-execution-gateway.md).
+[ADR 0009](adr/0009-execution-gateway.md). Since 1.2 you can also override, force, version and roll
+back what is published: see [Review API](review.md).
 
 > ⚠️ **Data leaves your server.** When you enable chat, the *results* of the tools the model
 > calls — your user's own data — are sent to Anthropic's API so the model can answer. Nothing is
@@ -38,6 +39,12 @@ Writes, destructive and unknown operations are **never** published.
 | `--output=` | Where to write the manifest (default `tools.manifest_path`). |
 | `--dry-run` | Show what would be published, write nothing. |
 | `--check` | Exit non-zero if the published manifest is missing, tampered or out of date (use in CI/deploy). |
+
+Since 1.2 the manifest also carries, per tool, a signed `review` block (only when a developer
+override contributed) and unsigned, informational top-level `version`, `parent_version`,
+`rolled_back_from`, `overrides` and `review_findings`; `ai:publish-tools` also takes `--strict`
+and writes a version history ([Review API](review.md)). The format is still `schema_version: 1`:
+**a manifest signed by 1.1 still verifies** and loads unchanged.
 
 The manifest is signed with an HMAC keyed by your `APP_KEY`. A modified manifest is refused at
 runtime; **rotating `APP_KEY` requires re-running `ai:publish-tools`**.
@@ -123,7 +130,7 @@ user could already read the same data over HTTP.
 Each tool call logs `ai_assistant.tool_executed` (tool, user id, status, timing, the route
 **template** and query **key names** — never values or response bodies), and each chat logs
 counts and token usage. The events `ToolExecuted` and `ChatCompleted` let you store them.
-`audit.enabled = false` silences the log lines; events are always dispatched.
+The `tool_executed` record also carries `forced` (true for a [forced read](review.md#6-forced-reads)); it never contains argument values. `audit.enabled = false` silences the log lines; events are always dispatched.
 
 ## Kill switches
 

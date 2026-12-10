@@ -13,6 +13,12 @@ Since `1.0.0` the **discovery contract is stable**: the `ai-assistant:discover` 
 options and exit codes, and the JSON report format (`meta.schema_version`). Breaking any of
 them requires a major version.
 
+Since `1.2.0` the stable contract also covers the **review API**: the `overrides.json` format
+(`schema_version: 1`; new optional keys are additive, anything else needs a major), the
+`ai:review` command (actions, options, exit codes `0`/`1`), the `ai:publish-tools` options
+(including `--strict`) with their exit codes, the tool manifest format (`schema_version: 1`;
+1.1 manifests keep verifying) and the `AiAssistant::review()` / `ReviewManager` methods.
+
 | Change | Bump | Example |
 | --- | --- | --- |
 | Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |
