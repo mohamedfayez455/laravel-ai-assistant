@@ -9,7 +9,7 @@ The package follows [Semantic Versioning](https://semver.org/). Versions come fr
 version is reported at runtime (`meta.package_version`) from Composer's metadata, so there is
 no hand-maintained constant to forget.
 
-Since `1.0.0` the **discovery contract is stable**: the `ai-assistant:discover` command, its
+Since `1.0.0` the **discovery contract is stable**: the `ai:discover` command, its
 options and exit codes, and the JSON report format (`meta.schema_version`). Breaking any of
 them requires a major version.
 

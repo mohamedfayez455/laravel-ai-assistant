@@ -1,0 +1,188 @@
+{
+    "schema_version": 1,
+    "generated_at": "2026-12-10T10:00:00Z",
+    "package_version": "1.3.0",
+    "report": {
+        "path": "ai-assistant/reports/discovery.json",
+        "sha256": "c512773ed2b9cd75d6a2bfac67984ac29aa060f37dc67813b92be40e16e2a607",
+        "generated_at": "2026-12-10T10:00:00+00:00"
+    },
+    "hash_algo": "hmac-sha256",
+    "manifest_hash": "0d8a524e20ff0078e934e1449945efe1b8b8cbc763c03dd8b422d73ee51c609f",
+    "version": 1,
+    "parent_version": null,
+    "rolled_back_from": null,
+    "overrides": {
+        "path": "overrides.json",
+        "sha256": "2236a081e16240d612a354aa37b039ecc064764cd9d8c0168f80221efe3a243d"
+    },
+    "tools": [
+        {
+            "name": "order_count",
+            "slug": "order.count",
+            "description": "Order Count (candidate; GET orders/count). Read-only. Returns JSON from GET orders/count.",
+            "input_schema": {
+                "type": "object",
+                "properties": [],
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders/count",
+                "route_name": "orders.count",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@count",
+                "path_params": [],
+                "query_params": [],
+                "auth_guards": []
+            },
+            "review": {
+                "source": "developer_modified",
+                "fields": [
+                    "force_enable"
+                ],
+                "forced": true,
+                "force_reason": "It only counts the caller's rows: the Order model has a global scope registered by the app's own service provider, which the analyzer does not follow.",
+                "evidence_digest": "sha256:2c273bc60ddf0e65fe3c6ed2fed8ea089a2c02dc95330a899cfc94153d34766a"
+            }
+        },
+        {
+            "name": "get_my_order",
+            "slug": "order.get",
+            "description": "Show one of the caller's orders by its id.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "order": {
+                        "type": "integer",
+                        "pattern": "^(?:[0-9]+)$",
+                        "description": "Numeric order id, for example 1042."
+                    }
+                },
+                "required": [
+                    "order"
+                ],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders/{order}",
+                "route_name": "orders.show",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                "path_params": [
+                    "order"
+                ],
+                "query_params": [],
+                "auth_guards": []
+            },
+            "review": {
+                "source": "developer_modified",
+                "fields": [
+                    "enabled",
+                    "name",
+                    "description",
+                    "parameters"
+                ],
+                "forced": false
+            }
+        },
+        {
+            "name": "order_list",
+            "slug": "order.list",
+            "description": "Order List (candidate; GET orders). Read-only. Returns JSON from GET orders.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "status": {
+                        "type": "string",
+                        "maxLength": 1000
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "since": {
+                        "type": "string",
+                        "format": "date",
+                        "maxLength": 1000
+                    }
+                },
+                "required": [],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders",
+                "route_name": "orders.index",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@index",
+                "path_params": [],
+                "query_params": [
+                    "status",
+                    "page",
+                    "since"
+                ],
+                "auth_guards": []
+            },
+            "review": {
+                "source": "developer_modified",
+                "fields": [
+                    "enabled"
+                ],
+                "forced": false
+            }
+        }
+    ],
+    "skipped": [
+        {
+            "slug": "order.summary",
+            "reason": "not read_ok"
+        },
+        {
+            "slug": "order.track",
+            "reason": "not read_ok"
+        },
+        {
+            "slug": "order.delete",
+            "reason": "kind=destructive"
+        },
+        {
+            "slug": "order.create",
+            "reason": "kind=write"
+        },
+        {
+            "slug": "order.everyone",
+            "reason": "not read_ok"
+        },
+        {
+            "slug": "order.legacy",
+            "reason": "not read_ok"
+        },
+        {
+            "slug": "admin_order.list",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        },
+        {
+            "slug": "api_order.list",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        },
+        {
+            "slug": "order.export",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        },
+        {
+            "slug": "report.summary",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        },
+        {
+            "slug": "whoami",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        },
+        {
+            "slug": "order.invoice",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        },
+        {
+            "slug": "post.get",
+            "reason": "not in tools.include (auto_enable_reads=false)"
+        }
+    ]
+}

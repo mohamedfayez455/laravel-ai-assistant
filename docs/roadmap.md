@@ -3,7 +3,7 @@
 [← Documentation](README.md)
 
 The package is built as **complete target architecture, incremental implementation**. The full
-design is in [ARCHITECTURE-DESIGN-v2.md](../ARCHITECTURE-DESIGN-v2.md). Discovery is stable (1.0); the phases below are built in order, each as a minor release.
+design is in [ARCHITECTURE-DESIGN-v2.md](../ARCHITECTURE-DESIGN-v2.md). Discovery is stable (1.0), and the design is implemented through P3 (1.3.0: execution gateway, review API, dynamic corroboration); the remaining phases are built in order, each as a minor release.
 
 ## Done in 0.3 / 1.0
 

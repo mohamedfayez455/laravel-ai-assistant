@@ -10,6 +10,27 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-13
+
+### Documentation
+- **`examples/` refreshed and extended.** The CleanShop and LegacyShop reports were regenerated
+  with the current engine (they predated 1.0: no `meta.schema_version` / `package_version`, old
+  shape, and an absolute local path in `meta.base_path`). All examples are now portable: a fixed
+  `generated_at`, `base_path` `/path/to/app`, no home directory anywhere.
+- New examples for 1.1-1.3 on the GatewayShop fixture: `gatewayshop-discovery-dynamic.{json,md}`
+  (runtime evidence, `meta.dynamic`, contradictions C1 and C2), `gatewayshop-trace.jsonl` (a
+  recorded trace), `overrides.json` (a review file with an enable, a rename, descriptions and a
+  forced read) and `gatewayshop-tools.json` (the resulting published manifest; the signature is a
+  sample). `examples/README.md` says what each file shows and links the explaining page.
+- `composer examples` regenerates them; `ExamplesTest` fails when a committed example differs from
+  what the current engine produces (and checks the trace, overrides and manifest through the real
+  `TraceReader`, `FileOverrideRepository` and `ToolManifest`). Test-only; `src/` is unchanged.
+- Docs link the examples (README, getting started, report format, dynamic, review, execution).
+  Fixed: `docs/execution.md` passed a file path to `--output`, which is a directory option, and
+  did not list `--strict` or the real default of `--report`; `docs/releasing.md` named the command
+  `ai-assistant:discover`; the getting-started sample showed v1.0.0 and omitted the optional
+  traces step; the roadmap and the design documents' status lines were out of date.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added
@@ -325,7 +346,8 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.1...HEAD
+[1.3.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.0...v1.3.1
 [1.3.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.0.0...v1.1.0

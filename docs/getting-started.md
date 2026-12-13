@@ -34,7 +34,7 @@ You will see a summary and a table, ordered **exceptions first** (conflicts and 
 understood operations at the top):
 
 ```
-Analyzing: /var/www/app  (laravel-ai-assistant v1.0.0, routes: runtime)
+Analyzing: /var/www/app  (laravel-ai-assistant 1.3.0, routes: runtime)
   Indexed 1530 class(es) from app
 
   Operations: 518  (write=204 read=238 destructive=76)
@@ -64,7 +64,30 @@ Open `storage/ai-assistant/reports/discovery.md`. For each operation you get:
 Start with operations marked `⚠️ CONFLICT` or with an `Unknown` ownership item — those are the
 decisions that need a human. Everything else is supporting evidence.
 
+Sample reports: [`examples/cleanshop-discovery.md`](../examples/cleanshop-discovery.md) (clean) and [`examples/legacyshop-discovery.md`](../examples/legacyshop-discovery.md) (messy).
+
 Next: [the command reference](command.md) · [what the evidence levels mean](concepts/evidence-model.md)
+
+## Optional: add runtime evidence (1.3)
+
+If your app has tests, let them tell the engine what the routes really do. Record traces while
+the suite runs, then discover again:
+
+```bash
+AI_ASSISTANT_RECORD_TRACES=1 php artisan test
+php artisan ai:discover
+```
+
+Tested operations gain `[runtime]` evidence, and a `GET` that wrote or a non-owner who got a 200
+becomes a conflict. Traces never make an operation eligible. Skip this step and nothing changes
+(`php artisan ai:traces status` shows what was recorded). See [Dynamic corroboration](dynamic.md);
+a finished sample is [`examples/gatewayshop-discovery-dynamic.md`](../examples/gatewayshop-discovery-dynamic.md).
+
+## Beyond discovery
+
+Publish the safe reads as tools and run them as the current user ([Running reads & chat](execution.md)),
+and review or rename what is published ([Review API](review.md)). Real output of every step is in
+[`examples/`](../examples/README.md).
 
 ## Run it again
 

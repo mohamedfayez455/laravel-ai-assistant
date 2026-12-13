@@ -31,6 +31,8 @@ clobber your edits; only `ai:review` and `AiAssistant::review()` change the file
 
 ## 2. `overrides.json`
 
+A complete sample (enable, rename, description, a parameter description, a forced read with its reason) is [`examples/overrides.json`](../examples/overrides.json); the manifest it produces is [`examples/gatewayshop-tools.json`](../examples/gatewayshop-tools.json) (see [`examples/`](../examples/README.md)).
+
 ```json
 {
   "schema_version": 1,

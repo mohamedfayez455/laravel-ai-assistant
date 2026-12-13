@@ -33,6 +33,8 @@ one line, for example:
 Dynamic corroboration: 3 files (1 rejected), 120 observations — 110 matched, 6 stale, 4 unmatched; 12 corroborated, 1 contradicted.
 ```
 
+Real files to look at: a recorded trace, [`examples/gatewayshop-trace.jsonl`](../examples/gatewayshop-trace.jsonl), and the report that ingested it, [`examples/gatewayshop-discovery-dynamic.md`](../examples/gatewayshop-discovery-dynamic.md) (C1 on `order.track`, C2 on `order.summary`) with its [JSON](../examples/gatewayshop-discovery-dynamic.json).
+
 Recording is **off by default**. Without trace files `ai:discover` behaves exactly as in 1.2
 (apart from `meta.schema_version`). Run `php artisan ai:traces clear` before a fresh recording
 run; old files are not expired by age (they go stale by content, see [section 7](#7-staleness)).

@@ -45,4 +45,5 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Releasing & versioning](releasing.md) | Version policy and the release checklist |
 | [Roadmap](roadmap.md) | What comes after discovery |
 | [Architecture decisions (ADRs)](adr/README.md) | Why the design is the way it is |
-| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design |
+| [Examples](../examples/README.md) | Real reports, a trace file, `overrides.json` and a tool manifest to look at |
+| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design (implemented through 1.3.0) |

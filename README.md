@@ -44,7 +44,7 @@ composer require --dev mohamedfayez/laravel-ai-assistant
 php artisan ai:discover
 ```
 
-Reports land in `storage/ai-assistant/reports/` — open `discovery.md`. Operations are listed
+Reports land in `storage/ai-assistant/reports/` — open `discovery.md` (samples: [`examples/`](examples/README.md)). Operations are listed
 **exceptions first**: conflicts and the least understood operations at the top.
 
 → [Getting started](docs/getting-started.md)
@@ -108,6 +108,7 @@ Manage the files with `php artisan ai:traces status|clear`. Full guide:
 | [Troubleshooting](docs/troubleshooting.md) | Install issues, empty results, cache |
 | [Releasing & versioning](docs/releasing.md) | Version policy and release checklist |
 | [Roadmap](docs/roadmap.md) | What comes after discovery |
+| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json` and a tool manifest, generated from the test fixtures |
 | [Changelog](CHANGELOG.md) · [ADRs](docs/adr/README.md) | History and design decisions |
 
 ## Compatibility
@@ -122,7 +123,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-910 tests. Discovery accuracy is measured as operation-level **precision/recall against
+911 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

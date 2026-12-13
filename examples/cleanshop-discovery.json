@@ -1,11 +1,13 @@
 {
     "meta": {
-        "generated_at": "2026-12-02T16:30:22+01:00",
-        "base_path": "/home/mohamedfayez/work/ai-projects/ai-assistant/tests/Fixtures/CleanShop",
+        "generated_at": "2026-12-10T10:00:00+00:00",
+        "base_path": "/path/to/app",
         "total_routes": 6,
         "analyzed_operations": 5,
-        "analyzer_count": 5,
-        "llm_used": false
+        "analyzer_count": 7,
+        "llm_used": false,
+        "package_version": "1.3.0",
+        "schema_version": "1.1"
     },
     "stats": {
         "operations": 5,
@@ -18,7 +20,7 @@
         "read_eligible": 2,
         "write_eligible": 0,
         "needs_review": 3,
-        "avg_completeness": 0.8000000000000000444089209850062616169452667236328125
+        "avg_completeness": 0.73
     },
     "operations": [
         {
@@ -168,13 +170,20 @@
                 {
                     "category": "test",
                     "strength": "strong_inference",
-                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
+                    "statement": "Exercised by test(s) in 1 file(s): tests/OrderFlowTest.php (route name / URI+verb / controller action hit). (Coverage signal, not rule proof.)",
                     "citations": [
                         {
                             "file": "tests/OrderFlowTest.php",
                             "class": null,
-                            "method": null,
-                            "line_start": null,
+                            "method": "test_user_can_cancel_their_own_order",
+                            "line_start": 22,
+                            "line_end": null
+                        },
+                        {
+                            "file": "tests/OrderFlowTest.php",
+                            "class": null,
+                            "method": "test_user_cannot_cancel_another_users_order",
+                            "line_start": 29,
                             "line_end": null
                         }
                     ]
@@ -191,7 +200,7 @@
                 },
                 "filled": 5,
                 "total": 6,
-                "score": 0.82999999999999996003197111349436454474925994873046875,
+                "score": 0.83,
                 "missing": [
                     "ownership"
                 ]
@@ -369,6 +378,20 @@
                     ]
                 },
                 {
+                    "category": "authorization",
+                    "strength": "weak_inference",
+                    "statement": "FormRequest StoreOrderRequest::authorize() always returns true — no authorization.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\CleanShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "authorize",
+                            "line_start": 11,
+                            "line_end": 14
+                        }
+                    ]
+                },
+                {
                     "category": "read_write",
                     "strength": "verified_fact",
                     "statement": "Classified as Write (verbs: POST; writes detected).",
@@ -385,13 +408,13 @@
                 {
                     "category": "test",
                     "strength": "strong_inference",
-                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
+                    "statement": "Exercised by test(s) in 1 file(s): tests/OrderFlowTest.php (route name / URI+verb / controller action hit). (Coverage signal, not rule proof.)",
                     "citations": [
                         {
                             "file": "tests/OrderFlowTest.php",
                             "class": null,
-                            "method": null,
-                            "line_start": null,
+                            "method": "test_user_can_place_an_order",
+                            "line_start": 15,
                             "line_end": null
                         }
                     ]
@@ -408,7 +431,7 @@
                 },
                 "filled": 5,
                 "total": 6,
-                "score": 0.82999999999999996003197111349436454474925994873046875,
+                "score": 0.83,
                 "missing": [
                     "ownership"
                 ]
@@ -518,7 +541,7 @@
                 {
                     "category": "test",
                     "strength": "unknown",
-                    "statement": "No test references found for ProfileController / api.profile.show.",
+                    "statement": "No test calls this operation's route, URI or controller action and none references ProfileController.",
                     "citations": []
                 }
             ],
@@ -671,17 +694,9 @@
                 },
                 {
                     "category": "test",
-                    "strength": "strong_inference",
-                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
-                    "citations": [
-                        {
-                            "file": "tests/OrderFlowTest.php",
-                            "class": null,
-                            "method": null,
-                            "line_start": null,
-                            "line_end": null
-                        }
-                    ]
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
                 }
             ],
             "completeness": {
@@ -691,13 +706,14 @@
                     "authz": true,
                     "ownership": true,
                     "risk": true,
-                    "tests": true
+                    "tests": false
                 },
-                "filled": 5,
+                "filled": 4,
                 "total": 6,
-                "score": 0.82999999999999996003197111349436454474925994873046875,
+                "score": 0.67,
                 "missing": [
-                    "params"
+                    "params",
+                    "tests"
                 ]
             },
             "eligibility": {
@@ -708,7 +724,8 @@
                 ],
                 "write_reasons": [
                     "Not a write/destructive operation.",
-                    "No strong in-code authorization (authorize()/Gate/can) on the path."
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
                 ]
             },
             "grouping_notes": [
@@ -842,17 +859,9 @@
                 },
                 {
                     "category": "test",
-                    "strength": "strong_inference",
-                    "statement": "Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)",
-                    "citations": [
-                        {
-                            "file": "tests/OrderFlowTest.php",
-                            "class": null,
-                            "method": null,
-                            "line_start": null,
-                            "line_end": null
-                        }
-                    ]
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
                 }
             ],
             "completeness": {
@@ -862,12 +871,14 @@
                     "authz": true,
                     "ownership": true,
                     "risk": true,
-                    "tests": true
+                    "tests": false
                 },
-                "filled": 6,
+                "filled": 5,
                 "total": 6,
-                "score": 1,
-                "missing": []
+                "score": 0.83,
+                "missing": [
+                    "tests"
+                ]
             },
             "eligibility": {
                 "read_ok": true,
@@ -876,7 +887,8 @@
                     "Read, strongly ownership-scoped, no conflicts."
                 ],
                 "write_reasons": [
-                    "Not a write/destructive operation."
+                    "Not a write/destructive operation.",
+                    "No test coverage reference found."
                 ]
             },
             "grouping_notes": [],

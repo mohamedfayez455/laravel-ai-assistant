@@ -2,8 +2,8 @@
 
 > Deterministic static analysis. No code was executed or modified. No LLM was used.
 
-- **Generated:** 2026-12-02T16:30:22+01:00
-- **Base path:** `/home/mohamedfayez/work/ai-projects/ai-assistant/tests/Fixtures/CleanShop`
+- **Generated:** 2026-12-10T10:00:00+00:00 · **Package:** 1.3.0 · **Schema:** 1.1
+- **Base path:** `/path/to/app`
 - **Routes seen:** 6 · **Operations:** 5
 
 ## Summary
@@ -16,7 +16,7 @@
 | Read-eligible | 2 |
 | Write-eligible (advisory) | 0 |
 | Needs review | 3 |
-| Avg completeness | 0.8 |
+| Avg completeness | 0.73 |
 | Skipped routes | 0 |
 
 ## Operations (exceptions first)
@@ -53,8 +53,9 @@
 - [Unknown] _Ownership_: No ownership scoping detected in the analyzed path.
 - [Verified fact] _Read Write_: Classified as Write (verbs: POST; writes detected).
     - ↳ route::Fixtures\CleanShop\Http\Controllers\OrderController@cancel()
-- [Strong inference] _Test_: Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)
-    - ↳ tests/OrderFlowTest.php
+- [Strong inference] _Test_: Exercised by test(s) in 1 file(s): tests/OrderFlowTest.php (route name / URI+verb / controller action hit). (Coverage signal, not rule proof.)
+    - ↳ tests/OrderFlowTest.php::test_user_can_cancel_their_own_order() L22
+    - ↳ tests/OrderFlowTest.php::test_user_cannot_cancel_another_users_order() L29
 
 **Grouping notes:**
 - Related to order.create (same service class OrderService, different method) — kept separate: no shared service method.
@@ -92,10 +93,12 @@
     - ↳ app/Services/OrderService.php::place() L14
 - [Weak inference] _Ownership_: Operates on the authenticated user (auth()->user()/$request->user()); no explicit owner-scoping query observed.
     - ↳ app/Http/Controllers/OrderController.php::store() L30
+- [Weak inference] _Authorization_: FormRequest StoreOrderRequest::authorize() always returns true — no authorization.
+    - ↳ app/Http/Requests/StoreOrderRequest.php::authorize() L11-14
 - [Verified fact] _Read Write_: Classified as Write (verbs: POST; writes detected).
     - ↳ route::Fixtures\CleanShop\Http\Controllers\OrderController@store()
-- [Strong inference] _Test_: Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)
-    - ↳ tests/OrderFlowTest.php
+- [Strong inference] _Test_: Exercised by test(s) in 1 file(s): tests/OrderFlowTest.php (route name / URI+verb / controller action hit). (Coverage signal, not rule proof.)
+    - ↳ tests/OrderFlowTest.php::test_user_can_place_an_order() L15
 
 **Grouping notes:**
 - Related to order.cancel (same service class OrderService, different method) — kept separate: no shared service method.
@@ -122,16 +125,16 @@
     - ↳ app/Http/Controllers/ProfileController.php::show() L10
 - [Verified fact] _Read Write_: Classified as Read (verbs: GET; no writes detected).
     - ↳ route::Fixtures\CleanShop\Http\Controllers\ProfileController@show()
-- [Unknown] _Test_: No test references found for ProfileController / api.profile.show.
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references ProfileController.
 
 ---
 
 ### `order.list` — Order List  (✅ read-eligible)
 
 - **Kind:** Read
-- **Completeness:** 0.83 (5/6; missing: params)
+- **Completeness:** 0.67 (4/6; missing: params, tests)
 - **Read eligible:** yes — Read, strongly ownership-scoped, no conflicts.
-- **Write eligible:** no — Not a write/destructive operation. No strong in-code authorization (authorize()/Gate/can) on the path.
+- **Write eligible:** no — Not a write/destructive operation. No strong in-code authorization (authorize()/Gate/can) on the path. No test coverage reference found.
 
 **Entry points:**
 - `GET api/orders` — middleware: auth:sanctum
@@ -149,8 +152,7 @@
     - ↳ app/Http/Controllers/OrderController.php::index() L18
 - [Verified fact] _Read Write_: Classified as Read (verbs: GET; no writes detected).
     - ↳ route::Fixtures\CleanShop\Http\Controllers\OrderController@index()
-- [Strong inference] _Test_: Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)
-    - ↳ tests/OrderFlowTest.php
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references OrderController.
 
 **Grouping notes:**
 - Merged 2 routes: identical controller handler Fixtures\CleanShop\Http\Controllers\OrderController@index (verified fact).
@@ -160,9 +162,9 @@
 ### `order.get` — Order Get  (✅ read-eligible)
 
 - **Kind:** Read
-- **Completeness:** 1 (6/6)
+- **Completeness:** 0.83 (5/6; missing: tests)
 - **Read eligible:** yes — Read, strongly ownership-scoped, no conflicts.
-- **Write eligible:** no — Not a write/destructive operation.
+- **Write eligible:** no — Not a write/destructive operation. No test coverage reference found.
 
 **Entry points:**
 - `GET api/orders/{order}` — middleware: auth:sanctum
@@ -186,8 +188,7 @@
     - ↳ app/Http/Controllers/OrderController.php::show() L26
 - [Verified fact] _Read Write_: Classified as Read (verbs: GET; no writes detected).
     - ↳ route::Fixtures\CleanShop\Http\Controllers\OrderController@show()
-- [Strong inference] _Test_: Referenced by 1 test file(s): tests/OrderFlowTest.php. (Coverage signal, not rule proof.)
-    - ↳ tests/OrderFlowTest.php
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references OrderController.
 
 ---
 

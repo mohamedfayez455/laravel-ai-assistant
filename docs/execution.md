@@ -16,9 +16,14 @@ back what is published: see [Review API](review.md).
 ## 1. Publish tools
 
 ```bash
-php artisan ai:discover --format=json --output=storage/ai-assistant/discovery.json
-php artisan ai:publish-tools --report=storage/ai-assistant/discovery.json
+php artisan ai:discover
+php artisan ai:publish-tools
 ```
+
+`ai:publish-tools` reads `<storage.reports_path>/discovery.json` (written by `ai:discover`) unless
+you pass `--report=`. A sample of the result is
+[`examples/gatewayshop-tools.json`](../examples/gatewayshop-tools.json): its `manifest_hash` is
+keyed with a throwaway test key, so it is a sample, not something to copy into an app.
 
 `ai:publish-tools` turns the report into a **tool manifest**
 (`storage/ai-assistant/tools/manifest.json`). At runtime only the manifest is read — no static
@@ -35,10 +40,11 @@ Writes, destructive and unknown operations are **never** published.
 
 | Option | Description |
 | --- | --- |
-| `--report=` | Discovery JSON to read (default: the latest report). |
+| `--report=` | Discovery JSON to read (default `<storage.reports_path>/discovery.json`). |
 | `--output=` | Where to write the manifest (default `tools.manifest_path`). |
 | `--dry-run` | Show what would be published, write nothing. |
 | `--check` | Exit non-zero if the published manifest is missing, tampered or out of date (use in CI/deploy). |
+| `--strict` | Exit non-zero when an override is stale, unpinned, orphaned or ineffective ([Review API](review.md#4-findings-stale-unpinned-orphaned)). |
 
 Since 1.2 the manifest also carries, per tool, a signed `review` block (only when a developer
 override contributed) and unsigned, informational top-level `version`, `parent_version`,

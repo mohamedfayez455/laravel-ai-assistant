@@ -2,6 +2,7 @@
 
 > **Status:** Revised design proposal for review. **No code written. No files in the host project modified. No package created.**
 > Supersedes `ARCHITECTURE-DESIGN.md` where they conflict. 2026-11-30.
+> **Current status (2026-12-13):** historical design document, kept as written. It has been implemented through P3 (v1.3.0): discovery, execution gateway and chat (1.1), review API (1.2) and dynamic corroboration (1.3). Knowledge base/RAG and write execution are not built. See [docs/roadmap.md](docs/roadmap.md) and ADRs [0009](docs/adr/0009-execution-gateway.md), [0010](docs/adr/0010-review-api.md), [0011](docs/adr/0011-dynamic-corroboration.md); the current behaviour is documented in [docs/](docs/README.md).
 > **Legend:** 🟩 Fact (verified/deterministic) · 🟦 Assumption · 🟨 Recommendation · 🟥 Needs your approval · ⚠️ Honest limitation
 
 ---

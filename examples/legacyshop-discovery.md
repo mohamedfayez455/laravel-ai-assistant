@@ -2,8 +2,8 @@
 
 > Deterministic static analysis. No code was executed or modified. No LLM was used.
 
-- **Generated:** 2026-12-02T16:30:22+01:00
-- **Base path:** `/home/mohamedfayez/work/ai-projects/ai-assistant/tests/Fixtures/LegacyShop`
+- **Generated:** 2026-12-10T10:00:00+00:00 · **Package:** 1.3.0 · **Schema:** 1.1
+- **Base path:** `/path/to/app`
 - **Routes seen:** 5 · **Operations:** 4
 
 ## Summary
@@ -39,12 +39,13 @@
     - ↳ route::Fixtures\LegacyShop\Http\Controllers\LegacyOrderController@export()
 - [Verified fact] _Side Effect_: Writes data: AuditLog::create().
     - ↳ app/Http/Controllers/LegacyOrderController.php::export() L35
-- [Unknown] _Ownership_: Authenticated, but no ownership scoping or authorization check found on this path. Possible IDOR — must be verified before any exposure.
+- [Weak inference] _Ownership_: No object identifier in the request (no route parameter or id input) — operates on the caller's context or public data; ownership not proven.
+    - ↳ app/Http/Controllers/LegacyOrderController.php::export() L33
 - [Verified fact] _Read Write_: Classified as Write (verbs: GET; writes detected).
     - ↳ route::Fixtures\LegacyShop\Http\Controllers\LegacyOrderController@export()
 - [Conflict] _Read Write_: GET route performs data writes — verb and behaviour disagree. Treat with caution.
     - ↳ route::Fixtures\LegacyShop\Http\Controllers\LegacyOrderController@export()
-- [Unknown] _Test_: No test references found for LegacyOrderController / legacy.orders.export.
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references LegacyOrderController.
 
 ---
 
@@ -75,7 +76,7 @@
 - [Unknown] _Ownership_: No ownership scoping detected in the analyzed path.
 - [Verified fact] _Read Write_: Classified as Destructive (verbs: DELETE; writes detected).
     - ↳ route::Fixtures\LegacyShop\Http\Controllers\LegacyOrderController@destroy()
-- [Unknown] _Test_: No test references found for LegacyOrderController / legacy.orders.destroy.
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references LegacyOrderController.
 
 ---
 
@@ -107,7 +108,7 @@
 - [Unknown] _Ownership_: Authenticated, but no ownership scoping or authorization check found on this path. Possible IDOR — must be verified before any exposure.
 - [Verified fact] _Read Write_: Classified as Write (verbs: POST; writes detected).
     - ↳ route::Fixtures\LegacyShop\Http\Controllers\LegacyOrderController@update()
-- [Unknown] _Test_: No test references found for LegacyOrderController / legacy.orders.update.
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references LegacyOrderController.
 
 ---
 
@@ -137,7 +138,7 @@
 - [Unknown] _Ownership_: Authenticated, but no ownership scoping or authorization check found on this path. Possible IDOR — must be verified before any exposure.
 - [Verified fact] _Read Write_: Classified as Read (verbs: GET; no writes detected).
     - ↳ route::Fixtures\LegacyShop\Http\Controllers\LegacyOrderController@show()
-- [Unknown] _Test_: No test references found for LegacyOrderController / legacy.orders.show.
+- [Unknown] _Test_: No test calls this operation's route, URI or controller action and none references LegacyOrderController.
 
 ---
 

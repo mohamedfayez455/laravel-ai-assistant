@@ -1,0 +1,87 @@
+{
+    "schema_version": 1,
+    "overrides": {
+        "order.count": {
+            "fingerprint": {
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@count",
+                "auth_guards": [],
+                "method": "GET",
+                "middleware": [],
+                "path_params": [],
+                "query_params": [],
+                "route_name": "orders.count",
+                "schema_hash": "646099b5c9f1096c2d285c2175affafa6ca8ea76abefbfed6d9342ff06ba834f",
+                "uri": "orders/count"
+            },
+            "force_enable": {
+                "evidence_digest": "sha256:2c273bc60ddf0e65fe3c6ed2fed8ea089a2c02dc95330a899cfc94153d34766a",
+                "reason": "It only counts the caller's rows: the Order model has a global scope registered by the app's own service provider, which the analyzer does not follow."
+            },
+            "reviewed_at": "2026-12-10T10:00:00Z",
+            "reviewed_by": "jane"
+        },
+        "order.get": {
+            "description": "Show one of the caller's orders by its id.",
+            "enabled": true,
+            "fingerprint": {
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                "auth_guards": [],
+                "method": "GET",
+                "middleware": [],
+                "path_params": [
+                    {
+                        "name": "order",
+                        "optional": false,
+                        "pattern": "^(?:[0-9]+)$",
+                        "type": "integer"
+                    }
+                ],
+                "query_params": [],
+                "route_name": "orders.show",
+                "schema_hash": "4a6acaa90b31dd67090554dde2d603825e5c8594a9b5064a3a90604585d99556",
+                "uri": "orders/{order}"
+            },
+            "name": "get_my_order",
+            "note": "Reviewed: the policy scopes it to the owner.",
+            "parameters": {
+                "order": {
+                    "description": "Numeric order id, for example 1042."
+                }
+            },
+            "reviewed_at": "2026-12-10T10:00:00Z",
+            "reviewed_by": "jane"
+        },
+        "order.list": {
+            "enabled": true,
+            "fingerprint": {
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@index",
+                "auth_guards": [],
+                "method": "GET",
+                "middleware": [],
+                "path_params": [],
+                "query_params": [
+                    {
+                        "name": "page",
+                        "required": false,
+                        "type": "integer"
+                    },
+                    {
+                        "name": "since",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "name": "status",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "route_name": "orders.index",
+                "schema_hash": "de89d7c83ddbfd63469bab83dc48b2c5be3b2c9643263d304c32d65eee598b4e",
+                "uri": "orders"
+            },
+            "reviewed_at": "2026-12-10T10:00:00Z",
+            "reviewed_by": "jane"
+        }
+    }
+}

@@ -18,6 +18,8 @@ then lowest completeness.
 
 ## JSON
 
+Real reports: [`cleanshop-discovery.json`](../examples/cleanshop-discovery.json) (static) and [`gatewayshop-discovery-dynamic.json`](../examples/gatewayshop-discovery-dynamic.json) (with `source: "dynamic"` evidence, `operations[].dynamic`, `meta.dynamic`). See [`examples/`](../examples/README.md).
+
 ```json
 {
   "meta": { ... },
@@ -37,7 +39,7 @@ then lowest completeness.
 | `analyzed_operations` | int | Operations produced. |
 | `analyzer_count` | int | Analyzers in the pipeline. |
 | `llm_used` | bool | Always `false` in this release. |
-| `package_version` | string | Installed package version, e.g. `v1.0.0` or `dev-main`. |
+| `package_version` | string | Installed package version, e.g. `1.3.0` or `dev-main`. |
 | `schema_version` | string | Report format version (`1.1`). The major part changes only on a breaking change to this format; new fields bump the minor part. |
 | `dynamic` | object | Only when runtime traces were found (1.3). See [`meta.dynamic`](#metadynamic). |
 
@@ -156,7 +158,7 @@ The rules are described in [Dynamic corroboration](dynamic.md#5-rules).
 One section per operation with kind, completeness, eligibility reasons, entry points with
 middleware, a parameter table, every evidence item with its citation
 (`↳ app/Http/Controllers/OrderController.php::show() L26`) and grouping notes. A summary table
-and the skipped routes frame the report. Example: [`examples/legacyshop-discovery.md`](../examples/legacyshop-discovery.md).
+and the skipped routes frame the report. Examples: [`examples/legacyshop-discovery.md`](../examples/legacyshop-discovery.md) (messy app, conflicts first) and, with `[runtime]` evidence and contradictions, [`examples/gatewayshop-discovery-dynamic.md`](../examples/gatewayshop-discovery-dynamic.md).
 
 ## Using the JSON in CI
 
