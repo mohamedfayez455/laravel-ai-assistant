@@ -81,6 +81,7 @@ final class AdaptersTest extends TestCase
         ];
     }
 
+    /** @dataProvider credited */
     #[DataProvider('credited')]
     public function test_positives_are_strong_and_read_eligible(string $controller, string $method): void
     {
@@ -174,6 +175,7 @@ final class AdaptersTest extends TestCase
         ];
     }
 
+    /** @dataProvider notCredited */
     #[DataProvider('notCredited')]
     public function test_traps_are_never_credited(string $controller, string $method): void
     {

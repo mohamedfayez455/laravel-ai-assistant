@@ -41,10 +41,11 @@ final class CompletenessEvaluator
         return false;
     }
 
+    /** Static evidence only: dynamic evidence never ticks the authz/ownership boxes (ADR 0011). */
     private function strong(OperationDraft $draft, string $category): bool
     {
         foreach ($draft->evidenceInCategory($category) as $evidence) {
-            if (in_array($evidence->strength, [EvidenceStrength::VerifiedFact, EvidenceStrength::StrongInference], true)) {
+            if (! $evidence->isDynamic() && in_array($evidence->strength, [EvidenceStrength::VerifiedFact, EvidenceStrength::StrongInference], true)) {
                 return true;
             }
         }

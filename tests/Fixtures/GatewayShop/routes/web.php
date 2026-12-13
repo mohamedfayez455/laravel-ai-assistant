@@ -8,14 +8,19 @@ use Fixtures\GatewayShop\Http\Controllers\OrderController;
 use Fixtures\GatewayShop\Http\Controllers\PostController;
 use Fixtures\GatewayShop\Http\Controllers\ReportController;
 use Fixtures\GatewayShop\Http\Controllers\WhoamiController;
+use Fixtures\GatewayShop\Http\Middleware\TouchLastSeen;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('auth')->group(function (): void {
     Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
     // Registered BEFORE orders/{order}: for order = "export" this route wins (shadowing).
     Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
+    // A bookkeeping write on every request (last_seen_at) outside the action: a runtime note, never a conflict.
+    Route::get('orders/count', [OrderController::class, 'count'])->middleware(TouchLastSeen::class)->name('orders.count');
     Route::get('orders/{order}', [OrderController::class, 'show'])->where('order', '[0-9]+')->name('orders.show');
     Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
+    Route::get('orders/{order}/summary', [OrderController::class, 'summary'])->name('orders.summary');
+    Route::get('orders/{order}/track', [OrderController::class, 'track'])->name('orders.track');
     Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
     Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
     Route::get('everyone/orders', [OrderController::class, 'everyone'])->name('orders.everyone');

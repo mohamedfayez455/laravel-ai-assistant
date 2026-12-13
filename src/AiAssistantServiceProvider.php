@@ -14,6 +14,10 @@ use MohamedFayez\AiAssistant\Chat\Orchestrator;
 use MohamedFayez\AiAssistant\Console\DiscoverCommand;
 use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
 use MohamedFayez\AiAssistant\Console\ReviewCommand;
+use MohamedFayez\AiAssistant\Console\TracesCommand;
+use MohamedFayez\AiAssistant\Dynamic\Recording\RecordingGuard;
+use MohamedFayez\AiAssistant\Dynamic\Recording\TraceRecorder;
+use MohamedFayez\AiAssistant\Dynamic\TraceWriter;
 use MohamedFayez\AiAssistant\Execution\ArgumentValidator;
 use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
 use MohamedFayez\AiAssistant\Execution\ExecutionScope;
@@ -140,6 +144,8 @@ final class AiAssistantServiceProvider extends ServiceProvider
             fn (RouteMatched $event) => $this->app->make(ExecutionScope::class)->onRouteMatched($event),
         );
 
+        $this->registerTraceRecorder();
+
         if ((bool) $this->app['config']->get('ai-assistant.http.enabled', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/ai-assistant.php');
         }
@@ -153,7 +159,48 @@ final class AiAssistantServiceProvider extends ServiceProvider
                 DiscoverCommand::class,
                 PublishToolsCommand::class,
                 ReviewCommand::class,
+                TracesCommand::class,
             ]);
+        }
+    }
+
+    /**
+     * Passive trace recording during the host's own test run. Off by default; when on,
+     * RecordingGuard must allow it. Never fails a host test: any error means "no recording".
+     */
+    private function registerTraceRecorder(): void
+    {
+        try {
+            $config = $this->app['config'];
+
+            if (! (bool) $config->get('ai-assistant.dynamic.record', false)) {
+                return;
+            }
+
+            if ((new RecordingGuard)->refusal($this->app) !== null) {
+                return;
+            }
+
+            $columns = array_map('strval', (array) $config->get('ai-assistant.dynamic.owner_columns', ['user_id']));
+            foreach ((array) $config->get('ai-assistant.discovery.owner_columns', []) as $key => $value) {
+                $name = is_string($key) ? $key : (is_string($value) ? $value : '');
+                if ($name !== '' && ! str_contains($name, '.')) {
+                    $columns[] = $name;
+                }
+            }
+
+            (new TraceRecorder(
+                $this->app,
+                new RecordingGuard,
+                new TraceWriter(
+                    (string) $config->get('ai-assistant.dynamic.trace_path'),
+                    (int) $config->get('ai-assistant.dynamic.max_file_bytes', 52428800),
+                    TraceRecorder::header($this->app, PackageVersion::get()),
+                ),
+                array_values(array_unique($columns)),
+            ))->register();
+        } catch (\Throwable) {
+            // Recording is supplementary: never let it break the host's test.
         }
     }
 }

@@ -35,6 +35,8 @@ final class PrecisionRecallTest extends TestCase
      * @dataProvider fixtures
      *
      * @param  list<string>  $routeFiles
+     *
+     * @dataProvider fixtures
      */
     #[DataProvider('fixtures')]
     public function test_discovery_matches_ground_truth(string $name, array $routeFiles): void
@@ -61,6 +63,8 @@ final class PrecisionRecallTest extends TestCase
      * @dataProvider fixtures
      *
      * @param  list<string>  $routeFiles
+     *
+     * @dataProvider fixtures
      */
     #[DataProvider('fixtures')]
     public function test_discovered_kinds_match_ground_truth(string $name, array $routeFiles): void
@@ -82,6 +86,8 @@ final class PrecisionRecallTest extends TestCase
      * @dataProvider fixtures
      *
      * @param  list<string>  $routeFiles
+     *
+     * @dataProvider fixtures
      */
     #[DataProvider('fixtures')]
     public function test_eligibility_matches_ground_truth(string $name, array $routeFiles): void

@@ -45,6 +45,7 @@ final class AudienceTest extends TestCase
         ];
     }
 
+    /** @dataProvider guestRoutes */
     #[DataProvider('guestRoutes')]
     public function test_guest_accepting_routes_are_not_authenticated(string $uri): void
     {
@@ -69,6 +70,7 @@ final class AudienceTest extends TestCase
         ];
     }
 
+    /** @dataProvider authenticatedRoutes */
     #[DataProvider('authenticatedRoutes')]
     public function test_real_guards_are_still_authenticated(string $uri): void
     {
@@ -93,6 +95,7 @@ final class AudienceTest extends TestCase
         ];
     }
 
+    /** @dataProvider idLessRoutes */
     #[DataProvider('idLessRoutes')]
     public function test_id_less_operations_are_not_flagged_as_idor(string $uri): void
     {
@@ -121,6 +124,7 @@ final class AudienceTest extends TestCase
         ];
     }
 
+    /** @dataProvider identifierRoutes */
     #[DataProvider('identifierRoutes')]
     public function test_operations_that_may_take_an_identifier_keep_the_idor_flag(string $uri): void
     {
@@ -144,6 +148,7 @@ final class AudienceTest extends TestCase
         ];
     }
 
+    /** @dataProvider staffRoutes */
     #[DataProvider('staffRoutes')]
     public function test_staff_routes_get_staff_wording(string $uri, string $marker): void
     {

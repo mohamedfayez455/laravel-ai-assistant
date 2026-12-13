@@ -47,11 +47,30 @@ completeness.
 - Writes on receivers whose type can't be inferred are reported as **possible** (weak) writes. A
   `GET` route with only possible writes is classified `write` with a note, not a conflict.
 
+## Dynamic corroboration
+
+Runtime evidence ([Dynamic corroboration](dynamic.md)) is supplementary and deliberately weak:
+
+- It covers only **tested HTTP paths**, and only as good as your tests. Fakes
+  (`Mail::fake()`, `Event::fake()`) and `withoutMiddleware()` reduce what counts as clean.
+- It can only **add doubt**: it never makes an operation eligible, so an operation whose only
+  proof of ownership is a test still needs `ai:review force`.
+- **Staleness is partial.** Controller, policy, FormRequest and closure-route files are
+  hashed; edits to services, models, middleware or other files the action calls do not stale an
+  observation. Middleware lists are compared only with the `runtime` route source.
+- Row-level ownership of list endpoints is not checked (response bodies are never read).
+- Not recorded: console commands, queue workers, Livewire/Inertia calls, outgoing HTTP calls,
+  cache writes, and any run outside PHPUnit (manual browsing, staging traffic).
+- Contradictions are **best-effort, local and non-persistent**, not a security boundary:
+  whoever can write the trace directory or the config can also remove honest evidence.
+- The recorder needs a test database it can recognise (see the
+  [safety guard](dynamic.md#2-the-recording-safety-guard)); otherwise it refuses.
+
 ## Scope of this release
 
-As of 1.2: read-only tool execution and a minimal Claude chat ([Execution](execution.md)), and
-developer review of published tools ([Review](review.md)). Not yet: dynamic corroboration,
-knowledge base/RAG, write execution, or an HTTP review UI — see the [Roadmap](roadmap.md).
+As of 1.3: read-only tool execution and a minimal Claude chat ([Execution](execution.md)),
+developer review of published tools ([Review](review.md)), and dynamic corroboration from your
+own tests ([Dynamic](dynamic.md)). Not yet: knowledge base/RAG, write execution, or an HTTP review UI — see the [Roadmap](roadmap.md).
 Discovery results remain advisory; only tools published to the signed manifest are executable.
 
 Next: [Troubleshooting](troubleshooting.md)

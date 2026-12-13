@@ -4,10 +4,17 @@ declare(strict_types=1);
 
 namespace Fixtures\GatewayShop\Http\Controllers;
 
+use Fixtures\GatewayShop\Effects\NotifyWarehouse;
+use Fixtures\GatewayShop\Effects\OrderPlaced;
+use Fixtures\GatewayShop\Effects\OrderReceipt;
+use Fixtures\GatewayShop\Effects\OrderShipped;
 use Fixtures\GatewayShop\Http\Requests\IndexOrdersRequest;
 use Fixtures\GatewayShop\Http\Requests\StoreOrderRequest;
 use Fixtures\GatewayShop\Http\Resources\OrderResource;
 use Fixtures\GatewayShop\Models\Order;
+use Fixtures\GatewayShop\Support\OwnerCheck;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 
 class OrderController extends Controller
 {
@@ -39,10 +46,37 @@ class OrderController extends Controller
         return view('invoice', ['order' => $order]);
     }
 
-    // Write.
+    // Read guarded only by a lying owner-check helper (declared in discovery.ownership_checks, never denies).
+    public function summary(Order $order)
+    {
+        if (! OwnerCheck::owns($order, auth()->user())) {
+            abort(404);
+        }
+
+        return response()->json(['id' => $order->id, 'total' => $order->total]);
+    }
+
+    // Read that writes through a service resolved from a config string static analysis cannot follow.
+    public function track(Order $order)
+    {
+        $this->authorize('view', $order);
+
+        app(config('gateway.tracker'))->touch($order);
+
+        return response()->json(['status' => $order->status]);
+    }
+
+    // Write, with side effects (event, queued job, mail, notification).
     public function store(StoreOrderRequest $request)
     {
-        return $request->user()->orders()->create($request->validated());
+        $order = $request->user()->orders()->create($request->validated());
+
+        event(new OrderPlaced);
+        NotifyWarehouse::dispatch();
+        Mail::to('shop@example.test')->send(new OrderReceipt);
+        Notification::send($request->user(), new OrderShipped);
+
+        return $order;
     }
 
     // Destructive.
@@ -53,6 +87,12 @@ class OrderController extends Controller
         $order->delete();
 
         return response()->json(['status' => 'deleted']);
+    }
+
+    // Read, ownership-scoped to the caller (a TouchLastSeen middleware writes users.last_seen_at on the route).
+    public function count()
+    {
+        return response()->json(['count' => auth()->user()->orders()->count()]);
     }
 
     // Read with NO ownership scoping: must never be read_ok.

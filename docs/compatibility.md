@@ -27,6 +27,18 @@ Full suite, real dependency resolution per combination (Testbench):
 | 8.5 | 12.75 | 5.10 | 12.5 | ✅ |
 | 8.5 | 13.45 | 5.10 | 12.5 | ✅ |
 
+Re-verified for 1.3.0 (all 910 tests green):
+
+| PHP | Laravel | php-parser | PHPUnit | Result |
+| --- | --- | --- | --- | --- |
+| 8.3 | 8.83 | 5.10 | 9.6 | ✅ |
+| 8.3 | 9.52 | 5.10 | 9.6 | ✅ |
+| 8.3 | 9.52 | 4.19 | 9.6 | ✅ |
+| 8.3 | 10.50 | 5.10 | 10.5 | ✅ |
+| 8.3 | 11.57 | 5.10 | 12.5 | ✅ |
+| 8.3 | 12.77 | 5.10 | 12.5 | ✅ |
+| 8.3 | 13.46 | 5.10 | 12.5 | ✅ |
+
 Also run end-to-end against a real modular Laravel 11 application (540 routes → 518 operations,
 ~3 s).
 

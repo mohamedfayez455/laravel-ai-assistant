@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Tests\Concerns;
 
 use Fixtures\GatewayShop\Models\User;
+use Fixtures\GatewayShop\Support\OrderTracker;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -31,6 +32,9 @@ trait BootsGatewayShop
         $app['config']->set('database.default', 'testing');
         $app['config']->set('database.connections.testing', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
         $app['config']->set('auth.providers.users.model', User::class);
+        $app['config']->set('mail.default', 'array');
+        $app['config']->set('mail.mailers.array', ['transport' => 'array']);
+        $app['config']->set('gateway.tracker', OrderTracker::class);
         $app['config']->set('auth.guards.admin', ['driver' => 'session', 'provider' => 'users']);
         $app['config']->set('auth.guards.token', ['driver' => 'gateway-token', 'provider' => 'users']);
 
@@ -44,6 +48,12 @@ trait BootsGatewayShop
 
     protected function bootGatewayShop(): void
     {
+        // Before Laravel 11, loadMigrationsFrom() runs `$this->artisan('migrate')`, which leaves a mocked
+        // OutputStyle bound in the container: every later Artisan::call() then prints nothing. Run it unmocked.
+        if (method_exists($this, 'withoutMockingConsoleOutput')) {
+            $this->withoutMockingConsoleOutput();
+        }
+
         $this->loadMigrationsFrom($this->gatewayShopPath().'/database/migrations');
         $this->app['view']->addLocation($this->gatewayShopPath().'/resources/views');
 

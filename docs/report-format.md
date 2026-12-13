@@ -10,6 +10,9 @@
 | Markdown | `discovery.md` | Humans reviewing operations |
 | CLI table | (console) | Quick overview |
 
+Since 1.3 the Markdown report tags runtime evidence with `[runtime]` and adds a runtime section
+per operation; the CLI prints one dynamic summary line plus any runtime contradictions and flags.
+
 All three list operations **exceptions first**: conflicts, then writes/destructive before reads,
 then lowest completeness.
 
@@ -35,7 +38,24 @@ then lowest completeness.
 | `analyzer_count` | int | Analyzers in the pipeline. |
 | `llm_used` | bool | Always `false` in this release. |
 | `package_version` | string | Installed package version, e.g. `v1.0.0` or `dev-main`. |
-| `schema_version` | string | Report format version (`1.0`). The major part changes only on a breaking change to this format; new fields bump the minor part. |
+| `schema_version` | string | Report format version (`1.1`). The major part changes only on a breaking change to this format; new fields bump the minor part. |
+| `dynamic` | object | Only when runtime traces were found (1.3). See [`meta.dynamic`](#metadynamic). |
+
+#### `meta.dynamic`
+
+Present only when at least one `trace-*.jsonl` file was found (accepted or rejected). Additive
+since schema `1.1`; see [Dynamic corroboration](dynamic.md).
+
+| Field | Type | Description |
+| --- | --- | --- |
+| `trace_path` | string | Directory the traces were read from. |
+| `files` / `accepted_files` | int | Trace files found / accepted. |
+| `rejected_files[]` | array | `{file, reason}` for every rejected file (wrong version, refused recording, caps, symlink, ...). |
+| `trace_files[]` | array | `{file, sha256}` for every accepted file: the provenance of the runtime evidence. |
+| `records` / `observations` | int | Request records read / observations kept after deduplication and caps. |
+| `matched` / `stale` / `unmatched` | int | Observations matched to an operation and current / ignored because the code changed / matching no operation. |
+| `route_source_middleware_checked` | bool | `false` when the middleware list could not be compared (`--source=static`). |
+| `traces_sha256` | string | sha256 over the sorted `(name, sha256)` list of accepted files. |
 
 ### `stats`
 
@@ -49,6 +69,9 @@ then lowest completeness.
 | `write_eligible` | int | Operations that would qualify as a write tool (advisory). |
 | `needs_review` | int | `operations − read_eligible`. |
 | `avg_completeness` | float | Mean completeness score (0–1). |
+| `dynamic_observed` | int | Operations with current runtime observations (status `observed`, `corroborated` or `contradicted`). Only when `meta.dynamic` is present. |
+| `dynamic_corroborated` | int | Operations with status `corroborated`. Only when `meta.dynamic` is present. |
+| `dynamic_contradicted` | int | Operations with status `contradicted`. Only when `meta.dynamic` is present. |
 
 ### `operations[]`
 
@@ -65,6 +88,7 @@ then lowest completeness.
 | `eligibility` | object | Read/write candidacy with reasons (see below). |
 | `grouping_notes[]` | string[] | Why routes were merged, kept separate, or why a slug was qualified. |
 | `has_conflict` | bool | Shortcut: any `conflict` evidence present. |
+| `dynamic` | object | Runtime summary (1.3). Only when `meta.dynamic` is present (see below). |
 
 #### `entry_points[]`
 
@@ -90,6 +114,7 @@ then lowest completeness.
 | `strength` | `verified_fact`, `strong_inference`, `weak_inference`, `unknown`, `conflict`. |
 | `statement` | What was found, in plain language. |
 | `citations[]` | `{file, class, method, line_start, line_end}`. Every non-`unknown` item has at least one. |
+| `source` | Only `"dynamic"`, only on evidence observed at runtime (1.3); it cites the test that made the request. Absent on static evidence, which serializes exactly as in 1.2. Dynamic evidence never satisfies an eligibility gate. |
 
 See [Evidence model](concepts/evidence-model.md) for what each strength means.
 
@@ -102,6 +127,25 @@ See [Evidence model](concepts/evidence-model.md) for what each strength means.
 
 `read_ok`, `write_ok` (bool) and `read_reasons[]`, `write_reasons[]` explaining the decision.
 Eligibility is **advisory** — this release exposes nothing.
+
+#### `dynamic`
+
+| Field | Description |
+| --- | --- |
+| `status` | `contradicted` (a runtime contradiction), `corroborated` (rules K2-K4), `observed` (exercised only) or `not_observed`. |
+| `observations`, `stale_observations`, `clean_observations` | Current, ignored-as-stale, and clean (no altered middleware) observation counts. |
+| `tests[]` | `Class::method` of the tests that reached the route (at most 20). |
+| `statuses` | HTTP status code => count (`none` when the request did not complete normally). |
+| `actors` | `{authenticated, guest}` counts. |
+| `gates[]` | `{ability, policy, allowed, denied}`. |
+| `queries` | `{select, insert, update, delete, other, tables[]}` (counts and table names only). |
+| `side_effects` | `{events[], jobs[], mail[], notifications[]}` class names. |
+| `fakes[]` | Framework fakes that were active (`MailFake`, `EventFake`, ...). |
+| `flags[]` | `cross_owner_unchecked` when a non-owner received a 2xx without an authorization check and there was no static ownership claim to contradict. Refuses forced reads. |
+| `flag_sources` | Flag => `tests/file.php:line` of the observation that raised it. Only when a flag is set. |
+| `corroborated_by[]`, `contradicted_by[]` | Rule ids (`K1`-`K6`, `C1`, `C2`). |
+
+The rules are described in [Dynamic corroboration](dynamic.md#5-rules).
 
 ### `skipped_routes[]`
 

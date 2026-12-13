@@ -16,6 +16,7 @@ return new class extends Migration
             $table->string('api_token')->nullable()->unique();
             $table->string('password')->nullable();
             $table->rememberToken();
+            $table->timestamp('last_seen_at')->nullable();
             $table->timestamps();
         });
 

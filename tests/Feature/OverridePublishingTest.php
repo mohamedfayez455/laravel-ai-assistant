@@ -45,6 +45,7 @@ final class OverridePublishingTest extends ReviewTestCase
         ];
     }
 
+    /** @dataProvider smuggleCases */
     #[DataProvider('smuggleCases')]
     public function test_a_hand_crafted_fresh_force_never_publishes_a_write_non_get_closure_package_or_conflicted_op(string $slug, callable $edit, string $reason): void
     {
@@ -174,6 +175,7 @@ final class OverridePublishingTest extends ReviewTestCase
         ];
     }
 
+    /** @dataProvider malformedFiles */
     #[DataProvider('malformedFiles')]
     public function test_a_malformed_overrides_file_aborts_the_publish_and_leaves_the_manifest_untouched(string $content): void
     {
@@ -317,6 +319,7 @@ final class OverridePublishingTest extends ReviewTestCase
         ];
     }
 
+    /** @dataProvider pinnedChanges */
     #[DataProvider('pinnedChanges')]
     public function test_any_fingerprint_change_makes_the_override_stale_with_the_exact_diff_and_applies_nothing_but_the_baseline(callable $change, string $expected): void
     {

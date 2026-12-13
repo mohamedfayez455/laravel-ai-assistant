@@ -33,6 +33,7 @@ final class DiscoveryResult
         $readOk = 0;
         $writeOk = 0;
         $scoreSum = 0.0;
+        $observed = $corroborated = $contradicted = 0;
 
         foreach ($this->operations as $op) {
             $byKind[$op->kind] = ($byKind[$op->kind] ?? 0) + 1;
@@ -40,11 +41,16 @@ final class DiscoveryResult
             $readOk += $op->eligibility->readOk ? 1 : 0;
             $writeOk += $op->eligibility->writeOk ? 1 : 0;
             $scoreSum += $op->completeness->score();
+
+            $status = is_array($op->dynamic) ? ($op->dynamic['status'] ?? null) : null;
+            $observed += in_array($status, [DynamicSummary::OBSERVED, DynamicSummary::CORROBORATED, DynamicSummary::CONTRADICTED], true) ? 1 : 0;
+            $corroborated += $status === DynamicSummary::CORROBORATED ? 1 : 0;
+            $contradicted += $status === DynamicSummary::CONTRADICTED ? 1 : 0;
         }
 
         $count = count($this->operations);
 
-        return [
+        $stats = [
             'operations' => $count,
             'skipped_routes' => count($this->skippedRoutes),
             'by_kind' => $byKind,
@@ -54,6 +60,14 @@ final class DiscoveryResult
             'needs_review' => $count - $readOk,
             'avg_completeness' => $count > 0 ? round($scoreSum / $count, 2) : 0.0,
         ];
+
+        if (isset($this->meta['dynamic'])) {
+            $stats['dynamic_observed'] = $observed;
+            $stats['dynamic_corroborated'] = $corroborated;
+            $stats['dynamic_contradicted'] = $contradicted;
+        }
+
+        return $stats;
     }
 
     /**

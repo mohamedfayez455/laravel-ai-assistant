@@ -28,7 +28,7 @@ final class ReviewCommandTest extends ReviewTestCase
 
         self::assertSame(0, $this->review('list', null, ['--status' => ['candidate'], '--json' => true]));
         $rows = json_decode(Artisan::output(), true);
-        self::assertSame(['order.everyone', 'order.legacy'], array_column($rows, 'slug'));
+        self::assertSame(['order.count', 'order.everyone', 'order.legacy', 'order.summary'], array_column($rows, 'slug'));
 
         file_put_contents($this->overridesPath(), '{nope');
         self::assertSame(1, $this->review('list'));

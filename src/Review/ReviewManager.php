@@ -391,6 +391,10 @@ final class ReviewManager
                 throw new ReviewRefused('"'.$slug.'" has a discovery conflict; conflicted reads cannot be forced. Resolve the conflict in code or with an adapter.');
             }
 
+            if (($runtime = RuntimeFlags::crossOwnerRefusal($op)) !== null) {
+                throw new ReviewRefused('"'.$slug.'": '.$runtime);
+            }
+
             if (($op['eligibility']['read_ok'] ?? false) === true) {
                 throw new ReviewRefused('"'.$slug.'" is already read_ok on discovered evidence; no force is needed.');
             }
@@ -461,6 +465,10 @@ final class ReviewManager
             if ($ov->forceEnable() !== null) {
                 if (($op['has_conflict'] ?? true) !== false) {
                     throw new ReviewRefused('"'.$slug.'" has a discovery conflict; a forced read cannot be accepted.');
+                }
+
+                if (($runtime = RuntimeFlags::crossOwnerRefusal($op)) !== null) {
+                    throw new ReviewRefused('"'.$slug.'": '.$runtime);
                 }
 
                 $ov = $ov->withForce(['reason' => $ov->forceEnable()['reason'], 'evidence_digest' => (new EvidenceDigest)->of($op)]);

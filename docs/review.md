@@ -163,7 +163,12 @@ A force applies only when **every** gate passes (none is configurable):
 
 - the operation is kind `read`, never a write, destructive or unknown operation, and never a
   non-`GET`, closure or package-internal route;
-- no discovery conflict (conflicted reads cannot be forced in 1.2);
+- no discovery conflict (conflicted reads cannot be forced in 1.2), including a conflict raised
+  by [runtime corroboration](dynamic.md) (1.3);
+- no `cross_owner_unchecked` runtime flag (1.3): when a test observed a non-owner receiving a
+  2xx on a read without any authorization check on the model, `ai:review force` and `accept`
+  refuse, a forced override is refused at publish time, and a rollback refuses the forced tool
+  (`force refused: runtime observation shows a non-owner receiving 2xx without an authorization check (tests/…:41)`);
 - it is *not* already `read_ok` (otherwise `redundant_force`, ignored);
 - it binds to a live `GET` controller route;
 - the override is fresh on both its fingerprint and its **evidence digest** (a digest of the
@@ -175,6 +180,10 @@ A force applies only when **every** gate passes (none is configurable):
   ignores, forced tools);
 - `tools.allow_forced_reads` is on;
 - `tools.exclude` does not match (exclude always wins).
+
+Runtime evidence only narrows this: corroborations never make a forced read stale (the evidence
+digest skips dynamic items), but a runtime contradiction changes the digest, so the force goes
+stale and is refused. See [Dynamic corroboration](dynamic.md#8-interaction-with-review-and-forced-reads).
 
 The worst outcome is a `GET` read the user could already call over HTTP, still enforced by your
 middleware and policies. Forced tools carry a signed `review.forced: true` (a tamperer cannot

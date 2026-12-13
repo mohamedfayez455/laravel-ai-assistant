@@ -45,6 +45,7 @@ final class ScopeSoundnessTest extends TestCase
         ];
     }
 
+    /** @dataProvider credited */
     #[DataProvider('credited')]
     public function test_positives_stay_credited(string $method): void
     {
@@ -90,6 +91,7 @@ final class ScopeSoundnessTest extends TestCase
         ];
     }
 
+    /** @dataProvider notCredited */
     #[DataProvider('notCredited')]
     public function test_traps_are_never_credited(string $method): void
     {

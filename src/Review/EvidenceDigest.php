@@ -7,7 +7,7 @@ namespace MohamedFayez\AiAssistant\Review;
 /**
  * Digest of the evidence a forced read was reviewed against: kind, conflict,
  * read reasons and the authn / authz / ownership / read_write statements.
- * Citations and line numbers are excluded, so line churn does not change it.
+ * Dynamic (runtime-observed) evidence is skipped. Citations and line numbers are excluded, so line churn does not change it.
  */
 final class EvidenceDigest
 {
@@ -20,7 +20,8 @@ final class EvidenceDigest
     {
         $evidence = [];
         foreach (is_array($op['evidence'] ?? null) ? $op['evidence'] : [] as $e) {
-            if (is_array($e) && in_array($e['category'] ?? null, self::CATEGORIES, true)) {
+            // Dynamic corroborations never change a digest (ADR 0011).
+            if (is_array($e) && ($e['source'] ?? 'static') !== 'dynamic' && in_array($e['category'] ?? null, self::CATEGORIES, true)) {
                 $evidence[] = [
                     'category' => (string) $e['category'],
                     'strength' => (string) ($e['strength'] ?? ''),

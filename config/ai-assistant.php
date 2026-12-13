@@ -289,4 +289,45 @@ return [
         'channel' => null,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Dynamic corroboration — passive traces recorded during the host's own tests
+    |--------------------------------------------------------------------------
+    |
+    | Run your suite with AI_ASSISTANT_RECORD_TRACES=1 and `ai:discover` reads the
+    | trace files. Traces hold class, table, route-pattern and status names only
+    | (no values) and can only add doubt to eligibility, never satisfy a gate.
+    */
+
+    'dynamic' => [
+        // Record traces while the host's test suite runs (see RecordingGuard).
+        'record' => (bool) env('AI_ASSISTANT_RECORD_TRACES', false),
+
+        // ai:discover reads trace files when present. Without files nothing changes.
+        'ingest' => (bool) env('AI_ASSISTANT_INGEST_TRACES', true),
+
+        'trace_path' => storage_path('ai-assistant/traces'),
+
+        // Only 'testing' and 'local' are honoured; anything else is ignored.
+        'environments' => ['testing'],
+
+        // Extra connection names accepted as test databases.
+        'allowed_connections' => [],
+
+        // Columns holding the owner's id on route-bound models (simple names from
+        // discovery.owner_columns are added). The actor's own model class is compared by key.
+        'owner_columns' => ['user_id'],
+
+        // Writes to these tables never count for C1 (framework bookkeeping).
+        'ignore_write_tables' => ['sessions', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs',
+            'personal_access_tokens', 'telescope_entries', 'telescope_entries_tags', 'telescope_monitoring',
+            'pulse_entries', 'pulse_aggregates', 'pulse_values'],
+
+        'max_file_bytes' => 52428800,
+        'max_total_bytes' => 67108864,
+        'max_files' => 1000,
+        'max_observations' => 20000,
+        'max_file_observations' => 10000,
+    ],
+
 ];

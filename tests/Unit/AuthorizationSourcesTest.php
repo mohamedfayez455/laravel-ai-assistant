@@ -47,6 +47,7 @@ final class AuthorizationSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider strongAuthzRequests */
     #[DataProvider('strongAuthzRequests')]
     public function test_form_request_authorization_checks_are_strong(string $method): void
     {
@@ -74,6 +75,7 @@ final class AuthorizationSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider ownershipRequests */
     #[DataProvider('ownershipRequests')]
     public function test_form_request_ownership_comparisons_are_strong(string $method): void
     {
@@ -133,6 +135,7 @@ final class AuthorizationSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider notCreditedRequests */
     #[DataProvider('notCreditedRequests')]
     public function test_traps_are_not_credited(string $method): void
     {
@@ -220,6 +223,7 @@ final class AuthorizationSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider resourceActions */
     #[DataProvider('resourceActions')]
     public function test_authorize_resource_follows_the_ability_map(string $action, bool $expected): void
     {

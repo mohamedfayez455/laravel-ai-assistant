@@ -18,6 +18,7 @@ final class BusinessOperation
      * @param  list<Parameter>  $parameters
      * @param  list<Evidence>  $evidence
      * @param  list<string>  $groupingNotes  Why routes were (or were not) merged.
+     * @param  array<string, mixed>|null  $dynamic  Runtime summary (DynamicSummary::toArray()); null when no traces were ingested.
      */
     public function __construct(
         public string $slug,
@@ -30,6 +31,7 @@ final class BusinessOperation
         public Completeness $completeness,
         public Eligibility $eligibility,
         public array $groupingNotes = [],
+        public ?array $dynamic = null,
     ) {}
 
     /**
@@ -69,7 +71,7 @@ final class BusinessOperation
      */
     public function toArray(): array
     {
-        return [
+        $out = [
             'slug' => $this->slug,
             'title' => $this->title,
             'description' => $this->description,
@@ -82,5 +84,11 @@ final class BusinessOperation
             'grouping_notes' => $this->groupingNotes,
             'has_conflict' => $this->hasConflict(),
         ];
+
+        if ($this->dynamic !== null) {
+            $out['dynamic'] = $this->dynamic;
+        }
+
+        return $out;
     }
 }

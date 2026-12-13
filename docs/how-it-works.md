@@ -52,6 +52,8 @@ stay visible.
 | **ReadWriteClassifier** | `read` / `write` / `destructive` from verbs + observed writes; `GET`-that-writes conflict (only for confirmed writes) |
 | **TestCoverageAnalyzer** | Parses tests under `tests/` (PHPUnit and Pest). **Strong** when a test calls the route by name (`route('…')`), requests its URI with an accepted verb (most specific route wins), or references the action (`[Controller::class, 'method']`). **Weak** when it only references the controller/service class |
 
+| **DynamicCorroborationAnalyzer** (1.3, last, only when trace files exist) | Matches runtime observations recorded by your own tests to an operation, drops stale ones (changed controller, policy, FormRequest or closure file; changed middleware list), and adds `[runtime]` evidence (rules K1-K6, N1-N2) or a conflict (C1, C2). It never satisfies an eligibility gate. See [Dynamic corroboration](dynamic.md) |
+
 **Write detection is fail-safe.** A write call (`save`, `update`, `delete`, …) is a **confirmed**
 (strong) write when its receiver is an Eloquent model, query builder, relation or DB handle. It is
 ignored only when the receiver is known not to be data (`Cache`, `Storage`, `Session`, `Log`,
@@ -59,6 +61,11 @@ ignored only when the receiver is known not to be data (`Cache`, `Storage`, `Ses
 determined (untyped variable, interface, vendor class), it is still counted as a write —
 destructive for `delete`/`forceDelete`/`destroy`/`truncate` — with **weak** evidence, so a real
 delete is never hidden.
+
+The table's last row is the only analyzer that reads something other than code: trace files
+written passively while your test suite ran (`AI_ASSISTANT_RECORD_TRACES=1`). Discovery itself
+still executes nothing; the recording happens in your tests, behind a
+[safety guard](dynamic.md#2-the-recording-safety-guard).
 
 ## 5. Service-method merge
 
@@ -68,7 +75,8 @@ same service class but a different method are flagged *related* and kept apart.
 ## 6. Scoring
 
 Completeness and eligibility are computed from the accumulated evidence — see
-[Evidence model](concepts/evidence-model.md).
+[Evidence model](concepts/evidence-model.md). Eligibility gates and the `authz` / `ownership`
+boxes count **static** evidence only; runtime evidence can add doubt, never satisfy a gate.
 
 ## 7. Reports and cache
 
@@ -82,9 +90,10 @@ src/
 ├── Analysis/        route providers, php-parser wrapper, codebase index
 ├── Discovery/       clusterer, analyzers, engine, evaluators
 ├── Domain/          BusinessOperation, Evidence, Citation, Completeness, …
+├── Dynamic/         trace recorder, writer and reader (internal trace format)
 ├── Reporting/       JSON, Markdown, CLI renderers
 ├── Support/         cache, metrics, package version, output directories
-└── Console/         ai:discover
+└── Console/         ai:discover, ai:traces, …
 ```
 
 Next: [Compatibility](compatibility.md)

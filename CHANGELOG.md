@@ -10,6 +10,67 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-13
+
+### Added
+- **Dynamic corroboration.** Run your own test suite with `AI_ASSISTANT_RECORD_TRACES=1` and
+  `ai:discover` ingests the passive traces it recorded as `source: "dynamic"` evidence. Runtime
+  evidence can only add doubt: it never satisfies an eligibility gate, never makes anything
+  publishable and never bypasses `tools.allow_forced_reads` or the conflict ban. Corroboration
+  rules K1-K6 (exercised, non-owner denied, check observed, read confirmed, side effects,
+  caller-bound select), notes N1-N2, and contradictions C1 (a write inside a `GET` read) and C2
+  (a non-owner received a 2xx without an authorization check, against a static ownership claim).
+  Observations go stale by content (controller, policy, FormRequest and closure-route file
+  hashes; middleware with the runtime route source). See [docs/dynamic.md](docs/dynamic.md) and
+  [ADR 0011](docs/adr/0011-dynamic-corroboration.md).
+- Recording safety guard: testing environment only by default, console + PHPUnit only, a
+  test-database heuristic (in-memory sqlite, or a `test` / `testing` name token without
+  `prod` / `production` / `live`), `dynamic.allowed_connections` as the explicit override. The
+  recorder never queries, never changes a test's outcome and stores no SQL, bindings, URLs, ids,
+  headers or bodies.
+- `ai:discover --traces=<dir>` and `--no-traces`; a dynamic summary line and `[runtime]` findings
+  in the CLI and Markdown reports.
+- `ai:traces status|clear` (`--path`, `--json`, `--yes`).
+- Runtime flag `cross_owner_unchecked`: `ai:review force` / `accept`, publishing a forced
+  override and rollback of a forced tool are refused for such an operation.
+- Config: `dynamic.record`, `dynamic.ingest`, `dynamic.trace_path`, `dynamic.environments`,
+  `dynamic.allowed_connections`, `dynamic.owner_columns`, `dynamic.ignore_write_tables`,
+  `dynamic.max_file_bytes`, `dynamic.max_total_bytes` (64 MiB), `dynamic.max_files`,
+  `dynamic.max_observations`, `dynamic.max_file_observations`; env `AI_ASSISTANT_RECORD_TRACES`
+  and `AI_ASSISTANT_INGEST_TRACES`.
+- Report fields (all additive): `evidence[].source`, `operations[].dynamic` (with
+  `flag_sources`), `meta.dynamic` (with `trace_files` and `rejected_files`), `stats.dynamic_*`.
+  See [docs/report-format.md](docs/report-format.md).
+- Test fixtures: the GatewayShop fixture gained effects, a middleware and routes for the runtime
+  scenarios. These are test-only and ship nothing to users.
+
+### Changed
+- `meta.schema_version` is `"1.1"` (additive; consumers checking the major part are unaffected).
+  Without trace files the report is otherwise identical to 1.2.
+- The analysis cache schema is bumped, so the cache is rebuilt once after upgrading. The cache
+  key now also covers the `dynamic` settings and the accepted trace files.
+- The completeness `tests` box counts runtime evidence; the `authz` and `ownership` boxes and all
+  eligibility gates count static evidence only. The forced-read evidence digest skips dynamic
+  items, so 1.2 digests stay valid.
+- The trace file format is internal (its own `schema_version`) and not part of the stable
+  contract.
+
+### Fixed
+- `TestCoverageAnalyzer`: with php-parser 4, an interpolated base URL was
+  flattened to a dynamic placeholder instead of its literal parts.
+- Test-suite robustness on PHPUnit 9 / Laravel 10 and older: data providers and console output
+  mocking.
+
+### Security
+- Hardening from the security review of the feature: ingest caps (file size, total bytes counted
+  for rejected files too, file count, observations per file and total), symlinked trace files
+  refused on read and write, strict per-field patterns on every trace string, no database names
+  in reports or refusal reasons (connection names only), a stricter test-database heuristic
+  (sqlite needs `:memory:` or a `test` token in its path; `prod` / `production` / `live` names
+  rejected), and policies are never instantiated by the recorder.
+- Runtime contradictions and refusals are best-effort, local and non-persistent: a review aid,
+  not a security boundary.
+
 ## [1.2.0] - 2026-12-10
 
 ### Added
@@ -264,7 +325,8 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.2.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.0...HEAD
+[1.3.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.2.0...v1.3.0
 [1.2.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.1.0...v1.2.0
 [1.1.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v0.3.0...v1.0.0

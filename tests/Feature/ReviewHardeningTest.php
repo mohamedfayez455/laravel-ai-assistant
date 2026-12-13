@@ -198,6 +198,7 @@ final class ReviewHardeningTest extends ReviewTestCase
         ];
     }
 
+    /** @dataProvider liveSpellings */
     #[DataProvider('liveSpellings')]
     public function test_any_spelling_of_the_live_manifest_takes_the_versioned_path(string $suffix): void
     {

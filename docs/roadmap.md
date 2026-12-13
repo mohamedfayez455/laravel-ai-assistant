@@ -18,8 +18,8 @@ global scopes, route binding and owner-check helpers.
 | --- | --- |
 | ~~Execution gateway~~ ✅ 1.1 | Run *read* operations through the host's own middleware/policy stack, plus a minimal chat ([docs](execution.md)) |
 | ~~Review API~~ ✅ 1.2 | Developer overrides, versioned signed manifests, rollback, review audit ([docs](review.md)) |
-| **Dynamic corroboration (P3, next)** | Use existing tests/tracing in dev environments as evidence |
-| Knowledge base + RAG | Pluggable vector storage, tenant isolation |
+| ~~Dynamic corroboration~~ ✅ 1.3 | Passive traces from your own tests as evidence that can only add doubt ([docs](dynamic.md)) |
+| **Knowledge base + RAG (P4, next)** | Pluggable vector storage, tenant isolation |
 | Write operations | Payload-bound confirmation, idempotency, transactions |
 | Guardrails | Rate/cost limits, loop guards, audit |
 

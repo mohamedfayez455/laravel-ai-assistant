@@ -67,6 +67,11 @@ final class OverrideMerger
             return 'force refused: conflicted';
         }
 
+        $runtime = RuntimeFlags::crossOwnerRefusal($op);
+        if ($runtime !== null) {
+            return $runtime;
+        }
+
         if ($status !== self::FRESH) {
             return 'override needs review: '.$detail;
         }

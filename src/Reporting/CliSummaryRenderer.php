@@ -48,4 +48,53 @@ final class CliSummaryRenderer
 
         return $rows;
     }
+
+    /**
+     * One line about the runtime traces, or null when none were ingested.
+     */
+    public function dynamicLine(DiscoveryResult $result): ?string
+    {
+        $d = $result->meta['dynamic'] ?? null;
+        if (! is_array($d)) {
+            return null;
+        }
+
+        $s = $result->stats();
+        $files = (int) ($d['files'] ?? 0);
+        $rejected = $files !== (int) ($d['accepted_files'] ?? 0) ? ' ('.($files - (int) ($d['accepted_files'] ?? 0)).' rejected)' : '';
+
+        return 'Dynamic corroboration: '.$files.' files'.$rejected.', '.(int) ($d['observations'] ?? 0).' observations — '
+            .(int) ($d['matched'] ?? 0).' matched, '.(int) ($d['stale'] ?? 0).' stale, '.(int) ($d['unmatched'] ?? 0).' unmatched; '
+            .(int) ($s['dynamic_corroborated'] ?? 0).' corroborated, '.(int) ($s['dynamic_contradicted'] ?? 0).' contradicted.';
+    }
+
+    /**
+     * Per-operation lines for what runtime observation contradicted or flagged. The statements are
+     * built from validated trace fields; control characters are removed anyway.
+     *
+     * @return list<string>
+     */
+    public function runtimeFindings(DiscoveryResult $result): array
+    {
+        $lines = [];
+
+        foreach ($result->operations as $op) {
+            foreach ($op->evidence as $e) {
+                if ($e->isDynamic() && $e->isConflict()) {
+                    $lines[] = '[runtime] '.$this->plain($op->slug).': '.$this->plain($e->statement);
+                }
+            }
+
+            foreach ((array) ($op->dynamic['flags'] ?? []) as $flag) {
+                $lines[] = '[runtime] '.$this->plain($op->slug).': flag '.$this->plain((string) $flag).' — a forced read is refused.';
+            }
+        }
+
+        return $lines;
+    }
+
+    private function plain(string $text): string
+    {
+        return (string) preg_replace('/[\x00-\x1F\x7F]/', ' ', $text);
+    }
 }

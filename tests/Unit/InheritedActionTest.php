@@ -117,6 +117,7 @@ final class InheritedActionTest extends TestCase
         ];
     }
 
+    /** @dataProvider containerLookups */
     #[DataProvider('containerLookups')]
     public function test_container_resolved_service_is_followed(string $method, string $uri, string $service): void
     {

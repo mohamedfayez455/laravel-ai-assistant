@@ -18,6 +18,7 @@ final class Evidence
         public string $strength,
         public string $statement,
         public array $citations = [],
+        public string $source = EvidenceSource::Static,
     ) {
         // Without native enums (PHP 8.0 support), validate the vocabulary here.
         if (! EvidenceCategory::isValid($category)) {
@@ -25,6 +26,10 @@ final class Evidence
         }
         if (! EvidenceStrength::isValid($strength)) {
             throw new \InvalidArgumentException("Unknown evidence strength: {$strength}");
+        }
+
+        if (! EvidenceSource::isValid($source)) {
+            throw new \InvalidArgumentException("Unknown evidence source: {$source}");
         }
 
         // Invariant: anything other than Unknown must be grounded in a source.
@@ -77,6 +82,11 @@ final class Evidence
         return $this->strength === EvidenceStrength::Unknown;
     }
 
+    public function isDynamic(): bool
+    {
+        return $this->source === EvidenceSource::Dynamic;
+    }
+
     public function isConflict(): bool
     {
         return $this->strength === EvidenceStrength::Conflict;
@@ -87,11 +97,18 @@ final class Evidence
      */
     public function toArray(): array
     {
-        return [
+        $out = [
             'category' => $this->category,
             'strength' => $this->strength,
             'statement' => $this->statement,
             'citations' => array_map(static fn (Citation $c): array => $c->toArray(), $this->citations),
         ];
+
+        // Static evidence serializes exactly as in 1.2.
+        if ($this->isDynamic()) {
+            $out['source'] = $this->source;
+        }
+
+        return $out;
     }
 }

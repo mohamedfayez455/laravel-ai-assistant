@@ -77,6 +77,7 @@ final class OwnershipSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider owned */
     #[DataProvider('owned')]
     public function test_owned_reads_are_strong_and_read_eligible(string $controller, string $method): void
     {
@@ -242,6 +243,7 @@ final class OwnershipSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider notOwned */
     #[DataProvider('notOwned')]
     public function test_look_alikes_are_not_credited(string $controller, string $method): void
     {
@@ -310,6 +312,7 @@ final class OwnershipSourcesTest extends TestCase
         ];
     }
 
+    /** @dataProvider unreadableRegistrations */
     #[DataProvider('unreadableRegistrations')]
     public function test_registrations_we_cannot_trust_remove_the_credit(string $fixture): void
     {

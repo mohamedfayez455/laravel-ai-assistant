@@ -200,6 +200,35 @@
             }
         },
         {
+            "name": "order_track",
+            "slug": "order.track",
+            "description": "Order Track (candidate; GET orders/{order}/track). Read-only. Returns JSON from GET orders/{order}/track.",
+            "input_schema": {
+                "type": "object",
+                "properties": {
+                    "order": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,190}$"
+                    }
+                },
+                "required": [
+                    "order"
+                ],
+                "additionalProperties": false
+            },
+            "binding": {
+                "method": "GET",
+                "uri": "orders/{order}/track",
+                "route_name": "orders.track",
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@track",
+                "path_params": [
+                    "order"
+                ],
+                "query_params": [],
+                "auth_guards": []
+            }
+        },
+        {
             "name": "post_get",
             "slug": "post.get",
             "description": "Post Get (candidate; GET posts/{post}). Read-only. Returns JSON from GET posts/{post}.",
@@ -239,11 +268,19 @@
             "reason": "kind=write"
         },
         {
+            "slug": "order.count",
+            "reason": "not read_ok"
+        },
+        {
             "slug": "order.everyone",
             "reason": "not read_ok"
         },
         {
             "slug": "order.legacy",
+            "reason": "not read_ok"
+        },
+        {
+            "slug": "order.summary",
             "reason": "not read_ok"
         }
     ]

@@ -19,6 +19,13 @@ Since `1.2.0` the stable contract also covers the **review API**: the `overrides
 (including `--strict`) with their exit codes, the tool manifest format (`schema_version: 1`;
 1.1 manifests keep verifying) and the `AiAssistant::review()` / `ReviewManager` methods.
 
+Since `1.3.0` the report additions for dynamic corroboration (`meta.schema_version` `1.1`,
+`evidence[].source`, `operations[].dynamic`, `meta.dynamic`, `stats.dynamic_*`), the
+`ai:discover --traces` / `--no-traces` options, the `ai:traces` command and the `dynamic.*`
+config keys are additive and part of the stable contract. The **trace file format is internal**:
+it is versioned by its own `schema_version` and may change in a minor release (old files are then
+rejected with "re-record with this package version"). See [Dynamic corroboration](dynamic.md).
+
 | Change | Bump | Example |
 | --- | --- | --- |
 | Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |

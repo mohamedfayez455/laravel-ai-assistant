@@ -55,6 +55,7 @@ final class WriteDetectionTest extends TestCase
         ];
     }
 
+    /** @dataProvider cases */
     #[DataProvider('cases')]
     public function test_write_is_detected(string $method, string $kind, string $strength): void
     {

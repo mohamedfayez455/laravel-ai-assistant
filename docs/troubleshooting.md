@@ -47,6 +47,47 @@ Directories created by the package under its default storage paths get a `.gitig
 Directories created by an older version (before 0.2.0) don't — delete
 `storage/ai-assistant` once and it will be recreated with one.
 
+## Dynamic corroboration: no traces are ingested
+
+[Dynamic corroboration](dynamic.md) is silent when nothing was recorded. Check, in order:
+
+- Run `php artisan ai:traces status`. No directory or no files means nothing was recorded:
+  run your tests with `AI_ASSISTANT_RECORD_TRACES=1` (`dynamic.record`).
+- Ingest is off: `AI_ASSISTANT_INGEST_TRACES=false`, `dynamic.ingest = false`, or `--no-traces`.
+- The traces are somewhere else: pass `--traces=<dir>`, or set `dynamic.trace_path` (the
+  directory used while testing and the one used by `ai:discover` must match).
+- The recorder **refused** to record. The reason is on `STDERR` during the test run and in the
+  file's `rejected_files` entry (`recorder refused: ...`):
+  - *environment 'x' is not allowed to record*: only `testing` (and `local` if listed in
+    `dynamic.environments`) can record, and never `production`;
+  - *not running inside a PHPUnit test run*: web requests never record;
+  - *default connection 'x' is not a test database*: use an in-memory sqlite database, a database
+    name with a `test` / `testing` token (and no `prod` / `production` / `live` token), or list the
+    connection in `dynamic.allowed_connections`. A sqlite file database needs a `test` token in
+    its path;
+  - *trace directory is not writable*;
+  - *query on connection 'x' is not a test database*: a query used another connection mid-run.
+- Observations are `stale` or `unmatched` in `meta.dynamic`: the controller, policy, FormRequest
+  or closure file changed since recording, the middleware list differs (runtime route source
+  only), or no route matches the recorded action and URI. Re-record.
+- With `--source=static` the middleware list is not compared (`route_source_middleware_checked`
+  is `false`).
+
+### A trace file is rejected
+
+`ai:discover` warns `Trace file … ignored: <reason>` (exit `0`) and lists it in
+`meta.dynamic.rejected_files`:
+
+| Reason | Fix |
+| --- | --- |
+| `unsupported trace schema_version — re-record with this package version` | Re-record after upgrading. |
+| `header environment is not allowed (dynamic.environments)` | The file was recorded in an environment you do not accept. |
+| `recorded against a database that is not a test database` / `recorder refused: …` | Fix the test database configuration and re-record. |
+| `file larger than dynamic.max_file_bytes`, `total size limit exceeded`, `file limit exceeded` | Raise the limit or `php artisan ai:traces clear` and re-record. |
+| `symlink refused`, `not a readable regular file`, `first line is not a header`, `empty file (no header)` | Delete or re-record the file. |
+
+`php artisan ai:traces clear` removes all trace files.
+
 ## The command exits with code 1
 
 An option value was invalid, or a report could not be written. The error line says which.

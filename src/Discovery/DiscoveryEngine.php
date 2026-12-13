@@ -6,7 +6,9 @@ namespace MohamedFayez\AiAssistant\Discovery;
 
 use MohamedFayez\AiAssistant\Analysis\CodebaseIndex;
 use MohamedFayez\AiAssistant\Analysis\Contracts\RouteProvider;
+use MohamedFayez\AiAssistant\Analysis\RuntimeRouteProvider;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\ControllerBodyAnalyzer;
+use MohamedFayez\AiAssistant\Discovery\Analyzers\DynamicCorroborationAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\FormRequestAuthorizationAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\MiddlewareAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\OwnershipSourcesAnalyzer;
@@ -19,6 +21,7 @@ use MohamedFayez\AiAssistant\Domain\Citation;
 use MohamedFayez\AiAssistant\Domain\Evidence;
 use MohamedFayez\AiAssistant\Domain\EvidenceCategory;
 use MohamedFayez\AiAssistant\Domain\OperationKind;
+use MohamedFayez\AiAssistant\Dynamic\TraceSet;
 use MohamedFayez\AiAssistant\Support\PackageVersion;
 
 /**
@@ -29,7 +32,7 @@ use MohamedFayez\AiAssistant\Support\PackageVersion;
 final class DiscoveryEngine
 {
     /** Version of the JSON report contract (meta.schema_version). */
-    public const SCHEMA_VERSION = '1.0';
+    public const SCHEMA_VERSION = '1.1';
 
     /** @var list<Analyzer> */
     private array $analyzers;
@@ -38,8 +41,12 @@ final class DiscoveryEngine
 
     private EligibilityEvaluator $eligibilityEvaluator;
 
+    private ?DynamicCorroborationAnalyzer $dynamicAnalyzer = null;
+
     /**
      * @param  list<Analyzer>|null  $analyzers
+     * @param  TraceSet|null  $traces  Runtime observations (ADR 0011); null = purely static analysis.
+     * @param  list<string>|null  $ignoreWriteTables  Tables whose writes never count for runtime contradictions (config dynamic.ignore_write_tables).
      */
     public function __construct(
         private RouteProvider $routeProvider,
@@ -50,6 +57,8 @@ final class DiscoveryEngine
         ?CompletenessEvaluator $completenessEvaluator = null,
         ?EligibilityEvaluator $eligibilityEvaluator = null,
         private ?AdapterConfig $adapters = null,
+        private ?TraceSet $traces = null,
+        ?array $ignoreWriteTables = null,
     ) {
         $this->adapters ??= new AdapterConfig;
         $this->completenessEvaluator = $completenessEvaluator ?? new CompletenessEvaluator;
@@ -63,6 +72,17 @@ final class DiscoveryEngine
             new ReadWriteClassifier,
             new TestCoverageAnalyzer,
         ];
+
+        if ($traces !== null) {
+            // Last: it reads the static evidence the other analyzers produced. The middleware list is only
+            // comparable with the live route table.
+            $this->dynamicAnalyzer = new DynamicCorroborationAnalyzer(
+                $traces,
+                $routeProvider instanceof RuntimeRouteProvider,
+                $ignoreWriteTables ?? DynamicCorroborationAnalyzer::DEFAULT_IGNORE_WRITE_TABLES,
+            );
+            $this->analyzers[] = $this->dynamicAnalyzer;
+        }
     }
 
     public function discover(): DiscoveryResult
@@ -102,8 +122,11 @@ final class DiscoveryEngine
         $this->noteRelatedOperations($drafts);
 
         $operations = [];
+        /** @var array<string, float> $sortScores Completeness without dynamic evidence: runtime traces never reorder the report. */
+        $sortScores = [];
         foreach ($drafts as $draft) {
             $completeness = $this->completenessEvaluator->evaluate($draft);
+            $sortScores[$draft->slug] = $draft->dynamic === null ? $completeness->score() : $this->completenessEvaluator->evaluate($this->withoutDynamic($draft))->score();
             $eligibility = $this->eligibilityEvaluator->evaluate($draft, $completeness);
 
             $operations[] = new BusinessOperation(
@@ -117,25 +140,50 @@ final class DiscoveryEngine
                 completeness: $completeness,
                 eligibility: $eligibility,
                 groupingNotes: $draft->groupingNotes,
+                dynamic: $draft->dynamic?->toArray(),
             );
         }
 
-        $operations = $this->sortForReview($operations);
+        $operations = $this->sortForReview($operations, $sortScores);
+
+        $meta = [
+            'generated_at' => date(DATE_ATOM),
+            'base_path' => $this->basePath,
+            'total_routes' => count($routes),
+            'analyzed_operations' => count($operations),
+            'analyzer_count' => count($this->analyzers),
+            'llm_used' => false,
+            'package_version' => PackageVersion::get(),
+            'schema_version' => self::SCHEMA_VERSION,
+        ];
+
+        if ($this->traces !== null && $this->dynamicAnalyzer !== null) {
+            $meta['dynamic'] = $this->dynamicMeta($this->traces, $this->dynamicAnalyzer);
+        }
 
         return new DiscoveryResult(
             operations: $operations,
             skippedRoutes: $clusterer->skipped(),
-            meta: [
-                'generated_at' => date(DATE_ATOM),
-                'base_path' => $this->basePath,
-                'total_routes' => count($routes),
-                'analyzed_operations' => count($operations),
-                'analyzer_count' => count($this->analyzers),
-                'llm_used' => false,
-                'package_version' => PackageVersion::get(),
-                'schema_version' => self::SCHEMA_VERSION,
-            ],
+            meta: $meta,
         );
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function dynamicMeta(TraceSet $traces, DynamicCorroborationAnalyzer $analyzer): array
+    {
+        $counts = $traces->counts();
+
+        return [
+            'trace_path' => $traces->path(),
+            'files' => $counts['files'],
+            'accepted_files' => $counts['accepted_files'],
+            'rejected_files' => $traces->rejectedFiles(),
+            'trace_files' => array_map(static fn (array $f): array => ['file' => $f['name'], 'sha256' => $f['sha256']], $traces->files()),
+            'records' => $counts['records'],
+            'observations' => $counts['observations'],
+        ] + $analyzer->counts() + ['traces_sha256' => $traces->tracesSha256()];
     }
 
     /**
@@ -190,6 +238,10 @@ final class DiscoveryEngine
             $primary->writesDataConfirmed = $primary->writesDataConfirmed || $other->writesDataConfirmed;
             $primary->hasDestructiveWrite = $primary->hasDestructiveWrite || $other->hasDestructiveWrite;
 
+            if ($other->dynamic !== null) {
+                $primary->dynamic = $primary->dynamic !== null ? $primary->dynamic->merge($other->dynamic) : $other->dynamic;
+            }
+
             foreach ($other->parameters as $parameter) {
                 $primary->addParameter($parameter);
             }
@@ -227,6 +279,14 @@ final class DiscoveryEngine
         $primary->addGroupingNote('Merged on shared service method '.$serviceMethod.' (strong inference).');
 
         return $primary;
+    }
+
+    private function withoutDynamic(OperationDraft $draft): OperationDraft
+    {
+        $copy = clone $draft;
+        $copy->evidence = array_values(array_filter($draft->evidence, static fn (Evidence $e): bool => ! $e->isDynamic()));
+
+        return $copy;
     }
 
     private function hasAuthConflict(OperationDraft $draft): bool
@@ -288,7 +348,7 @@ final class DiscoveryEngine
         $result = [];
 
         foreach ($evidence as $item) {
-            $key = $item->category.'|'.$item->strength.'|'.$item->statement;
+            $key = $item->source.'|'.$item->category.'|'.$item->strength.'|'.$item->statement;
 
             if (! isset($seen[$key])) {
                 $seen[$key] = true;
@@ -303,14 +363,15 @@ final class DiscoveryEngine
      * Exceptions first: conflicts, then low completeness, then writes before reads.
      *
      * @param  list<BusinessOperation>  $operations
+     * @param  array<string, float>  $scores  Static completeness score per slug.
      * @return list<BusinessOperation>
      */
-    private function sortForReview(array $operations): array
+    private function sortForReview(array $operations, array $scores): array
     {
         $key = fn (BusinessOperation $op): array => [
             $op->hasConflict() ? 0 : 1,          // conflicts first
             -$this->kindRank($op->kind),         // writes/destructive before reads
-            $op->completeness->score(),          // lower completeness first
+            $scores[$op->slug] ?? $op->completeness->score(), // lower completeness first
             $op->slug,                           // stable tiebreak
         ];
 

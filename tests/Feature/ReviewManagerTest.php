@@ -293,7 +293,7 @@ final class ReviewManagerTest extends ReviewTestCase
 
         $slugs = array_map(static fn ($i): string => $i->slug, $this->manager()->items());
         // needs review (stale, orphaned), forced, candidate, overridden
-        self::assertSame(['order.get', 'order.old', 'order.everyone', 'order.legacy', 'order.list'], $slugs);
+        self::assertSame(['order.get', 'order.old', 'order.everyone', 'order.count', 'order.legacy', 'order.summary', 'order.list'], $slugs);
 
         self::assertGreaterThan(count($slugs), count($this->manager()->items([], true)));
         self::assertSame(['order.everyone'], array_map(static fn ($i): string => $i->slug, $this->manager()->items(['forced'])));

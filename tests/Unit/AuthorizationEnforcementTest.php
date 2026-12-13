@@ -39,6 +39,7 @@ final class AuthorizationEnforcementTest extends TestCase
         ];
     }
 
+    /** @dataProvider enforced */
     #[DataProvider('enforced')]
     public function test_enforced_checks_stay_strong(string $method): void
     {
@@ -62,6 +63,7 @@ final class AuthorizationEnforcementTest extends TestCase
         ];
     }
 
+    /** @dataProvider notEnforced */
     #[DataProvider('notEnforced')]
     public function test_unenforced_checks_are_only_weak(string $method): void
     {

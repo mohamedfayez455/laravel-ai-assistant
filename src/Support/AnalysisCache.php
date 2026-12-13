@@ -22,7 +22,7 @@ final class AnalysisCache
      * so a package upgrade never reuses a cache written by an older version
      * (v0.1.0 serialized native enums, for example).
      */
-    public const SCHEMA = 3;
+    public const SCHEMA = 4;
 
     public function __construct(private string $cacheDir) {}
 
@@ -53,8 +53,11 @@ final class AnalysisCache
         hash_update($hash, 'schema:'.self::SCHEMA."\n");
         hash_update($hash, 'salt:'.$salt."\n");
         foreach (array_keys($parts) as $file) {
-            $contents = is_file($file) ? (string) @file_get_contents($file) : '';
-            hash_update($hash, $file.':'.strlen($contents).':'.md5($contents)."\n");
+            // Streamed (trace files can be large); same value as strlen/md5 of the contents.
+            $readable = is_file($file) && is_readable($file);
+            $size = $readable ? (int) @filesize($file) : 0;
+            $md5 = $readable ? (@md5_file($file) ?: md5('')) : md5('');
+            hash_update($hash, $file.':'.$size.':'.$md5."\n");
         }
 
         return hash_final($hash);

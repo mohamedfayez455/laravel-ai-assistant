@@ -56,7 +56,8 @@ final class EligibilityEvaluator
             $writeReasons[] = 'No strong in-code authorization (authorize()/Gate/can) on the path.';
         }
         if (! $this->strong($draft, EvidenceCategory::Test)) {
-            $writeReasons[] = $completeness->tests
+            // Static test evidence only: a runtime observation must not change the wording (or any verdict).
+            $writeReasons[] = $this->staticKnown($draft, EvidenceCategory::Test)
                 ? 'Test evidence is only a class reference (weak) — no test calls the route, URI or action.'
                 : 'No test coverage reference found.';
         }
@@ -82,11 +83,26 @@ final class EligibilityEvaluator
         return false;
     }
 
-    /** Strong or verified evidence present in the category. */
+    /**
+     * Strong or verified STATIC evidence present in the category. Dynamic evidence
+     * never satisfies a gate (ADR 0011): it can only add doubt.
+     */
     private function strong(OperationDraft $draft, string $category): bool
     {
         foreach ($draft->evidenceInCategory($category) as $evidence) {
-            if (in_array($evidence->strength, [EvidenceStrength::VerifiedFact, EvidenceStrength::StrongInference], true)) {
+            if (! $evidence->isDynamic() && in_array($evidence->strength, [EvidenceStrength::VerifiedFact, EvidenceStrength::StrongInference], true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Any non-Unknown STATIC evidence in the category. */
+    private function staticKnown(OperationDraft $draft, string $category): bool
+    {
+        foreach ($draft->evidenceInCategory($category) as $evidence) {
+            if (! $evidence->isDynamic() && ! $evidence->isUnknown()) {
                 return true;
             }
         }

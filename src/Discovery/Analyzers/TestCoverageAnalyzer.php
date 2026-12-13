@@ -641,7 +641,8 @@ final class TestCoverageAnalyzer implements Analyzer
         if ($expr instanceof Node\Scalar\Encapsed || $expr instanceof Node\Scalar\InterpolatedString) {
             $out = '';
             foreach ($expr->parts as $part) {
-                $out .= $part instanceof Expr ? self::DYN : (string) $part->value;
+                // PHP-Parser 4: the literal part is a Scalar (so an Expr); 5: an InterpolatedStringPart (not an Expr).
+                $out .= $part instanceof Expr && ! $part instanceof Node\Scalar\EncapsedStringPart ? self::DYN : (string) $part->value;
             }
 
             return $out;

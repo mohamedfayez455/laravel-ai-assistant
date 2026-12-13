@@ -76,6 +76,7 @@ final class SafetyTest extends TestCase
 
     /**
      * @dataProvider nonDataReceivers
+     * @dataProvider nonDataReceivers
      */
     #[DataProvider('nonDataReceivers')]
     public function test_non_data_receivers_are_not_writes(string $method): void

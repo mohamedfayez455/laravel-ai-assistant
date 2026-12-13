@@ -67,6 +67,11 @@ final class RollbackVerifier
         }
 
         if ($tool->isForced()) {
+            $runtime = RuntimeFlags::crossOwnerRefusal($op);
+            if ($runtime !== null) {
+                return $runtime;
+            }
+
             if (! $keyed || ! $allowForced) {
                 return 'forced reads are disabled (tools.allow_forced_reads or app.key)';
             }

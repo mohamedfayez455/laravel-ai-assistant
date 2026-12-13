@@ -52,6 +52,9 @@ final class OperationDraft
     /** Set when a destructive write (delete/forceDelete/destroy/truncate) was found. */
     public bool $hasDestructiveWrite = false;
 
+    /** Runtime observations that matched this operation (only when traces were ingested; never feeds eligibility). */
+    public ?DynamicSummary $dynamic = null;
+
     public function __construct(public string $slug) {}
 
     public function addEvidence(Evidence $evidence): void

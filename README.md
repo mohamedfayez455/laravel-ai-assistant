@@ -5,7 +5,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **Discovery engine + read-only execution + review (1.2).** The package statically analyzes an existing
+> **Discovery engine + read-only execution + review + dynamic corroboration (1.3).** The package statically analyzes an existing
 > Laravel application and discovers **candidate business operations** — with source-cited
 > evidence. Discovery never executes your business logic and never modifies your source code.
 >
@@ -17,7 +17,11 @@
 > Since 1.2 you can review what is published: rename and re-describe tools, switch them off,
 > deliberately force a read discovery could not prove (opt-in), and keep a signed, versioned,
 > audited history with rollback — `ai:review` and `AiAssistant::review()`, with overrides in a
-> reviewable `overrides.json`. See [Review API](docs/review.md). The discovery command and JSON report format are a
+> reviewable `overrides.json`. See [Review API](docs/review.md).
+>
+> Since 1.3 discovery can also read passive **runtime traces recorded by your own test suite**
+> and use them as extra evidence that can only add doubt — never to make anything eligible. See
+> [Dynamic corroboration](docs/dynamic.md). The discovery command and JSON report format are a
 > stable contract since 1.0.0.
 
 ## Why
@@ -55,6 +59,8 @@ Reports land in `storage/ai-assistant/reports/` — open `discovery.md`. Operati
 - **Authentication, authorization and ownership** — kept strictly separate; a possible **IDOR**
   is flagged instead of guessed away.
 - **Completeness** (6-box checklist) and advisory **read/write eligibility** with reasons.
+- **Runtime corroboration** (optional, 1.3) — side effects, authorization checks and denials
+  observed while your tests ran, marked `[runtime]`.
 
 ```
 ### `legacy_order.get` — Legacy Order Get
@@ -63,6 +69,24 @@ Reports land in `storage/ai-assistant/reports/` — open `discovery.md`. Operati
 - [Unknown] Ownership: Authenticated, but no ownership scoping or authorization check found
   on this path. Possible IDOR — must be verified before any exposure.
 ```
+
+## Dynamic corroboration (1.3)
+
+Static analysis says what the code *looks like* it does. If your tests exercise a route, the
+package can also record what actually happened — passively, with no change to your code:
+
+```bash
+AI_ASSISTANT_RECORD_TRACES=1 php artisan test
+php artisan ai:discover
+```
+
+Traces hold class, table, route-pattern and status names only (no SQL, bindings, URLs, ids,
+headers or bodies), are recorded only in the `testing` environment against a recognisable test
+database, and can only **add doubt**: runtime evidence never makes an operation eligible or
+publishable and never bypasses `allow_forced_reads` or the conflict ban. A GET that wrote, or a
+non-owner who got a 200 without any check, becomes a conflict. Nothing is sent to any LLM.
+Manage the files with `php artisan ai:traces status|clear`. Full guide:
+[Dynamic corroboration](docs/dynamic.md).
 
 ## Documentation
 
@@ -74,6 +98,7 @@ Reports land in `storage/ai-assistant/reports/` — open `discovery.md`. Operati
 | [Report format](docs/report-format.md) | JSON schema, Markdown report, CI usage |
 | [Running reads & chat](docs/execution.md) | `ai:publish-tools`, execution gateway, `AiAssistant::chat()` |
 | [Review API](docs/review.md) | Overrides, `ai:review`, forced reads, versions, rollback, review audit |
+| [Dynamic corroboration](docs/dynamic.md) | Runtime traces from your tests, safety guard, rules, `ai:traces` |
 | [Business operations](docs/concepts/business-operations.md) | Grouping, slugs, kinds |
 | [Evidence model](docs/concepts/evidence-model.md) | Strengths, citations, completeness, eligibility |
 | [Security model](docs/concepts/security-model.md) | Authentication vs authorization vs ownership |
@@ -97,7 +122,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-762 tests. Discovery accuracy is measured as operation-level **precision/recall against
+910 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

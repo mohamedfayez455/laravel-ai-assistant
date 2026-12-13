@@ -5,7 +5,8 @@ exposes — with source-cited evidence — so they can later become safe AI tool
 documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 
 > Discovery **only reads**: it never executes your business logic and never modifies your source
-> code. Since 1.1, eligible *read* operations can be run — through your app's own middleware and
+> code. Since 1.3 it can also read passive traces recorded by your own test suite as extra
+> evidence that can only add doubt ([Dynamic corroboration](dynamic.md)). Since 1.1, eligible *read* operations can be run — through your app's own middleware and
 > policies — and offered to a Claude model in a chat. See [Running reads & chat](execution.md).
 
 ## Start here
@@ -18,6 +19,7 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Report format](report-format.md) | JSON schema field by field, the Markdown report, the CLI table |
 | [Running reads & chat](execution.md) | `ai:publish-tools`, the execution gateway, `AiAssistant::chat()`, redaction, audit |
 | [Review API](review.md) | Developer overrides, `ai:review`, forced reads, versions, diff, rollback, review audit |
+| [Dynamic corroboration](dynamic.md) | Runtime traces from your own tests as non-widening evidence, `ai:traces`, the safety guard |
 
 ## Concepts
 

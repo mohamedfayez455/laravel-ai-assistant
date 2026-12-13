@@ -98,6 +98,28 @@ See [Running reads & chat](execution.md) for how these fit together; the `review
 | `audit.enabled` | `true` | Log line per tool call / chat (events are always dispatched). |
 | `audit.channel` | `null` | Log channel; `null` = default. |
 
+## `dynamic` (1.3)
+
+Passive traces recorded while your own test suite runs. See [Dynamic corroboration](dynamic.md).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `dynamic.record` | `env('AI_ASSISTANT_RECORD_TRACES', false)` | Record traces during the host's tests. Off by default; even when on, the [safety guard](dynamic.md#2-the-recording-safety-guard) must allow it. |
+| `dynamic.ingest` | `env('AI_ASSISTANT_INGEST_TRACES', true)` | `ai:discover` reads trace files when present. Without files nothing changes. An explicit `--traces=` overrides this. |
+| `dynamic.trace_path` | `storage_path('ai-assistant/traces')` | Where traces are written and read. `--traces=` overrides it for `ai:discover`, `--path=` for `ai:traces`. |
+| `dynamic.environments` | `['testing']` | Environments that may record, and header environments that are accepted at ingest. Only `testing` and `local` are honoured; anything else is ignored (`production` can never record). |
+| `dynamic.allowed_connections` | `[]` | Connection names accepted as test databases even though their database name has no `test` token. The explicit override. |
+| `dynamic.owner_columns` | `['user_id']` | Columns holding the owner's id on route-bound models. Simple names from `discovery.owner_columns` are added. |
+| `dynamic.ignore_write_tables` | `sessions`, `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs`, `personal_access_tokens`, `telescope_*`, `pulse_*` | Writes to these framework bookkeeping tables never count for C1/N1. |
+| `dynamic.max_file_bytes` | `52428800` (50 MiB) | Per-file size cap (writer stops; reader rejects larger files). |
+| `dynamic.max_total_bytes` | `67108864` (64 MiB) | Total bytes the reader will read, including files it then rejects. |
+| `dynamic.max_files` | `1000` | Trace files read; more are skipped. |
+| `dynamic.max_observations` | `20000` | Observations kept in total. |
+| `dynamic.max_file_observations` | `10000` | Observations kept per file. |
+
+The `dynamic` settings are part of the analysis cache key, as are the accepted trace files, so
+adding or changing a trace re-analyzes.
+
 ## `storage`
 
 | Key | Default | Description |
