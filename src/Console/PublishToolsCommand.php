@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Console;
 
 use Illuminate\Console\Command;
+use MohamedFayez\AiAssistant\Confirmation\ConfirmationStore;
+use MohamedFayez\AiAssistant\Console\Concerns\ReportsWriteFreshness;
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
 use MohamedFayez\AiAssistant\Review\Exceptions\InvalidOverrides;
 use MohamedFayez\AiAssistant\Review\Exceptions\ReviewRefused;
@@ -22,6 +24,8 @@ use MohamedFayez\AiAssistant\Tools\ToolManifest;
  */
 final class PublishToolsCommand extends Command
 {
+    use ReportsWriteFreshness;
+
     protected $signature = 'ai:publish-tools
         {--report= : Discovery report (defaults to <storage.reports_path>/discovery.json)}
         {--output= : Manifest path (defaults to config tools.manifest_path)}
@@ -55,8 +59,11 @@ final class PublishToolsCommand extends Command
         $this->info(count($manifest->tools).' tool(s) published, '.count($manifest->skipped).' operation(s) skipped.');
 
         foreach ($manifest->tools as $tool) {
-            $this->line('  + '.$tool->name.'  GET '.$tool->binding['uri'].($tool->isForced() ? '  [forced]' : ''));
+            $this->line('  + '.$tool->name.'  '.$tool->binding['method'].' '.$tool->binding['uri'].($tool->isForced() ? '  [forced]' : '').($tool->isWrite() ? '  [write, user confirms]' : ''));
         }
+
+        $this->warnAboutStore($manifest);
+        $this->reportWriteFreshness($manifest, $reportPath);
 
         foreach ($result->findings as $finding) {
             $this->line('  ! '.$finding->status.' '.$finding->slug.': '.$finding->detail);
@@ -71,6 +78,25 @@ final class PublishToolsCommand extends Command
         }
 
         return $code;
+    }
+
+    private function warnAboutStore(ToolManifest $manifest): void
+    {
+        foreach ($manifest->tools as $tool) {
+            if ($tool->isWrite()) {
+                $store = $this->getLaravel()->make(ConfirmationStore::class);
+                $problem = $store->unusableReason();
+                $caveat = $store->warning();
+
+                if ($problem !== null) {
+                    $this->warn('  Write tools are published but will stay hidden until the confirmation store is usable: '.$problem.'.');
+                } elseif ($caveat !== null) {
+                    $this->warn('  Confirmation store: '.$caveat.'.');
+                }
+
+                return;
+            }
+        }
     }
 
     private function report(PublishResult $result, string $output): int

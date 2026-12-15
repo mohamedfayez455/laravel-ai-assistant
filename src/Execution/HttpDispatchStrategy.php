@@ -29,6 +29,8 @@ final class HttpDispatchStrategy implements ExecutionStrategy
         private RequestScope $requestScope,
         private ExecutionScope $executionScope,
         private ResponseInterpreter $interpreter,
+        private string $claimSecret = '',
+        private ?\Closure $allowWrites = null,
     ) {}
 
     public function supports(ToolDefinition $tool): bool
@@ -69,6 +71,92 @@ final class HttpDispatchStrategy implements ExecutionStrategy
         }
 
         return $this->interpreter->interpret($response);
+    }
+
+    /**
+     * Runs a CONFIRMED write as an in-process sub-request with a JSON body, as the context user. It refuses
+     * anything but a ClaimedWrite that ConfirmationManager issued (and a write tool with allow_writes on);
+     * supports() stays GET-only, so no read path can reach a write. Never retried: every failure is a ToolResult
+     * with `performed`.
+     */
+    public function executeWrite(ClaimedWrite $claim, AuthContext $ctx): ToolResult
+    {
+        if (! $claim->verifiedBy($this->claimSecret) || ! $claim->tool()->isWrite()) {
+            return ToolResult::error('confirmation_required', 'This tool changes data and can only run after the user confirms it.')->performed('no');
+        }
+
+        $tool = $claim->tool();
+        $payload = $claim->payload();
+        $idempotencyKey = $claim->confirmationId();
+
+        if ($this->allowWrites === null || ! ($this->allowWrites)()) {
+            return ToolResult::error('disabled', 'Changes made through the assistant are disabled.')->performed('no');
+        }
+
+        try {
+            $outer = $this->outerRequest();
+            $sub = $this->factory->makeWrite($tool, $payload, $ctx, $outer, (string) config('app.url'), $this->contextIsOuterUser($ctx, $outer), $idempotencyKey);
+        } catch (InvalidArguments $e) {
+            return ToolResult::error('invalid_arguments', $e->getMessage())->performed('no');
+        }
+
+        $expected = ['action' => $tool->binding['action'], 'uri' => $tool->binding['uri']];
+
+        if (! $this->matchesBoundRoute($sub, $expected)) {
+            return ToolResult::error('route_mismatch', 'The request would not reach the tool\'s route.')->performed('no');
+        }
+
+        $this->executionScope->expectRoute($sub, $expected);
+
+        try {
+            $kernel = $this->app->make(Kernel::class);
+            $response = $this->requestScope->run(function () use ($kernel, $sub) {
+                // After RequestScope's snapshot: a token generated here is dropped again by its restore.
+                $this->addCsrfToken($sub);
+
+                return $kernel->handle($sub);
+            }, $ctx);
+            $mismatch = $this->executionScope->mismatched();
+        } catch (\Throwable) {
+            // The route may have run before it failed.
+            return ToolResult::error('server_error', 'The request failed.')->performed($this->executionScope->mismatched() ? 'no' : 'unknown');
+        } finally {
+            $this->executionScope->clear();
+        }
+
+        if ($mismatch) {
+            return ToolResult::error('route_mismatch', 'The request would not reach the tool\'s route.')->performed('no');
+        }
+
+        return $this->interpreter->interpretWrite($response);
+    }
+
+    /**
+     * The sub-request shares the session store (ADR 0009), so its `VerifyCsrfToken` can be answered with
+     * the store's own token: CSRF protects the user's browser request (the confirm call, which the host's
+     * middleware guards), not this server-originated one. Generated when the session has none (console).
+     */
+    private function addCsrfToken(Request $sub): void
+    {
+        try {
+            if (! $this->app->bound('session.store')) {
+                return;
+            }
+
+            $store = $this->app->make('session.store');
+            $token = $store->token();
+
+            if (! is_string($token) || $token === '') {
+                $store->regenerateToken();
+                $token = $store->token();
+            }
+
+            if (is_string($token) && $token !== '') {
+                $sub->headers->set('X-CSRF-TOKEN', $token);
+            }
+        } catch (\Throwable) {
+            // No usable session: a web write then fails with 419 (csrf_rejected), an API write does not care.
+        }
     }
 
     /**

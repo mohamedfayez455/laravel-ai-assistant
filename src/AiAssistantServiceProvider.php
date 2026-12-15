@@ -5,12 +5,17 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant;
 
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\ServiceProvider;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
 use MohamedFayez\AiAssistant\Chat\Orchestrator;
+use MohamedFayez\AiAssistant\Confirmation\ConfirmationManager;
+use MohamedFayez\AiAssistant\Confirmation\ConfirmationSigner;
+use MohamedFayez\AiAssistant\Confirmation\ConfirmationStore;
 use MohamedFayez\AiAssistant\Console\DiscoverCommand;
 use MohamedFayez\AiAssistant\Console\KnowledgeCommand;
 use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
@@ -53,6 +58,10 @@ final class AiAssistantServiceProvider extends ServiceProvider
         // only the immutable manifest is memoized (by path + mtime).
         $this->app->singleton(ExecutionScope::class);
 
+        // The proof behind ClaimedWrite: captured only by the closures that build the confirmation manager, the
+        // gateway and the HTTP strategy of this application instance (not static, not configuration).
+        $claimSecret = random_bytes(32);
+
         $this->app->bind(Redactor::class, fn (Container $app): Redactor => new Redactor(
             array_map('strval', (array) $app['config']->get('ai-assistant.execution.redact_keys', [])),
         ));
@@ -62,6 +71,34 @@ final class AiAssistantServiceProvider extends ServiceProvider
             array_map('strval', (array) $app['config']->get('ai-assistant.tools.exclude', [])),
             ToolManifest::configuredKey(),
             (bool) $app['config']->get('ai-assistant.tools.allow_forced_reads', true),
+            (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
+            // Lazy: the cache is only resolved when a write tool is looked at with allow_writes on.
+            static fn (): bool => $app->make(ConfirmationStore::class)->usable(),
+        ));
+
+        $this->app->bind(ConfirmationStore::class, fn (Container $app): ConfirmationStore => new ConfirmationStore(
+            $app->make(CacheFactory::class),
+            new ConfirmationSigner(ToolManifest::configuredKey()),
+            (array) $app['config']->get('ai-assistant.confirmations', []),
+            method_exists($app, 'environment') && $app->environment('testing'),
+        ));
+
+        // Non-shared: holds only collaborators and config, never request state.
+        $this->app->bind(ConfirmationManager::class, fn (Container $app): ConfirmationManager => new ConfirmationManager(
+            $app->make(ToolRegistry::class),
+            $app->make(ConfirmationStore::class),
+            new ConfirmationSigner(ToolManifest::configuredKey()),
+            new ArgumentValidator,
+            $app->make(ExecutionGateway::class),
+            $app->make(ExecutionScope::class),
+            $app->make(AuditLogger::class),
+            $app->make(TenantResolver::class),
+            new SubRequestFactory,
+            (array) $app['config']->get('ai-assistant.confirmations', []),
+            static fn (): bool => (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
+            (string) $app['config']->get('app.url'),
+            (string) $app['config']->get('auth.defaults.guard', 'web'),
+            $claimSecret,
         ));
 
         $this->app->bind(ReviewManager::class, function (Container $app): ReviewManager {
@@ -99,6 +136,8 @@ final class AiAssistantServiceProvider extends ServiceProvider
                 $app->make(Redactor::class),
                 (int) $app['config']->get('ai-assistant.execution.max_response_bytes', 32768),
             ),
+            $claimSecret,
+            static fn (): bool => (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
         ));
 
         $this->app->bind(AuditLogger::class, fn (Container $app): AuditLogger => new AuditLogger(
@@ -114,6 +153,8 @@ final class AiAssistantServiceProvider extends ServiceProvider
             $app->make(ExecutionScope::class),
             $app->make(AuditLogger::class),
             (bool) $app['config']->get('ai-assistant.execution.enabled', true),
+            $claimSecret,
+            static fn (): bool => (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
         ));
 
         $this->app->bind(LlmProvider::class, function (Container $app): LlmProvider {
@@ -135,6 +176,8 @@ final class AiAssistantServiceProvider extends ServiceProvider
             $app->make(AuditLogger::class),
             (array) $app['config']->get('ai-assistant.chat', []) + ['max_tokens' => (int) $app['config']->get('ai-assistant.llm.anthropic.max_tokens', 1024)],
             $app->make(KnowledgeTool::class),
+            // Lazy: a read-only chat never builds the confirmation machinery.
+            static fn (): ConfirmationManager => $app->make(ConfirmationManager::class),
         ));
 
         // Single-tenant by default; the host binds its own TenantResolver to scope knowledge per tenant.
@@ -170,6 +213,7 @@ final class AiAssistantServiceProvider extends ServiceProvider
 
         if ((bool) $this->app['config']->get('ai-assistant.http.enabled', false)) {
             $this->loadRoutesFrom(__DIR__.'/../routes/ai-assistant.php');
+            $this->warnAboutCsrf();
         }
 
         if ($this->app->runningInConsole()) {
@@ -184,6 +228,26 @@ final class AiAssistantServiceProvider extends ServiceProvider
                 ReviewCommand::class,
                 TracesCommand::class,
             ]);
+        }
+    }
+
+    /**
+     * With writes on, the confirm endpoint's `X-Requested-With` check is the second CSRF defence; say so when it is off.
+     */
+    private function warnAboutCsrf(): void
+    {
+        try {
+            $config = $this->app['config'];
+
+            if (! (bool) $config->get('ai-assistant.tools.allow_writes', false) || (bool) $config->get('ai-assistant.confirmations.require_ajax_header', true)) {
+                return;
+            }
+
+            Log::warning((bool) $config->get('ai-assistant.confirmations.i_understand_csrf_risk', false)
+                ? 'ai_assistant.confirmations: the X-Requested-With check is OFF; ai-assistant.http.middleware must include CSRF protection for cookie-authenticated users.'
+                : 'ai_assistant.confirmations: require_ajax_header=false is ignored without confirmations.i_understand_csrf_risk=true; the header is still required.');
+        } catch (\Throwable) {
+            // A log failure must not break boot.
         }
     }
 

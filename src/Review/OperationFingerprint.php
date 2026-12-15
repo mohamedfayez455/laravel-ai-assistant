@@ -41,7 +41,7 @@ final class OperationFingerprint
             ];
         }
 
-        return Canonical::sort([
+        $out = [
             'method' => $binding['method'],
             'uri' => $binding['uri'],
             'route_name' => $binding['route_name'],
@@ -51,7 +51,23 @@ final class OperationFingerprint
             'query_params' => $query,
             'middleware' => $bound['authz_middleware'] ?? [],
             'schema_hash' => self::schemaHash($schema),
-        ]);
+        ];
+
+        // Only a WRITE binding has body parameters: read fingerprints (and every override pinned to one) are unchanged.
+        if (array_key_exists('body_params', $binding)) {
+            $body = [];
+            foreach ($binding['body_params'] as $name) {
+                $body[] = [
+                    'name' => $name,
+                    'type' => (string) ($properties[$name]['type'] ?? 'string'),
+                    'required' => in_array($name, $required, true),
+                ];
+            }
+
+            $out['body_params'] = $body;
+        }
+
+        return Canonical::sort($out);
     }
 
     /**
@@ -125,7 +141,7 @@ final class OperationFingerprint
             $out[] = 'authorization middleware changed: '.$this->show($old['middleware'] ?? null).' → '.$this->show($new['middleware'] ?? []);
         }
 
-        foreach (['path_params' => 'path param', 'query_params' => 'query param'] as $key => $label) {
+        foreach (['path_params' => 'path param', 'query_params' => 'query param', 'body_params' => 'body param'] as $key => $label) {
             $out = array_merge($out, $this->paramDiff($label, (array) ($old[$key] ?? []), (array) ($new[$key] ?? [])));
         }
 

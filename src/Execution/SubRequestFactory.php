@@ -26,6 +26,8 @@ final class SubRequestFactory
         'host', 'cookie', 'forwarded', 'x-real-ip', 'x-client-ip', 'content-length', 'content-type',
         'transfer-encoding', 'connection', 'upgrade', 'te', 'trailer', 'expect', 'x-http-method-override',
         'x-original-url', 'x-rewrite-url', 'accept', 'x-requested-with', 'user-agent',
+        // Writes: set by the package alone (the CSRF token comes from the shared session, the key is the confirmation id).
+        'x-csrf-token', 'x-xsrf-token', 'idempotency-key',
     ];
 
     /**
@@ -53,6 +55,51 @@ final class SubRequestFactory
         }
 
         return Request::create($uri, 'GET', [], [], [], $this->server($outer, $ctx, $forwardOuterHeaders));
+    }
+
+    /**
+     * The in-process sub-request of a confirmed WRITE: the bound method as the real method (never `_method`),
+     * a JSON body holding ONLY the tool's body parameters (so extra fields can never reach the host), the
+     * confirmation id as `Idempotency-Key`. The CSRF token is added by the strategy, inside RequestScope.
+     *
+     * @param  array<string, mixed>  $args  Already validated.
+     *
+     * @throws InvalidArguments
+     */
+    public function makeWrite(ToolDefinition $tool, array $args, AuthContext $ctx, ?Request $outer, string $appUrl, bool $forwardOuterHeaders, string $idempotencyKey): Request
+    {
+        $method = $tool->binding['method'];
+
+        if (! in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
+            throw new InvalidArguments('This tool does not write.');
+        }
+
+        $body = [];
+        foreach ($tool->binding['body_params'] ?? [] as $name) {
+            if (str_starts_with((string) $name, '_')) {
+                throw new InvalidArguments('Argument "'.$name.'" is not allowed.');
+            }
+
+            if (array_key_exists($name, $args) && $args[$name] !== null) {
+                if (! is_scalar($args[$name])) {
+                    throw new InvalidArguments('Argument "'.$name.'" must be a scalar value.');
+                }
+
+                $body[$name] = $args[$name];
+            }
+        }
+
+        try {
+            $json = $body === [] ? '{}' : json_encode($body, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        } catch (\JsonException) {
+            throw new InvalidArguments('The arguments cannot be encoded.');
+        }
+
+        $server = $this->server($outer, $ctx, $forwardOuterHeaders);
+        $server['CONTENT_TYPE'] = 'application/json';
+        $server['HTTP_IDEMPOTENCY_KEY'] = $idempotencyKey;
+
+        return Request::create($this->origin($outer, $appUrl).'/'.$this->path($tool, $args), $method, [], [], [], $server, $json);
     }
 
     /**
@@ -152,7 +199,7 @@ final class SubRequestFactory
     /**
      * Scheme + host (+ port) of the outer request, else of app.url. Never from the model.
      */
-    private function origin(?Request $outer, string $appUrl): string
+    public function origin(?Request $outer, string $appUrl): string
     {
         if ($outer !== null) {
             return $outer->getSchemeAndHttpHost();

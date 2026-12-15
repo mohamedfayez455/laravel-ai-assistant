@@ -1,0 +1,76 @@
+{
+    "schema_version": 1,
+    "overrides": {
+        "shop_write.add_note": {
+            "fingerprint": {
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ShopWriteController@addNote",
+                "auth_guards": [],
+                "body_params": [
+                    {
+                        "name": "note",
+                        "required": true,
+                        "type": "string"
+                    }
+                ],
+                "method": "POST",
+                "middleware": [],
+                "path_params": [
+                    {
+                        "name": "order",
+                        "optional": false,
+                        "pattern": "^(?:[0-9]+)$",
+                        "type": "integer"
+                    }
+                ],
+                "query_params": [],
+                "route_name": "shop.orders.notes",
+                "schema_hash": "6b733119d08db9263981a468cf01d4a46ac539f74f18153b222a5d18b36a3422",
+                "uri": "shop/orders/{order}/notes"
+            },
+            "reviewed_at": "2026-12-10T10:00:00Z",
+            "reviewed_by": "jane",
+            "write_signoff": {
+                "evidence_digest": "sha256:b8fde8ff7d589f556e454a8a3111aff22c4a7a46f9dd17e81af4d7ea52a4dd26",
+                "reason": "Owner-only: ShopOrderPolicy@update is checked in the controller; the FormRequest rejects bad notes."
+            }
+        },
+        "shop_write.update": {
+            "fingerprint": {
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ShopWriteController@update",
+                "auth_guards": [],
+                "body_params": [
+                    {
+                        "name": "note",
+                        "required": false,
+                        "type": "string"
+                    },
+                    {
+                        "name": "status",
+                        "required": false,
+                        "type": "string"
+                    }
+                ],
+                "method": "PATCH",
+                "middleware": [],
+                "path_params": [
+                    {
+                        "name": "order",
+                        "optional": false,
+                        "pattern": "^(?:[0-9]+)$",
+                        "type": "integer"
+                    }
+                ],
+                "query_params": [],
+                "route_name": "shop.orders.update",
+                "schema_hash": "7fd2d5707bb71da0a1c90083722f12de17a5c9a3c52713cabf706716d55bffaf",
+                "uri": "shop/orders/{order}"
+            },
+            "reviewed_at": "2026-12-10T10:00:00Z",
+            "reviewed_by": "jane",
+            "write_signoff": {
+                "evidence_digest": "sha256:157708fd0cd374fd40a2fe475100b1d0c727899ae98edea19180e1609876aaaf",
+                "reason": "Owner-only update: ShopOrderPolicy@update is checked in the controller. No test covers it yet (ticket OPS-91)."
+            }
+        }
+    }
+}

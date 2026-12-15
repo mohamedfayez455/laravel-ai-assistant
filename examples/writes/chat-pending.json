@@ -1,0 +1,45 @@
+{
+    "note": "Real output of the package. A chat turn in which the model proposed a write: nothing ran. Only the model's reply text is scripted (a fake model); the ids are fixed placeholders (real ones are random).",
+    "question": "Add the note \"Leave it at the door\" to order 1.",
+    "tool_result_seen_by_the_model": {
+        "ok": false,
+        "status": "pending_confirmation",
+        "message": "Not done yet. The user must confirm this exact change in the application. Do not say it was done.",
+        "summary": "PATCH shop/orders/1 — note",
+        "pending_count": 1
+    },
+    "response": {
+        "reply": "I have asked you to confirm this change to order 1. It is not done until you confirm.",
+        "tool_calls": [
+            {
+                "name": "shop_write_update",
+                "status": "pending_confirmation"
+            }
+        ],
+        "chat_id": "00000000-0000-4000-8000-000000000000",
+        "pending_confirmations": [
+            {
+                "id": "3f9a1c7e5b2d4f80a6c1e9d3b7f50a42",
+                "state": "pending",
+                "tool": "shop_write_update",
+                "title": "Shop write update",
+                "summary": "PATCH shop/orders/1 — note",
+                "method": "PATCH",
+                "path": "shop/orders/1",
+                "payload": {
+                    "order": 1,
+                    "note": "Leave it at the door"
+                },
+                "fields": [
+                    {
+                        "name": "note",
+                        "value": "Leave it at the door",
+                        "description": ""
+                    }
+                ],
+                "created_at": "2026-12-10T10:00:00Z",
+                "expires_at": "2026-12-10T10:10:00Z"
+            }
+        ]
+    }
+}

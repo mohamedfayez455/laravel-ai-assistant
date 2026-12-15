@@ -15,6 +15,7 @@ final class ChatResult
      * @param  list<array{name: string, status: string, ms: int}>  $toolCalls
      * @param  array<string, int>  $usage
      * @param  list<array{ref: string, source: string, title: string, heading: string}>  $sources  excerpts returned by search_knowledge during the chat
+     * @param  list<array<string, mixed>>  $pendingConfirmations  `PendingConfirmation::toPublicArray()` of every write the model proposed (nothing was executed)
      */
     public function __construct(
         public string $reply,
@@ -24,14 +25,16 @@ final class ChatResult
         public array $usage,
         public string $chatId,
         public array $sources = [],
+        public array $pendingConfirmations = [],
     ) {}
 
     /**
      * The HTTP response shape (no transcript, no tool data).
      *
-     * `sources` is present only when a knowledge search returned excerpts.
+     * `sources` is present only when a knowledge search returned excerpts, `pending_confirmations` only when
+     * the model proposed a write.
      *
-     * @return array{reply: string, tool_calls: list<array{name: string, status: string}>, chat_id: string, sources?: list<array{ref: string, source: string, title: string, heading: string}>}
+     * @return array{reply: string, tool_calls: list<array{name: string, status: string}>, chat_id: string, sources?: list<array{ref: string, source: string, title: string, heading: string}>, pending_confirmations?: list<array<string, mixed>>}
      */
     public function toArray(): array
     {
@@ -43,6 +46,10 @@ final class ChatResult
 
         if ($this->sources !== []) {
             $out['sources'] = $this->sources;
+        }
+
+        if ($this->pendingConfirmations !== []) {
+            $out['pending_confirmations'] = $this->pendingConfirmations;
         }
 
         return $out;

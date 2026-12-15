@@ -15,6 +15,9 @@ final class OperationBinder
 {
     public const STALE = 'stale report: re-run ai:discover';
 
+    /** The only verbs a write tool can be bound to. */
+    public const WRITE_VERBS = ['POST', 'PUT', 'PATCH'];
+
     private const PACKAGE_NAMESPACE = 'MohamedFayez\\AiAssistant\\';
 
     public function __construct(private Router $router) {}
@@ -95,6 +98,89 @@ final class OperationBinder
     }
 
     /**
+     * Like bind(), for a WRITE: the live route must be POST / PUT / PATCH only (never mixed with
+     * GET or DELETE), carry authentication middleware, and have an input schema the model can
+     * fully express (SchemaBuilder::buildWrite). The bound method is PATCH for a PUT|PATCH route.
+     *
+     * @param  array<string, mixed>  $op
+     * @return array{0: ?array{route: Route, built: array<string, mixed>, binding: array<string, mixed>, authz_middleware: list<string>}, 1: ?string} [bound, reason]
+     */
+    public function bindWrite(array $op): array
+    {
+        $entries = is_array($op['entry_points'] ?? null) ? $op['entry_points'] : [];
+        $named = [];
+        $plain = [];
+        $reason = 'no write entry point';
+
+        foreach ($entries as $entry) {
+            if (! is_array($entry) || ($entry['type'] ?? null) !== 'route') {
+                continue;
+            }
+
+            if (array_intersect(self::WRITE_VERBS, array_map('strval', (array) ($entry['http_methods'] ?? []))) === []) {
+                continue;
+            }
+
+            if (($entry['is_closure'] ?? false) === true || ! is_string($entry['controller_class'] ?? null) || ! is_string($entry['controller_method'] ?? null)) {
+                $reason = 'closure entry point';
+
+                continue;
+            }
+
+            if (str_starts_with(ltrim($entry['controller_class'], '\\'), self::PACKAGE_NAMESPACE)) {
+                $reason = 'package-internal route';
+
+                continue;
+            }
+
+            if (is_string($entry['name'] ?? null) && $entry['name'] !== '') {
+                $named[] = $entry;
+            } else {
+                $plain[] = $entry;
+            }
+        }
+
+        foreach (array_merge($named, $plain) as $entry) {
+            [$route, $why] = $this->liveWriteRoute($entry);
+
+            if ($route === null) {
+                $reason = (string) $why;
+
+                continue;
+            }
+
+            $methods = array_values(array_diff($route->methods(), ['HEAD']));
+            $method = in_array('PATCH', $methods, true) ? 'PATCH' : $methods[0];
+
+            try {
+                $built = (new SchemaBuilder)->buildWrite($route, is_array($op['parameters'] ?? null) ? $op['parameters'] : []);
+            } catch (\InvalidArgumentException $e) {
+                $reason = $e->getMessage();
+
+                continue;
+            }
+
+            return [[
+                'route' => $route,
+                'built' => $built,
+                'binding' => [
+                    'method' => $method,
+                    'uri' => $route->uri(),
+                    'route_name' => $route->getName(),
+                    'action' => self::routeAction($route),
+                    'path_params' => $built['path_params'],
+                    'query_params' => [],
+                    'body_params' => $built['body_params'],
+                    'auth_guards' => $this->authGuards($route),
+                ],
+                'authz_middleware' => $this->authzMiddleware($route),
+            ], null];
+        }
+
+        return [null, $reason];
+    }
+
+    /**
      * The route's action as `Class@method` (an invokable controller is reported
      * by Laravel as just `Class`).
      */
@@ -153,6 +239,77 @@ final class OperationBinder
         }
 
         return [$route, null];
+    }
+
+    /**
+     * @param  array<string, mixed>  $entry
+     * @return array{0: ?Route, 1: ?string}
+     */
+    private function liveWriteRoute(array $entry): array
+    {
+        $routes = $this->router->getRoutes();
+        $uri = ltrim((string) ($entry['uri'] ?? ''), '/');
+        $route = null;
+
+        if (is_string($entry['name'] ?? null) && $entry['name'] !== '') {
+            $route = $routes->getByName($entry['name']);
+        }
+
+        if ($route === null) {
+            foreach ($routes->getRoutes() as $candidate) {
+                if (ltrim($candidate->uri(), '/') === $uri && array_intersect(self::WRITE_VERBS, $candidate->methods()) !== []) {
+                    $route = $candidate;
+                    break;
+                }
+            }
+        }
+
+        if ($route === null) {
+            return [null, self::STALE.' (route not found)'];
+        }
+
+        $expected = ltrim((string) $entry['controller_class'], '\\').'@'.$entry['controller_method'];
+
+        if (ltrim($route->uri(), '/') !== $uri || self::routeAction($route) !== $expected) {
+            return [null, self::STALE];
+        }
+
+        $methods = array_values(array_diff($route->methods(), ['HEAD']));
+
+        if ($methods === [] || array_diff($methods, self::WRITE_VERBS) !== []) {
+            return [null, 'mixed-verb write route'];
+        }
+
+        if ($route->getAction('uses') instanceof \Closure) {
+            return [null, 'closure entry point'];
+        }
+
+        if ($route->getDomain() !== null && str_contains((string) $route->getDomain(), '{')) {
+            return [null, 'domain route parameters are not supported'];
+        }
+
+        if (! $this->hasAuthMiddleware($route)) {
+            return [null, 'write route has no auth middleware'];
+        }
+
+        return [$route, null];
+    }
+
+    private function hasAuthMiddleware(Route $route): bool
+    {
+        try {
+            $middleware = $route->gatherMiddleware();
+        } catch (\Throwable) {
+            $middleware = $route->middleware();
+        }
+
+        foreach ($middleware as $m) {
+            if (is_string($m) && in_array(ltrim(explode(':', $m, 2)[0], '\\'), ['auth', 'Illuminate\\Auth\\Middleware\\Authenticate'], true)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

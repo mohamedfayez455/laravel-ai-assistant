@@ -59,6 +59,14 @@ final class Override
     }
 
     /**
+     * @return ?array{reason: string, evidence_digest: string}
+     */
+    public function writeSignoff(): ?array
+    {
+        return $this->data['write_signoff'] ?? null;
+    }
+
+    /**
      * @return ?array<string, mixed>
      */
     public function fingerprint(): ?array
@@ -95,7 +103,7 @@ final class Override
     public function hasSuspendable(): bool
     {
         return $this->enabled() === true || $this->name() !== null || $this->description() !== null
-            || $this->parameters() !== [] || $this->forceEnable() !== null;
+            || $this->parameters() !== [] || $this->forceEnable() !== null || $this->writeSignoff() !== null;
     }
 
     /**
@@ -112,7 +120,7 @@ final class Override
     public function fields(): array
     {
         $fields = [];
-        foreach (['enabled', 'name', 'description', 'parameters', 'force_enable'] as $field) {
+        foreach (['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff'] as $field) {
             if (isset($this->data[$field]) && $this->data[$field] !== []) {
                 $fields[] = $field;
             }
@@ -155,6 +163,14 @@ final class Override
     public function withForce(?array $force): self
     {
         return $this->set('force_enable', $force);
+    }
+
+    /**
+     * @param  ?array{reason: string, evidence_digest: string}  $signoff
+     */
+    public function withWriteSignoff(?array $signoff): self
+    {
+        return $this->set('write_signoff', $signoff);
     }
 
     /**

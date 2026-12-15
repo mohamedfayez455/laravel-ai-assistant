@@ -71,9 +71,9 @@ final class ReviewManager
         [$manifest, $set, $report] = $this->compile(null);
         $current = $this->loadCurrent($this->manifestPath);
         $binder = new OperationBinder($this->router);
+        $writeBinder = $binder;
         $merger = new OverrideMerger(new OperationFingerprint, new EvidenceDigest);
         $fingerprints = new OperationFingerprint;
-        $digests = new EvidenceDigest;
 
         $pending = [];
         foreach ($manifest->tools as $tool) {
@@ -90,6 +90,8 @@ final class ReviewManager
 
         $items = [];
         $seen = [];
+        $gate = new WriteGate;
+        $writesWanted = $this->allowWrites() || in_array('write', $statuses, true);
 
         foreach ($this->operations($report) as $slug => $op) {
             $seen[$slug] = true;
@@ -98,15 +100,16 @@ final class ReviewManager
             $detail = null;
             $diff = [];
             $dropped = [];
+            $signedWrite = $ov !== null && $ov->writeSignoff() !== null && ($op['kind'] ?? null) === 'write';
 
             if ($ov !== null && ! $ov->isEmpty()) {
-                [$bound, $why] = $binder->bind($op);
-                [$status, $detail] = $merger->status($op, $bound, $why, $ov);
+                [$bound, $why] = $signedWrite ? $writeBinder->bindWrite($op) : $binder->bind($op);
+                [$status, $detail] = $signedWrite ? $merger->writeStatus($op, $bound, $why, $ov) : $merger->status($op, $bound, $why, $ov);
 
                 if ($ov->fingerprint() !== null && $bound !== null) {
                     $current_fp = $fingerprints->of($bound);
                     $diff = $fingerprints->diff($ov->fingerprint(), $current_fp);
-                    $names = array_merge(array_column($current_fp['path_params'], 'name'), array_column($current_fp['query_params'], 'name'));
+                    $names = array_merge(array_column($current_fp['path_params'], 'name'), array_column($current_fp['query_params'], 'name'), array_column($current_fp['body_params'] ?? [], 'name'));
                     $dropped = array_values(array_diff(array_keys($ov->parameters()), $names));
                 }
             } else {
@@ -114,6 +117,19 @@ final class ReviewManager
             }
 
             $tool = $pending[$slug] ?? null;
+            $write = [];
+
+            if (($op['kind'] ?? null) === 'write' && ($writesWanted || $signedWrite)) {
+                $refusal = $gate->refusal($op);
+                $write = [
+                    'state' => $signedWrite ? 'signed_off' : ($refusal === null ? 'candidate' : 'ineligible'),
+                    'refusal' => $refusal,
+                    'tests' => $gate->testsSatisfied($op),
+                    'reasons' => array_values(array_map('strval', array_filter((array) ($op['eligibility']['write_reasons'] ?? []), 'is_scalar'))),
+                    'binding' => $signedWrite || $refusal === null ? $this->writeBindingSummary($writeBinder, $op) : null,
+                ];
+            }
+
             $items[] = new ReviewItem(
                 $slug,
                 is_string($op['kind'] ?? null) ? $op['kind'] : null,
@@ -132,6 +148,7 @@ final class ReviewManager
                 $this->findingsFor($manifest, $slug),
                 array_values(array_map('strval', (array) ($op['eligibility']['read_reasons'] ?? []))),
                 $this->evidenceSummary($op),
+                $write,
             );
         }
 
@@ -300,8 +317,20 @@ final class ReviewManager
     /**
      * @throws ReviewRefused|InvalidOverrides
      */
-    public function enable(string $slug, ReviewActor $by, ?string $note = null): Override
+    public function enable(string $slug, ReviewActor $by, ?string $note = null, ?string $reason = null): Override
     {
+        // Anything that is not a read is a write sign-off (or a refusal naming the gate), never a plain enable.
+        [$report] = $this->loadReport(null);
+        $candidate = $this->operations($report)[$slug] ?? null;
+
+        if ($candidate !== null && ($candidate['kind'] ?? null) !== 'read') {
+            if ($reason === null || trim($reason) === '') {
+                throw new ReviewRefused('"'.$slug.'" is not a read: writes need --reason="..." (at least 20 characters) to be signed off.');
+            }
+
+            return $this->signOffWrite($slug, $reason, $by, $note);
+        }
+
         return $this->mutate('enable', $slug, $by, null, $note, function (OverrideSet $set) use ($slug, $by, $note): OverrideSet {
             [$op, $bound, $fp, $why] = $this->context($slug);
             $this->requireRead($op, $slug);
@@ -318,12 +347,70 @@ final class ReviewManager
     }
 
     /**
+     * The developer sign-off that lets a kind = write operation be published (ADR 0013 §1.B). It is pinned to
+     * the bound write route and to the write evidence digest (authorization / ownership / classification, never
+     * the tests), and replaces the tests box of the discovery write rule and nothing else.
+     *
+     * @throws ReviewRefused|InvalidOverrides
+     */
+    public function signOffWrite(string $slug, string $reason, ReviewActor $by, ?string $note = null): Override
+    {
+        $reason = trim($reason);
+
+        return $this->mutate('write_signoff', $slug, $by, $reason, $note, function (OverrideSet $set) use ($slug, $reason, $by, $note): OverrideSet {
+            if (mb_strlen($reason) < 20 || mb_strlen($reason) > 500 || preg_match('/[\x00-\x1F\x7F]/', $reason) === 1) {
+                throw new ReviewRefused('A write sign-off needs a reason of 20-500 characters without control characters (--reason).');
+            }
+
+            if (! $this->allowWrites()) {
+                throw new ReviewRefused('tools.allow_writes is false: writes cannot be signed off. Set AI_ASSISTANT_ALLOW_WRITES=true first.');
+            }
+
+            if ($this->key === null) {
+                throw new ReviewRefused('A write sign-off needs a signed manifest: app.key is empty.');
+            }
+
+            [$op, $bound, $fp, $why] = $this->contextWrite($slug);
+
+            if (($refusal = (new WriteGate)->refusal($op)) !== null) {
+                throw new ReviewRefused('"'.$slug.'": '.$refusal.'.');
+            }
+
+            if ($bound === null || $fp === null) {
+                throw new ReviewRefused('"'.$slug.'" cannot be bound to a live write route ('.$why.'), so there is nothing to sign off.');
+            }
+
+            $digest = (new EvidenceDigest)->ofWrite($op);
+            $ov = $this->pinnable($set->get($slug) ?? new Override($slug), $fp);
+
+            if ($ov->writeSignoff() !== null && $ov->writeSignoff()['evidence_digest'] !== $digest) {
+                throw new ReviewRefused('The write sign-off for "'.$slug.'" is stale. Review it with `ai:review accept '.$slug.'` first.');
+            }
+
+            return $set->with($ov->withEnabled(null)->withForce(null)
+                ->withWriteSignoff(['reason' => $reason, 'evidence_digest' => $digest])
+                ->withFingerprint($fp)
+                ->withReview($by->label, $this->now(), $note));
+        });
+    }
+
+    /**
      * @throws ReviewRefused|InvalidOverrides
      */
     public function disable(string $slug, ReviewActor $by, ?string $note = null): Override
     {
         return $this->mutate('disable', $slug, $by, null, $note, function (OverrideSet $set) use ($slug, $by, $note): OverrideSet {
-            $ov = ($set->get($slug) ?? new Override($slug))->withEnabled(false)->withForce(null);
+            $existing = $set->get($slug) ?? new Override($slug);
+
+            // Revoking a write sign-off is the whole disable: `enabled: false` means nothing for a write
+            // and would only leave an ineffective override behind.
+            if ($existing->writeSignoff() !== null) {
+                $ov = $existing->withWriteSignoff(null)->withForce(null)->withEnabled(null);
+
+                return $ov->isEmpty() ? $set->without($slug) : $set->with($ov->withReview($by->label, $this->now(), $note));
+            }
+
+            $ov = $existing->withEnabled(false)->withForce(null);
 
             return $set->with($ov->withReview($by->label, $this->now(), $note));
         });
@@ -455,12 +542,36 @@ final class ReviewManager
                 throw new ReviewRefused('"'.$slug.'" has no override to accept.');
             }
 
-            [$op, $bound, $fp, $why] = $this->context($slug);
-            $this->requireRead($op, $slug);
+            $write = $ov->writeSignoff() !== null;
+            [$op, $bound, $fp, $why] = $write ? $this->contextWrite($slug) : $this->context($slug);
 
-            $fp = $this->requireBound($slug, $bound, $fp, $why);
-            $names = array_merge(array_column($fp['path_params'], 'name'), array_column($fp['query_params'], 'name'));
+            if ($write) {
+                if (($refusal = (new WriteGate)->refusal($op)) !== null) {
+                    throw new ReviewRefused('"'.$slug.'": '.$refusal.'; a write sign-off cannot be accepted.');
+                }
+
+                if ($bound === null || $fp === null) {
+                    throw new ReviewRefused('"'.$slug.'" cannot be bound to a live write route ('.$why.'), so there is nothing to pin the sign-off to.');
+                }
+
+                // A sign-off belongs to ONE operation: if the pinned action is not this operation's, the override
+                // was re-keyed (moved by hand), and the sign-off must not follow it.
+                $pinned = $ov->fingerprint();
+
+                if ($pinned === null || ($pinned['action'] ?? null) !== ($fp['action'] ?? null)) {
+                    throw new ReviewRefused('"'.$slug.'": the write sign-off was given for another operation and cannot be carried over by accept. Reset the override and sign this write off again (ai:review enable).');
+                }
+            } else {
+                $this->requireRead($op, $slug);
+                $fp = $this->requireBound($slug, $bound, $fp, $why);
+            }
+
+            $names = array_merge(array_column($fp['path_params'], 'name'), array_column($fp['query_params'], 'name'), array_column($fp['body_params'] ?? [], 'name'));
             $ov = $ov->withParameters(array_intersect_key($ov->parameters(), array_flip($names)));
+
+            if ($write) {
+                $ov = $ov->withWriteSignoff(['reason' => $ov->writeSignoff()['reason'], 'evidence_digest' => (new EvidenceDigest)->ofWrite($op)]);
+            }
 
             if ($ov->forceEnable() !== null) {
                 if (($op['has_conflict'] ?? true) !== false) {
@@ -520,8 +631,19 @@ final class ReviewManager
                 throw new ReviewRefused('"'.$to.'" already has an override.');
             }
 
-            return $set->without($from)->with(new Override($to, $ov->toArray()));
+            // A write sign-off is for ONE operation, reviewed against ITS route: it never moves.
+            return $set->without($from)->with((new Override($to, $ov->toArray()))->withWriteSignoff(null));
         }, $from);
+    }
+
+    /**
+     * Whether the override of $slug carries a write sign-off (what `move` would drop).
+     */
+    public function hasWriteSignoff(string $slug): bool
+    {
+        $ov = $this->overrides->load()->get($slug);
+
+        return $ov !== null && $ov->writeSignoff() !== null;
     }
 
     /**
@@ -831,6 +953,45 @@ final class ReviewManager
     }
 
     /**
+     * Like context(), bound as a WRITE.
+     *
+     * @return array{0: array<string, mixed>, 1: ?array<string, mixed>, 2: ?array<string, mixed>, 3: ?string} [op, bound, fingerprint, bindReason]
+     *
+     * @throws ReviewRefused
+     */
+    private function contextWrite(string $slug): array
+    {
+        [$report] = $this->loadReport(null);
+        $op = $this->operations($report)[$slug] ?? null;
+
+        if ($op === null) {
+            throw new ReviewRefused('Unknown operation "'.$slug.'" (not in the discovery report).');
+        }
+
+        [$bound, $why] = (new OperationBinder($this->router))->bindWrite($op);
+
+        return [$op, $bound, $bound !== null ? (new OperationFingerprint)->of($bound) : null, $why];
+    }
+
+    /**
+     * Method, URI and body fields of the live write route, for the review display.
+     *
+     * @param  array<string, mixed>  $op
+     * @return ?array{method: string, uri: string, body_params: list<string>, middleware: list<string>}
+     */
+    private function writeBindingSummary(OperationBinder $binder, array $op): ?array
+    {
+        [$bound] = $binder->bindWrite($op);
+
+        return $bound === null ? null : [
+            'method' => (string) $bound['binding']['method'],
+            'uri' => (string) $bound['binding']['uri'],
+            'body_params' => $bound['binding']['body_params'],
+            'middleware' => $bound['authz_middleware'],
+        ];
+    }
+
+    /**
      * @param  ?array<string, mixed>  $bound
      * @param  ?array<string, mixed>  $fingerprint
      * @return array<string, mixed> the fingerprint to pin
@@ -881,7 +1042,7 @@ final class ReviewManager
         $y = $b !== null ? $b->toArray() : [];
         $out = [];
 
-        foreach (['enabled', 'name', 'description', 'parameters', 'force_enable', 'fingerprint'] as $field) {
+        foreach (['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff', 'fingerprint'] as $field) {
             if (Canonical::json($x[$field] ?? null) !== Canonical::json($y[$field] ?? null)) {
                 $out[$field] = [$this->brief($field, $x[$field] ?? null), $this->brief($field, $y[$field] ?? null)];
             }
@@ -903,7 +1064,7 @@ final class ReviewManager
             return 'pinned';
         }
 
-        if ($field === 'force_enable') {
+        if ($field === 'force_enable' || $field === 'write_signoff') {
             $value = (string) $value['reason'];
         } elseif (is_bool($value)) {
             $value = $value ? 'true' : 'false';
@@ -952,6 +1113,11 @@ final class ReviewManager
     private function findingsFor(ToolManifest $manifest, string $slug): array
     {
         return array_values(array_filter($this->findingsOf($manifest), static fn (ReviewFinding $f): bool => $f->slug === $slug));
+    }
+
+    private function allowWrites(): bool
+    {
+        return (bool) ($this->toolsConfig['allow_writes'] ?? false);
     }
 
     private function allowForced(): bool

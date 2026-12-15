@@ -67,6 +67,77 @@ final class ResponseInterpreter
         return ToolResult::error('server_error', null, $status);
     }
 
+    /**
+     * The result of a WRITE sub-request (ADR 0013 §5). Same redaction and size cap as reads, plus
+     * `performed` (yes / no / unknown): a 2xx is a success whatever the body looks like (the change
+     * happened, so a body that cannot be shown never turns it into an error); anything that may
+     * still have changed data (a redirect, a 5xx) is `unknown`, never a guess.
+     */
+    public function interpretWrite(Response $response): ToolResult
+    {
+        $status = $response->getStatusCode();
+
+        if ($status >= 200 && $status < 300) {
+            return $this->executed($response, $status);
+        }
+
+        if ($status >= 300 && $status < 400) {
+            return ToolResult::error('redirect', 'The endpoint redirected instead of answering. It usually means it succeeded; check the application.', $status)->performed('unknown');
+        }
+
+        $map = [401 => 'unauthenticated', 403 => 'forbidden', 404 => 'not_found', 409 => 'conflict', 419 => 'csrf_rejected', 429 => 'rate_limited'];
+
+        if (isset($map[$status])) {
+            return ToolResult::error($map[$status], $this->message($response), $status)->performed('no');
+        }
+
+        if ($status === 422) {
+            $result = ToolResult::error('validation_error', $this->message($response), $status);
+            $errors = $this->json($response)['errors'] ?? null;
+            $result->errors = is_array($errors) ? $this->capErrors($this->redactor->redact($errors)) : null;
+
+            return $result->performed('no');
+        }
+
+        return ToolResult::error('server_error', null, $status)->performed('unknown');
+    }
+
+    private function executed(Response $response, int $status): ToolResult
+    {
+        $data = null;
+        $truncated = false;
+        $bytes = 0;
+
+        if ($status !== 204 && $this->isJson($response) && ! $response instanceof StreamedResponse && ! $response instanceof BinaryFileResponse) {
+            $body = (string) $response->getContent();
+            $bytes = strlen($body);
+
+            if ($bytes > self::DECODE_FACTOR * $this->maxResponseBytes) {
+                $truncated = true;
+            } elseif (trim($body) !== '') {
+                try {
+                    $decoded = $this->redactor->redact(json_decode($body, true, 512, JSON_THROW_ON_ERROR));
+                    $encoded = (string) json_encode($decoded, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+                    $bytes = strlen($encoded);
+
+                    if ($bytes > $this->maxResponseBytes) {
+                        $data = function_exists('mb_strcut') ? mb_strcut($encoded, 0, $this->maxResponseBytes, 'UTF-8') : substr($encoded, 0, $this->maxResponseBytes);
+                        $truncated = true;
+                    } else {
+                        $data = $decoded;
+                    }
+                } catch (\JsonException) {
+                    // The change happened; a body that cannot be read is simply not shown.
+                }
+            }
+        }
+
+        $result = new ToolResult(true, 'executed', $status, $data, $truncated);
+        $result->meta = ['response_bytes' => $bytes, 'performed' => 'yes'];
+
+        return $result;
+    }
+
     private function success(Response $response, int $status): ToolResult
     {
         if (! $this->isJson($response)) {

@@ -33,6 +33,42 @@ final class ToolResult
     }
 
     /**
+     * Rebuild a result from its stored `toArray()` form (a replayed confirmation).
+     *
+     * @param  array<string, mixed>  $a
+     */
+    public static function fromArray(array $a): self
+    {
+        $result = new self(
+            (bool) ($a['ok'] ?? false),
+            is_string($a['status'] ?? null) ? $a['status'] : 'server_error',
+            is_int($a['http_status'] ?? null) ? $a['http_status'] : 0,
+            $a['data'] ?? null,
+            ($a['truncated'] ?? false) === true,
+            is_string($a['message'] ?? null) ? $a['message'] : null,
+            0,
+            is_array($a['errors'] ?? null) ? $a['errors'] : null,
+        );
+
+        if (is_string($a['performed'] ?? null)) {
+            $result->meta['performed'] = $a['performed'];
+        }
+
+        return $result;
+    }
+
+    /**
+     * A copy marked with whether the write took effect: `yes`, `no` or `unknown`.
+     */
+    public function performed(string $performed): self
+    {
+        $copy = clone $this;
+        $copy->meta['performed'] = $performed;
+
+        return $copy;
+    }
+
+    /**
      * @param  array<string, mixed>  $meta
      */
     public function with(int $durationMs, array $meta = []): self
@@ -67,6 +103,10 @@ final class ToolResult
         }
         if ($this->truncated) {
             $out['truncated'] = true;
+        }
+        // Only writes carry it (reads never set it), so read results are unchanged.
+        if (isset($this->meta['performed'])) {
+            $out['performed'] = $this->meta['performed'];
         }
 
         return $out;

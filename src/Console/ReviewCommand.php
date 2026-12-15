@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Console;
 
 use Illuminate\Console\Command;
+use MohamedFayez\AiAssistant\Console\Concerns\ReportsWriteFreshness;
 use MohamedFayez\AiAssistant\Review\Exceptions\InvalidOverrides;
 use MohamedFayez\AiAssistant\Review\Exceptions\ReviewRefused;
 use MohamedFayez\AiAssistant\Review\ManifestDiff;
@@ -19,17 +20,19 @@ use MohamedFayez\AiAssistant\Review\ReviewManager;
  */
 final class ReviewCommand extends Command
 {
+    use ReportsWriteFreshness;
+
     protected $signature = 'ai:review
         {action : list|show|enable|disable|edit|force|unforce|accept|reset|move|diff|history|rollback|prune}
         {target? : operation slug, or version number for diff/rollback}
         {--report= : Discovery report (defaults to <storage.reports_path>/discovery.json)}
         {--all : List every operation, not only items needing attention}
-        {--status=* : List filter: published|skipped|forced|overridden|stale|orphaned|candidate}
+        {--status=* : List filter: published|skipped|forced|overridden|stale|orphaned|candidate|write}
         {--name= : Tool name (edit)}
         {--description= : Tool description (edit)}
         {--param=* : Parameter description as name=description (edit)}
         {--unset=* : Remove name|description|param:<p> (edit)}
-        {--reason= : Required for force}
+        {--reason= : Required for force, and to sign off a write (enable)}
         {--note= : Free-text note stored with the override}
         {--by= : Actor label (default AI_ASSISTANT_ACTOR or the OS user)}
         {--to= : Move target slug / diff target version}
@@ -61,9 +64,7 @@ final class ReviewCommand extends Command
                 case 'show':
                     return $this->show($manager, $this->need($target, 'an operation slug'));
                 case 'enable':
-                    $manager->enable($this->need($target, 'an operation slug'), $actor, $this->note());
-
-                    return $this->saved();
+                    return $this->enable($manager, $this->need($target, 'an operation slug'), $actor);
                 case 'disable':
                     $manager->disable($this->need($target, 'an operation slug'), $actor, $this->note());
 
@@ -86,8 +87,14 @@ final class ReviewCommand extends Command
                     return $this->saved();
                 case 'move':
                     $to = $this->option('to');
-                    $manager->move($this->need($target, 'the old operation slug'), $this->need(is_string($to) ? $to : null, '--to=<new slug>'), $actor);
+                    $old = $this->need($target, 'the old operation slug');
+                    $signedWrite = $manager->hasWriteSignoff($old);
+                    $manager->move($old, $this->need(is_string($to) ? $to : null, '--to=<new slug>'), $actor);
                     $this->line('The moved override stays stale until `ai:review accept`.');
+
+                    if ($signedWrite) {
+                        $this->warn('The write sign-off was NOT moved: a write needs a new sign-off (`ai:review enable '.$this->need(is_string($to) ? $to : null, '--to=<new slug>').' --reason="..."`).');
+                    }
 
                     return $this->saved();
                 case 'diff':
@@ -130,6 +137,18 @@ final class ReviewCommand extends Command
             return self::SUCCESS;
         }
 
+        if (in_array('write', array_map('strval', (array) $this->option('status')), true)) {
+            $this->table(['slug', 'write', 'tests', 'published', 'detail'], array_map(static fn (ReviewItem $i): array => [
+                $i->slug,
+                (string) ($i->write['state'] ?? '-'),
+                isset($i->write['tests']) ? ($i->write['tests'] ? 'yes' : 'NO') : '-',
+                $i->published ? 'yes' : 'no',
+                (string) ($i->write['refusal'] ?? $i->statusDetail ?? ''),
+            ], $items));
+
+            return self::SUCCESS;
+        }
+
         $this->table(['slug', 'kind', 'read_ok', 'tool', 'published', 'override', 'forced'], array_map(static fn (ReviewItem $i): array => [
             $i->slug,
             $i->kind ?? '-',
@@ -163,6 +182,10 @@ final class ReviewCommand extends Command
             $this->line('  '.$e['category'].' ['.$e['strength'].'] '.$e['statement']);
         }
 
+        if ($item->write !== []) {
+            $this->writeDetails($item);
+        }
+
         $this->line('Override: '.$item->overrideStatus.($item->statusDetail !== null ? ' ('.$item->statusDetail.')' : ''));
 
         if ($item->override !== null) {
@@ -171,6 +194,11 @@ final class ReviewCommand extends Command
             $force = $item->override->forceEnable();
             if ($force !== null) {
                 $this->warn('  Force reason (developer assertion — not verified by discovery): '.$force['reason']);
+            }
+
+            $signoff = $item->override->writeSignoff();
+            if ($signoff !== null) {
+                $this->warn('  Write sign-off reason (developer assertion — not verified by discovery): '.$signoff['reason']);
             }
         }
 
@@ -182,6 +210,65 @@ final class ReviewCommand extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function enable(ReviewManager $manager, string $slug, ReviewActor $actor): int
+    {
+        $item = $manager->item($slug);
+
+        if ($item->kind === 'read' || $item->kind === null) {
+            $manager->enable($slug, $actor, $this->note());
+
+            return $this->saved();
+        }
+
+        $reason = $this->option('reason');
+
+        if (! is_string($reason) || mb_strlen(trim($reason)) < 20) {
+            throw new ReviewRefused('"'.$slug.'" is not a read: writes need --reason="..." (at least 20 characters) to be signed off.');
+        }
+
+        // Only a signable write (or one that is already signed) gets the prompt; everything else is refused by the manager, naming the gate.
+        if (in_array($item->write['state'] ?? null, ['candidate', 'signed_off'], true)) {
+            $this->writeDetails($item);
+            $this->warn('Signing off "'.$slug.'" lets the assistant PROPOSE this change; the user still confirms each one. Your reason: '.trim($reason));
+
+            if (! $this->confirmed('Sign off this write?')) {
+                $this->line('Aborted.');
+
+                return self::FAILURE;
+            }
+        }
+
+        $manager->enable($slug, $actor, $this->note(), $reason);
+
+        return $this->saved();
+    }
+
+    private function writeDetails(ReviewItem $item): void
+    {
+        $w = $item->write;
+
+        $this->line('Write: '.(string) ($w['state'] ?? '-').($item->hasConflict ? '  CONFLICT' : ''));
+
+        if (is_array($w['binding'] ?? null)) {
+            $this->line('  would run: '.$w['binding']['method'].' '.$w['binding']['uri'].' with body fields ['.implode(', ', $w['binding']['body_params']).']');
+        }
+
+        foreach ((array) ($w['reasons'] ?? []) as $reason) {
+            $this->line('  write reason: '.$reason);
+        }
+        foreach ($item->evidence as $e) {
+            if (in_array($e['category'], ['authentication', 'authorization', 'ownership'], true)) {
+                $this->line('  '.$e['category'].' ['.$e['strength'].'] '.$e['statement']);
+            }
+        }
+
+        $this->line(($w['tests'] ?? false) === true ? '  tests: satisfied by discovered evidence' : '  NO TESTS — your sign-off replaces them');
+
+        if (($w['refusal'] ?? null) !== null) {
+            $this->line('  cannot be signed off: '.$w['refusal']);
+        }
     }
 
     private function force(ReviewManager $manager, string $slug, ReviewActor $actor): int
@@ -223,6 +310,10 @@ final class ReviewCommand extends Command
         }
         foreach ($item->droppedParameters as $name) {
             $this->line('  parameter description dropped: '.$name);
+        }
+
+        if ($item->write !== []) {
+            $this->line('  (write sign-off: the route and the write evidence digest are re-pinned; your reason is kept)');
         }
 
         if (! $this->confirmed('Accept the current route for "'.$slug.'"?')) {
@@ -327,6 +418,8 @@ final class ReviewCommand extends Command
         $this->info($result->unchanged
             ? 'Already current (v'.$result->version.'); nothing written.'
             : 'Rolled back to v'.$version.' as v'.$result->version.'.');
+
+        $this->reportWriteFreshness($result->manifest, rtrim((string) config('ai-assistant.storage.reports_path'), '/').'/discovery.json');
 
         return self::SUCCESS;
     }

@@ -14,3 +14,4 @@ Short, immutable records of significant decisions. See `0001` for the rationale.
 - [0010](0010-review-api.md) — Review API: developer overrides, versioned signed manifests, review audit
 - [0011](0011-dynamic-corroboration.md) — Dynamic corroboration: passive test-time traces as non-widening evidence
 - [0012](0012-knowledge-base.md) — Knowledge base: tenant-partitioned keyword (BM25) retrieval as a built-in read-only chat tool
+- [0013](0013-write-operations.md) — Write operations: developer sign-off, payload-bound confirmations, exactly-once dispatch via the cache

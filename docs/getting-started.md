@@ -98,10 +98,27 @@ The chat then offers a `search_knowledge` tool and cites excerpts. Document exce
 Anthropic like tool data once an API key is set, so read [Knowledge base](knowledge.md) first
 (tenants, audiences, what is refused). Samples: [`examples/knowledge/`](../examples/knowledge).
 
+## Optional: let the assistant propose changes (1.5)
+
+If you want the chat to *propose* a change the user then confirms (never to make one on its own),
+sign off the write operation you reviewed and publish it:
+
+```bash
+AI_ASSISTANT_ALLOW_WRITES=true                   # in .env; off by default
+php artisan ai:review list --status=write
+php artisan ai:review enable order.update --reason="Owner-only; OrderPolicy@update is checked."
+php artisan ai:publish-tools
+```
+
+Your UI then shows each pending change and posts the user's confirmation to a package route, which
+runs your own route once. Read [Write operations](writes.md) first (the three locks, the CSRF
+requirement, storage). Samples: [`examples/writes/`](../examples/writes).
+
 ## Beyond discovery
 
 Publish the safe reads as tools and run them as the current user ([Running reads & chat](execution.md)),
-and review or rename what is published ([Review API](review.md)). Real output of every step is in
+review or rename what is published ([Review API](review.md)), and, once you trust it, let the user confirm
+signed-off writes ([Write operations](writes.md)). Real output of every step is in
 [`examples/`](../examples/README.md).
 
 ## Run it again

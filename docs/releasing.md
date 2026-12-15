@@ -39,6 +39,23 @@ by `schema_version`, and may change in a minor release (old partitions then repo
 change in any release. `searchAsOperator()` and `searchFor()` are package-internal. Tightening what
 is indexed (the ingest rules) is a security fix, not a breaking change. See [Knowledge base](knowledge.md).
 
+Since `1.5.0` the stable contract also covers **write operations**: the confirmation HTTP API (the
+three routes and their names, `X-Requested-With`, the public confirmation shape, the status codes
+and `status` strings, `performed`, `replayed`), the PHP API (`AiAssistant::confirmations()` with
+`propose`, `find`, `pending`, `confirm`, `cancel`, `ConfirmationOutcome` and
+`Confirmation\Exceptions\ConfirmationRefused`), the config keys `tools.allow_writes`,
+`tools.write_report_max_age_hours` and `confirmations.*` (including `i_understand_csrf_risk`), the
+additive manifest fields for writes (`kind`, `confirm`, `binding.body_params`,
+`review.write_signoff`; `schema_version` stays `1`), the additive `write_signoff` key of
+`overrides.json`, `ai:review enable --reason` for writes and `--status=write`,
+`ChatResult::$pendingConfirmations` with the HTTP `pending_confirmations` key (present only when
+non-empty; additive), and the `Audit\Events\Write*` events with their payload-free
+`ConfirmationView`. **Not stable:** the **confirmation record format** in the cache (`v: 1`,
+encrypted, may change in a minor release; pending confirmations then report `not_found`), the
+audit log line fields beyond those documented, and the `@internal` `ExecutionGateway::executeWrite()`,
+`HttpDispatchStrategy::executeWrite()` and `ClaimedWrite`. Making a write check stricter is a
+security fix, not a breaking change. See [Write operations](writes.md).
+
 | Change | Bump | Example |
 | --- | --- | --- |
 | Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |

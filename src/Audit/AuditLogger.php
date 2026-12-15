@@ -12,6 +12,13 @@ use MohamedFayez\AiAssistant\Audit\Events\KnowledgeSearched;
 use MohamedFayez\AiAssistant\Audit\Events\ReviewActionRecorded;
 use MohamedFayez\AiAssistant\Audit\Events\ToolExecuted;
 use MohamedFayez\AiAssistant\Audit\Events\ToolsPublished;
+use MohamedFayez\AiAssistant\Audit\Events\WriteCancelled;
+use MohamedFayez\AiAssistant\Audit\Events\WriteConfirmed;
+use MohamedFayez\AiAssistant\Audit\Events\WriteExecuted;
+use MohamedFayez\AiAssistant\Audit\Events\WriteExpired;
+use MohamedFayez\AiAssistant\Audit\Events\WriteProposed;
+use MohamedFayez\AiAssistant\Audit\Events\WriteRefused;
+use MohamedFayez\AiAssistant\Confirmation\ConfirmationView;
 
 /**
  * One log record per tool execution, review action and publish. Never contains the response body, and a
@@ -142,6 +149,126 @@ final class AuditLogger
             $this->events?->dispatch(new KnowledgeIndexed($record));
         } catch (\Throwable) {
             // A failing host listener must not fail the index run.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id, chat_id, user_id, guard, tenant, tool, slug, tool_hash, manifest_hash, method, uri, fields (names), payload_hmac, tests_signed_off, expires_at. Never a payload value.
+     */
+    public function writeProposed(array $record, ?ConfirmationView $confirmation = null): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.write_proposed', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new WriteProposed($record, $confirmation));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id, user_id, guard, tool, slug, waited_ms. Never a payload value.
+     */
+    public function writeConfirmed(array $record, ?ConfirmationView $confirmation = null): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.write_confirmed', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new WriteConfirmed($record, $confirmation));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id, user_id, tool, slug, status, http_status, performed, duration_ms, response_bytes, truncated. Never a payload value.
+     */
+    public function writeExecuted(array $record, ?ConfirmationView $confirmation = null): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.write_executed', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new WriteExecuted($record, $confirmation));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id, user_id, via. Never a payload value.
+     */
+    public function writeCancelled(array $record, ?ConfirmationView $confirmation = null): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.write_cancelled', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new WriteCancelled($record, $confirmation));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id, user_id, expired_at. Never a payload value.
+     */
+    public function writeExpired(array $record, ?ConfirmationView $confirmation = null): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.write_expired', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new WriteExpired($record, $confirmation));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id (or null), user_id, reason. Never a payload value.
+     */
+    public function writeRefused(array $record): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.write_refused', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new WriteRefused($record));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
         }
     }
 }

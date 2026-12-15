@@ -167,6 +167,10 @@ final class ManifestDiff
             $out[] = 'forced: reason changed';
         }
 
+        if (Canonical::json($a->review['write_signoff'] ?? null) !== Canonical::json($b->review['write_signoff'] ?? null)) {
+            $out[] = 'write sign-off changed';
+        }
+
         return $out;
     }
 

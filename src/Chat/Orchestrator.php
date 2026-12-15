@@ -7,6 +7,7 @@ namespace MohamedFayez\AiAssistant\Chat;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Support\Facades\Log;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
+use MohamedFayez\AiAssistant\Confirmation\Exceptions\ConfirmationRefused;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
 use MohamedFayez\AiAssistant\Execution\Exceptions\NoAuthenticatedUser;
@@ -39,6 +40,10 @@ final class Orchestrator
 
     public const RECURSION_REPLY = 'The assistant cannot be started from inside a tool call.';
 
+    public const PENDING = 'pending_confirmation';
+
+    public const PENDING_MESSAGE = 'Not done yet. The user must confirm this exact change in the application. Do not say it was done.';
+
     /** Statuses whose message/body come from the host: never forwarded to the model. */
     private const HOST_STATUSES = ['unauthenticated', 'forbidden', 'not_found', 'rate_limited', 'validation_error'];
 
@@ -54,6 +59,7 @@ final class Orchestrator
         private AuditLogger $audit,
         private array $config = [],
         private ?KnowledgeTool $knowledge = null,
+        private ?\Closure $confirmations = null,
     ) {}
 
     /**
@@ -98,15 +104,23 @@ final class Orchestrator
         $maxIterations = max(1, (int) ($this->config['max_iterations'] ?? 5));
         $maxToolCalls = max(0, (int) ($this->config['max_tool_calls'] ?? 10));
         $maxDuration = (float) ($this->config['max_duration_seconds'] ?? 60);
-        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge);
+        $writes = false;
+        foreach ($advertised as $tool) {
+            $writes = $writes || $tool->isWrite();
+        }
+        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge, $writes);
         $gateway = $this->gateway->withChatId($chatId);
         $started = hrtime(true);
         $calls = [];
         $sources = [];
+        $pending = [];
         $refCount = 0;
         $iterations = 0;
         $stop = 'max_iterations';
         $reply = self::EXHAUSTED_REPLY;
+
+        // While this loop runs, no confirmation can be given in this process (the model must never confirm).
+        $this->scope->enterChat();
 
         try {
             for ($i = 0; $i < $maxIterations; $i++) {
@@ -146,10 +160,11 @@ final class Orchestrator
                         ? ToolResult::error('limit_reached', 'Tool call limit reached for this conversation.')
                         : ($knowledge && ($use['name'] ?? null) === KnowledgeTool::NAME
                             ? $this->runKnowledge($use, $ctx, $chatId, $refCount, $sources)
-                            : $this->runTool($gateway, $advertised, $use, $ctx));
+                            : $this->runTool($gateway, $advertised, $use, $ctx, $chatId, $pending));
 
                     $calls[] = ['name' => $this->label($use['name'] ?? ''), 'status' => $result->status, 'ms' => $result->durationMs];
-                    $results[] = Message::toolResultBlock((string) ($use['id'] ?? ''), $this->content($result), ! $result->ok);
+                    // A proposed write is not an error: the model must not retry it.
+                    $results[] = Message::toolResultBlock((string) ($use['id'] ?? ''), $this->content($result), ! $result->ok && $result->status !== self::PENDING);
                 }
 
                 $transcript[] = Message::toolResults($results);
@@ -166,19 +181,22 @@ final class Orchestrator
             $this->audit->chatCompleted($this->auditRecord($chatId, $user, $iterations, count($calls), 'error', $usage));
 
             throw $e;
+        } finally {
+            $this->scope->leaveChat();
         }
 
         // A transcript must never end with tool_use blocks nobody answered.
         $transcript = $this->dropUnansweredToolUses($transcript);
 
-        return $this->finish($chatId, $user, $reply, $transcript, $calls, $stop, $usage, $iterations, array_values($sources));
+        return $this->finish($chatId, $user, $reply, $transcript, $calls, $stop, $usage, $iterations, array_values($sources), $pending);
     }
 
     /**
      * @param  array<string, ToolDefinition>  $advertised
      * @param  array<string, mixed>  $use
+     * @param  list<array<string, mixed>>  $pending  Collects the public shape of every proposed write.
      */
-    private function runTool(ExecutionGateway $gateway, array $advertised, array $use, AuthContext $ctx): ToolResult
+    private function runTool(ExecutionGateway $gateway, array $advertised, array $use, AuthContext $ctx, string $chatId, array &$pending): ToolResult
     {
         $name = $use['name'] ?? null;
 
@@ -188,8 +206,51 @@ final class Orchestrator
         }
 
         $input = $use['input'] ?? [];
+        $input = is_array($input) ? $input : ['__invalid' => true];
 
-        return $gateway->execute($name, is_array($input) ? $input : ['__invalid' => true], $ctx);
+        // A write tool only PROPOSES: this class has no code path that dispatches one.
+        if ($advertised[$name]->isWrite()) {
+            return $this->propose($name, $input, $ctx, $chatId, $pending);
+        }
+
+        return $gateway->execute($name, $input, $ctx);
+    }
+
+    /**
+     * @param  array<string, mixed>  $input
+     * @param  list<array<string, mixed>>  $pending
+     */
+    private function propose(string $name, array $input, AuthContext $ctx, string $chatId, array &$pending): ToolResult
+    {
+        $started = hrtime(true);
+
+        try {
+            if ($this->confirmations === null) {
+                throw new ConfirmationRefused(ConfirmationRefused::WRITES_DISABLED);
+            }
+
+            $manager = ($this->confirmations)();
+            $confirmation = $manager->propose($name, $input, $ctx, $chatId);
+            $waiting = count($manager->pending($ctx));
+        } catch (ConfirmationRefused $e) {
+            return ToolResult::error($e->status, $e->getMessage());
+        } catch (\Throwable) {
+            return ToolResult::error('server_error', 'The change could not be proposed.');
+        }
+
+        // The same proposal twice in one chat is returned once.
+        $public = $confirmation->toPublicArray();
+        if (! in_array($confirmation->id, array_column($pending, 'id'), true)) {
+            $pending[] = $public;
+        }
+
+        // The model gets the package-built summary and NO id: it cannot use it and it must not leave the server.
+        $result = new ToolResult(false, self::PENDING, 0, null, false, self::PENDING_MESSAGE, (int) round((hrtime(true) - $started) / 1_000_000));
+        $result->meta['summary'] = $confirmation->summary;
+        // How many changes of this user already wait: the model and the UI can tell the user instead of piling up more.
+        $result->meta['pending_count'] = $waiting;
+
+        return $result;
     }
 
     /**
@@ -239,6 +300,11 @@ final class Orchestrator
             if ($result->status !== 'validation_error') {
                 unset($array['errors']);
             }
+        }
+
+        if ($result->status === self::PENDING) {
+            $array['summary'] = (string) ($result->meta['summary'] ?? '');
+            $array['pending_count'] = (int) ($result->meta['pending_count'] ?? 0);
         }
 
         return (string) json_encode($this->redactor->redact($array), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PARTIAL_OUTPUT_ON_ERROR);
@@ -315,8 +381,9 @@ final class Orchestrator
      * @param  list<array{name: string, status: string, ms: int}>  $calls
      * @param  array<string, int>  $usage
      * @param  list<array{ref: string, source: string, title: string, heading: string}>  $sources
+     * @param  list<array<string, mixed>>  $pending
      */
-    private function finish(string $chatId, Authenticatable $user, string $reply, array $transcript, array $calls, string $stop, array $usage, int $iterations, array $sources = []): ChatResult
+    private function finish(string $chatId, Authenticatable $user, string $reply, array $transcript, array $calls, string $stop, array $usage, int $iterations, array $sources = [], array $pending = []): ChatResult
     {
         $this->audit->chatCompleted($this->auditRecord($chatId, $user, $iterations, count($calls), $stop, $usage));
 
@@ -328,6 +395,7 @@ final class Orchestrator
             $usage,
             $chatId,
             $sources,
+            $pending,
         );
     }
 }

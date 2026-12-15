@@ -147,6 +147,78 @@ final class OverrideMerger
     }
 
     /**
+     * Freshness of a write sign-off: the pinned fingerprint (route, method, body params, schema)
+     * and the write digest (authz / ownership / classification evidence, never the tests).
+     *
+     * @param  array<string, mixed>  $op
+     * @param  ?array{route: mixed, built: array<string, mixed>, binding: array<string, mixed>}  $bound
+     * @return array{0: string, 1: ?string} [fresh|stale|unpinned, detail]
+     */
+    public function writeStatus(array $op, ?array $bound, ?string $bindReason, Override $ov): array
+    {
+        $signoff = $ov->writeSignoff();
+
+        if ($ov->fingerprint() === null || $signoff === null) {
+            return [self::UNPINNED, 'no pinned fingerprint; run ai:review accept'];
+        }
+
+        if ($bound === null) {
+            return [self::STALE, 'route not bindable: '.$bindReason];
+        }
+
+        $diff = $this->fingerprints->diff($ov->fingerprint(), $this->fingerprints->of($bound));
+
+        if ($diff !== []) {
+            return [self::STALE, implode('; ', $diff)];
+        }
+
+        if ($signoff['evidence_digest'] !== $this->digests->ofWrite($op)) {
+            return [self::STALE, 'evidence digest changed'];
+        }
+
+        return [self::FRESH, null];
+    }
+
+    /**
+     * ADR 0013 §1 (publish): one kind = write operation that has a write_signoff override.
+     * `tools.exclude` and `enabled: false` are decided by the caller.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  ?array{route: mixed, built: array<string, mixed>, binding: array<string, mixed>}  $bound  OperationBinder::bindWrite()
+     * @return array{skip: ?string, fresh: bool, findings: list<ReviewFinding>}
+     */
+    public function decideWrite(array $op, Override $ov, ?array $bound, ?string $bindReason, bool $keyed, bool $allowWrites): array
+    {
+        $slug = (string) $op['slug'];
+
+        if (! $allowWrites) {
+            return ['skip' => 'kind=write', 'fresh' => false, 'findings' => [new ReviewFinding($slug, ReviewFinding::WRITE_REFUSED, 'tools.allow_writes is off')]];
+        }
+
+        if (! $keyed) {
+            return ['skip' => 'kind=write', 'fresh' => false, 'findings' => [new ReviewFinding($slug, ReviewFinding::WRITE_REFUSED, 'the manifest is not signed (app.key is empty)')]];
+        }
+
+        $gate = (new WriteGate)->refusal($op);
+
+        if ($gate !== null) {
+            return ['skip' => 'kind=write', 'fresh' => false, 'findings' => [new ReviewFinding($slug, ReviewFinding::WRITE_REFUSED, $gate)]];
+        }
+
+        [$status, $detail] = $this->writeStatus($op, $bound, $bindReason, $ov);
+
+        if ($bound === null) {
+            return ['skip' => (string) $bindReason, 'fresh' => false, 'findings' => [new ReviewFinding($slug, ReviewFinding::STALE, (string) $detail)]];
+        }
+
+        if ($status !== self::FRESH) {
+            return ['skip' => 'override needs review: '.$detail, 'fresh' => false, 'findings' => [new ReviewFinding($slug, $status, (string) $detail)]];
+        }
+
+        return ['skip' => null, 'fresh' => true, 'findings' => []];
+    }
+
+    /**
      * @param  list<string>  $include
      */
     private function included(string $slug, array $include): bool

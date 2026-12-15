@@ -159,6 +159,49 @@ return [
         // false: forced reads (see the review API) are never published and are
         // hidden / refused at runtime even when already in the manifest.
         'allow_forced_reads' => (bool) env('AI_ASSISTANT_ALLOW_FORCED_READS', false),
+
+        // false (default): write tools are never published, hidden at runtime and
+        // pending confirmations are refused. true: a write is still published only
+        // after `ai:review enable <slug> --reason="..."` (developer sign-off).
+        'allow_writes' => (bool) env('AI_ASSISTANT_ALLOW_WRITES', false),
+
+        // ai:publish-tools and a rollback warn when a published write's discovery report is older than this
+        // (hours, 0 = never) or than the newest PHP file; they always print its generated_at and sha256.
+        'write_report_max_age_hours' => 168,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Confirmations — pending writes (only used when tools.allow_writes is true)
+    |--------------------------------------------------------------------------
+    |
+    | A write tool call only PROPOSES a change. The user confirms the exact payload
+    | in the host UI. Records live in the Laravel cache (needs a lock-capable store
+    | shared by all workers: redis, memcached, database, dynamodb; `file` for a
+    | single server). No migrations.
+    */
+
+    'confirmations' => [
+        // Cache store name. null = the default cache store.
+        'store' => env('AI_ASSISTANT_CONFIRMATION_STORE'),
+        'prefix' => 'ai-assistant:confirmation:',
+        // Seconds a proposal can be confirmed.
+        'ttl' => 600,
+        // Seconds outcomes (and expired / cancelled states) are kept for replay. Records are encrypted at rest
+        // (AES-256-GCM, key derived from app.key) and keep no payload or field values once they are not pending.
+        'retain' => 86400,
+        // After this an unfinished claim reports outcome_unknown.
+        'in_flight_timeout' => 120,
+        'lock_seconds' => 10,
+        'max_pending_per_user' => 10,
+        // A prompt-injected chat cannot pile up more than this many waiting changes (identical ones are one).
+        'max_per_chat' => 2,
+        'max_payload_bytes' => 16384,
+        // The confirm and cancel endpoints demand `X-Requested-With: XMLHttpRequest`. Turning it off only takes
+        // effect together with `i_understand_csrf_risk`: then your `http.middleware` MUST include CSRF protection
+        // (the `web` group's VerifyCsrfToken) for cookie-authenticated users.
+        'require_ajax_header' => true,
+        'i_understand_csrf_risk' => false,
     ],
 
     /*

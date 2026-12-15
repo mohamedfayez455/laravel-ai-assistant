@@ -73,6 +73,8 @@ See [Running reads & chat](execution.md) for how these fit together; the `review
 | `tools.include` / `tools.exclude` | `[]` | Slug patterns (`*` allowed). `exclude` is also applied at load time — a kill switch without republishing. |
 | `tools.descriptions` | `[]` | Per-slug description overrides shown to the model. |
 | `tools.allow_forced_reads` | `env('AI_ASSISTANT_ALLOW_FORCED_READS', false)` | Opt-in for [forced reads](review.md#6-forced-reads). `false`: they are never published and are hidden/refused at runtime even if already in the manifest (a kill switch). |
+| `tools.allow_writes` | `env('AI_ASSISTANT_ALLOW_WRITES', false)` | The runtime switch for [write operations](writes.md). `false`: write tools are never published, are hidden at runtime and every confirmation call is refused (`writes_disabled`); the confirmation routes are not registered. `true`: a write is still published only after `ai:review enable <slug> --reason="…"`. Read live, so flipping it needs no republish. |
+| `tools.write_report_max_age_hours` | `168` | `ai:publish-tools` and `ai:review rollback` warn when a published write's discovery report is older than this many hours (`0` = never) or than the newest PHP file; they always print its `generated_at` and `sha256`. A warning, not a gate. |
 | `review.overrides_path` | `base_path('ai-assistant/overrides.json')` | Developer overrides (commit it). Never read at runtime. |
 | `review.history_path` | `null` | Signed version copies and `journal.jsonl`. `null` = `<dirname(tools.manifest_path)>/history`. |
 | `review.history_keep` | `100` | Versions kept (`0` = unlimited); the current one is never pruned. |
@@ -97,6 +99,27 @@ See [Running reads & chat](execution.md) for how these fit together; the `review
 | `http.max_messages` / `http.max_chars` / `http.max_total_chars` | `30` / `8000` / `32000` | Request size limits (422 when exceeded). |
 | `audit.enabled` | `true` | Log line per tool call / chat (events are always dispatched). |
 | `audit.channel` | `null` | Log channel; `null` = default. |
+
+## `confirmations` and writes (1.5)
+
+Pending writes. Only used when `tools.allow_writes` is true. See [Write operations](writes.md).
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `confirmations.store` | `env('AI_ASSISTANT_CONFIRMATION_STORE')` (`null` = the default cache store) | Cache store that keeps the records. Must be lock-capable and shared by all workers (`redis`, `memcached`, `database`, `dynamodb`; `file` for a single server). The `null` store is refused, and `array` outside the `testing` environment. Needs `APP_KEY` and `openssl` with `aes-256-gcm`. |
+| `confirmations.prefix` | `ai-assistant:confirmation:` | Cache key prefix. |
+| `confirmations.ttl` | `600` | Seconds a proposal can be confirmed. |
+| `confirmations.retain` | `86400` | Seconds finished, expired and cancelled records are kept so a repeat gets the stored outcome. Records are encrypted at rest and keep no payload or field values once they are not pending. Lower it if your routes echo sensitive data in their response. |
+| `confirmations.in_flight_timeout` | `120` | After this many seconds an unfinished claim reports `outcome_unknown` (409). It is never re-run. |
+| `confirmations.lock_seconds` | `10` | How long the claim lock is held at most. |
+| `confirmations.max_pending_per_user` | `10` | Waiting changes per user, guard and tenant (`too_many_pending`). |
+| `confirmations.max_per_chat` | `2` | Waiting changes one chat can create. Identical proposals count once. |
+| `confirmations.max_payload_bytes` | `16384` | Largest canonical payload (`payload_too_large`). |
+| `confirmations.require_ajax_header` | `true` | The confirm and cancel endpoints demand `X-Requested-With: XMLHttpRequest`. Setting it to `false` **has no effect** unless `i_understand_csrf_risk` is also `true`. |
+| `confirmations.i_understand_csrf_risk` | `false` | Together with `require_ajax_header = false`, turns the header check off. Then your `http.middleware` **must** include CSRF protection (the `web` group's `VerifyCsrfToken`) for cookie-authenticated users. A warning is logged at boot while the check is off. |
+
+Routes: the three confirmation routes live under `http.prefix` with `http.middleware` and exist only
+when `http.enabled` and `tools.allow_writes` are both true.
 
 ## `dynamic` (1.3)
 

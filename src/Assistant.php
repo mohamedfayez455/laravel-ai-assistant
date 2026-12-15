@@ -8,6 +8,7 @@ use Illuminate\Container\Container;
 use Illuminate\Contracts\Auth\Authenticatable;
 use MohamedFayez\AiAssistant\Chat\ChatResult;
 use MohamedFayez\AiAssistant\Chat\Orchestrator;
+use MohamedFayez\AiAssistant\Confirmation\ConfirmationManager;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
 use MohamedFayez\AiAssistant\Execution\Exceptions\NoAuthenticatedUser;
 use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
@@ -89,6 +90,15 @@ class Assistant
     public function knowledge(): KnowledgeManager
     {
         return $this->app->make(KnowledgeManager::class);
+    }
+
+    /**
+     * Proposed writes: propose, find, pending, confirm, cancel. A fresh instance per call (collaborators only).
+     * A host that confirms right after proposing, with no human in between, defeats the design.
+     */
+    public function confirmations(): ConfirmationManager
+    {
+        return $this->app->make(ConfirmationManager::class);
     }
 
     private function context(Authenticatable|AuthContext|null $as, ?string $guard): AuthContext

@@ -33,7 +33,17 @@ final class ExecutionGateway
         private ExecutionScope $scope,
         private AuditLogger $audit,
         private bool $enabled = true,
+        private string $claimSecret = '',
+        private ?\Closure $allowWrites = null,
     ) {}
+
+    /**
+     * Whether tool execution is switched on (`execution.enabled`).
+     */
+    public function enabled(): bool
+    {
+        return $this->enabled;
+    }
 
     public function withChatId(?string $chatId): self
     {
@@ -91,6 +101,11 @@ final class ExecutionGateway
             return ToolResult::error('unknown_tool', 'Unknown tool.');
         }
 
+        // Writes run only through ConfirmationManager::confirm(): nothing here ever dispatches one.
+        if ($tool->isWrite()) {
+            return ToolResult::error('confirmation_required', 'This tool changes data and can only run after the user confirms it.');
+        }
+
         try {
             $ctx->user();
         } catch (NoAuthenticatedUser) {
@@ -118,6 +133,51 @@ final class ExecutionGateway
         }
 
         return ToolResult::error('server_error', 'No execution strategy supports this tool.');
+    }
+
+    /**
+     * Dispatches ONE confirmed write. Only ConfirmationManager::confirm() can call it successfully: it needs the
+     * ClaimedWrite capability it issues after it claimed the confirmation. Besides that: allow_writes on, a write
+     * tool, kill switch -> recursion guard -> scope -> strategy; every failure is a ToolResult carrying
+     * `performed`. No `tool_executed` line (writes have their own audit records).
+     */
+    public function executeWrite(ClaimedWrite $claim, AuthContext $ctx): ToolResult
+    {
+        $started = hrtime(true);
+
+        try {
+            if (! $claim->verifiedBy($this->claimSecret) || ! $claim->tool()->isWrite()) {
+                $result = ToolResult::error('confirmation_required', 'This tool changes data and can only run after the user confirms it.')->performed('no');
+            } elseif ($this->allowWrites === null || ! ($this->allowWrites)()) {
+                $result = ToolResult::error('disabled', 'Changes made through the assistant are disabled.')->performed('no');
+            } elseif (! $this->enabled) {
+                $result = ToolResult::error('disabled', 'Tool execution is disabled.')->performed('no');
+            } elseif ($this->scope->isActive()) {
+                $result = ToolResult::error('recursive_execution', 'Tools cannot be run from inside a tool call.')->performed('no');
+            } else {
+                $result = ToolResult::error('server_error', 'No execution strategy supports this tool.')->performed('no');
+
+                foreach ($this->strategies as $strategy) {
+                    if (! $strategy instanceof HttpDispatchStrategy) {
+                        continue;
+                    }
+
+                    $this->scope->enter();
+
+                    try {
+                        $result = $strategy->executeWrite($claim, $ctx);
+                    } finally {
+                        $this->scope->leave();
+                    }
+
+                    break;
+                }
+            }
+        } catch (\Throwable) {
+            $result = ToolResult::error('server_error', 'The tool failed.')->performed('unknown');
+        }
+
+        return $result->with((int) round((hrtime(true) - $started) / 1_000_000));
     }
 
     /**

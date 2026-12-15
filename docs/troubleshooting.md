@@ -131,6 +131,58 @@ Run `php artisan ai:knowledge status` first; it names the problem. See [Knowledg
 - **`Knowledge path ... is the application base path`**: point `knowledge.paths` at a subdirectory
   such as `docs/knowledge`.
 
+## Write operations: the assistant does not offer my write
+
+[Write operations](writes.md) need all three locks. `php artisan ai:review list --status=write` and
+`ai:publish-tools` say which one is missing:
+
+- **`skipped: kind=write` and nothing else.** There is no sign-off yet: `ai:review enable <slug>
+  --reason="…"` (at least 20 characters). Writes are never published automatically.
+- **`write_refused: tools.allow_writes is off`.** Set `AI_ASSISTANT_ALLOW_WRITES=true`. The sign-off
+  command refuses while it is false.
+- **`write_refused: the manifest is not signed (app.key is empty)`.** Set `APP_KEY`.
+- **`write_refused: write gate: …`.** Discovery does not allow it: a conflict, no ownership or
+  authorization evidence, a `cross_owner_unchecked` runtime flag, or the operation is destructive or
+  unknown. Fix the code (or add the missing check) and run `ai:discover`; a sign-off cannot replace
+  these.
+- **`stale: …` / "override needs review".** The route or the write evidence changed since the
+  sign-off (for example the policy was edited). Read `ai:review show <slug>`, then `ai:review accept
+  <slug>`.
+- **`route not bindable: …`.** Mixed-verb route (`Route::match(['GET','POST'])`, `any()`), `DELETE`,
+  no authentication middleware, a required array input, a closure or package route. Change the route
+  or leave the write out.
+- **Published, but hidden at runtime.** The confirmation store is unusable: `ai:publish-tools` prints
+  "Write tools are published but will stay hidden until the confirmation store is usable: …". Use a
+  lock-capable store shared by all workers (`redis`, `memcached`, `database`, `dynamodb`; `file` on one
+  server) in `confirmations.store`, not `null` or `array`, and make sure `APP_KEY` and `openssl`
+  with `aes-256-gcm` exist.
+- **A sign-off disappeared after `ai:review move`.** By design: a write needs a new sign-off on the
+  new slug.
+- **"discovery report is older than …" warning.** Run `ai:discover` before `ai:publish-tools` so the
+  evidence matches your current code.
+
+## Write operations: confirming fails
+
+The confirm endpoint answers `{message, status}`:
+
+| Code / `status` | Why | What to do |
+| --- | --- | --- |
+| `404 not_found` | Unknown id, expired and past `retain`, rotated `APP_KEY`, or the id belongs to another user, guard, tenant or origin. | Ask again in the chat. For console- or queue-made proposals, confirm on the `app.url` host. |
+| `409 in_progress` | Another confirm of the same id is running (double click, two tabs). | Wait and reload with `GET`; do not resend. |
+| `409 outcome_unknown` | A claim was never finished (crash, timeout, killed worker) and is older than `confirmations.in_flight_timeout`. It is never re-run. | Check your application for the change; ask again only if it did not happen. |
+| `409 cancelled` / `invalidated` / `context_changed` | It was cancelled, or the tool was republished, rolled back or its sign-off changed since the proposal. | Ask again: a new confirmation is made against the current tool. |
+| `409 recursive` | Confirm was called from inside a tool call or while a chat runs in the same process. | Confirm from its own request. |
+| `410 expired` | Older than `confirmations.ttl`. | Ask again. |
+| `422 payload_not_accepted` | The request sent a body. | Send none: to change a value, ask again. |
+| `400 header_required` | `X-Requested-With: XMLHttpRequest` is missing. | Add it to the `fetch` call. |
+| `419` | Your CSRF middleware rejected the request (Laravel's response, before the package). | Send `X-CSRF-TOKEN` (or the XSRF cookie); check the session cookie reaches the endpoint. |
+| `503 writes_disabled` / `store_unavailable` / `execution_disabled` | `tools.allow_writes` is off, the store is unusable, or `execution.enabled` is false. The confirmation is not consumed. | Fix the switch or store; it is confirmable again within the TTL. |
+
+A **200** with `performed: "no"` means your own route refused (a 403, a 422 with `result.errors`, a
+409). `performed: "unknown"` means a redirect or a 5xx: check the application. A `result.status` of
+`csrf_rejected` means the sub-request that runs your route had no usable session token; the host has
+no session for it.
+
 ## The command exits with code 1
 
 An option value was invalid, or a report could not be written. The error line says which.

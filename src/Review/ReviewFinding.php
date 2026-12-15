@@ -25,8 +25,10 @@ final class ReviewFinding
 
     public const CONFIG_DESCRIPTION_SHADOWED = 'config_description_shadowed';
 
+    public const WRITE_REFUSED = 'write_refused';
+
     /** Statuses that make `ai:publish-tools --strict` fail. */
-    public const STRICT = [self::STALE, self::UNPINNED, self::ORPHANED, self::INEFFECTIVE_KIND];
+    public const STRICT = [self::STALE, self::UNPINNED, self::ORPHANED, self::INEFFECTIVE_KIND, self::WRITE_REFUSED];
 
     public function __construct(public string $slug, public string $status, public string $detail) {}
 

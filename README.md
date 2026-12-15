@@ -5,13 +5,13 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **Discovery engine + read-only execution + review + dynamic corroboration + knowledge base (1.4).** The package statically analyzes an existing
+> **Discovery engine + read execution + review + dynamic corroboration + knowledge base + confirmed writes (1.5).** The package statically analyzes an existing
 > Laravel application and discovers **candidate business operations** — with source-cited
 > evidence. Discovery never executes your business logic and never modifies your source code.
 >
 > Since 1.1, operations proven to be safe *reads* can be published as tools and run **through
 > your app's own middleware and policies, as the current user** — directly or from a minimal
-> Claude chat (`AiAssistant::chat()`). Writes are never exposed. See
+> Claude chat (`AiAssistant::chat()`). See
 > [Running reads & chat](docs/execution.md).
 >
 > Since 1.2 you can review what is published: rename and re-describe tools, switch them off,
@@ -26,8 +26,12 @@
 > Since 1.4 the chat can also answer from **your own documents**: a tenant-aware keyword (BM25)
 > search over Markdown/text files, in English and Arabic, exposed as a built-in read-only
 > `search_knowledge` tool with `[K1]` citations. Off by default; no embeddings, no new service.
-> See [Knowledge base](docs/knowledge.md). The discovery command and JSON report format are a
-> stable contract since 1.0.0.
+> See [Knowledge base](docs/knowledge.md).
+>
+> Since 1.5 the assistant can **propose** changes to your data: the model only proposes, a developer
+> must have signed the write off, the user confirms the exact payload, and your own route runs once.
+> Off by default. See [Write operations](docs/writes.md). The discovery command and JSON report
+> format are a stable contract since 1.0.0.
 
 ## Why
 
@@ -112,6 +116,27 @@ redacted chat path, when an API key is set and knowledge is enabled.** Samples:
 [`examples/knowledge/`](examples/knowledge) and [`examples/knowledge-search.json`](examples/knowledge-search.json).
 Full guide: [Knowledge base](docs/knowledge.md).
 
+## Write operations (1.5)
+
+A write tool call never changes anything: it records a **pending confirmation**, your UI shows the
+exact change, and only the user's confirmation runs your own route (through your middleware,
+FormRequest and policies, as that user) **once**. Three locks must all be open: discovery's gates
+(authorization and ownership evidence, no conflict), a developer sign-off, and a runtime switch.
+
+```bash
+AI_ASSISTANT_ALLOW_WRITES=true                  # in .env; off by default
+php artisan ai:discover
+php artisan ai:review enable order.update --reason="Owner-only update; OrderPolicy@update is checked (OPS-91)."
+php artisan ai:publish-tools
+```
+
+The chat then returns `pending_confirmations`; your UI confirms with
+`POST /ai-assistant/confirmations/{id}` (CSRF-protected, header required) or the PHP API
+`AiAssistant::confirmations()`. Records are encrypted in a lock-capable cache store and keep no
+values once settled; replays return the stored outcome and a crash is never re-run. **No package
+transaction, `DELETE` still excluded.** Samples: [`examples/writes/`](examples/writes). Full guide:
+[Write operations](docs/writes.md).
+
 ## Documentation
 
 | | |
@@ -123,6 +148,7 @@ Full guide: [Knowledge base](docs/knowledge.md).
 | [Running reads & chat](docs/execution.md) | `ai:publish-tools`, execution gateway, `AiAssistant::chat()` |
 | [Review API](docs/review.md) | Overrides, `ai:review`, forced reads, versions, rollback, review audit |
 | [Dynamic corroboration](docs/dynamic.md) | Runtime traces from your tests, safety guard, rules, `ai:traces` |
+| [Write operations](docs/writes.md) | Proposed writes the user confirms: locks, sign-off, confirmation API, storage, audit, limits |
 | [Knowledge base](docs/knowledge.md) | Cited answers from your documents: front matter, tenants, audiences, `ai:knowledge`, safety |
 | [Business operations](docs/concepts/business-operations.md) | Grouping, slugs, kinds |
 | [Evidence model](docs/concepts/evidence-model.md) | Strengths, citations, completeness, eligibility |
@@ -133,7 +159,7 @@ Full guide: [Knowledge base](docs/knowledge.md).
 | [Troubleshooting](docs/troubleshooting.md) | Install issues, empty results, cache |
 | [Releasing & versioning](docs/releasing.md) | Version policy and release checklist |
 | [Roadmap](docs/roadmap.md) | What comes after discovery |
-| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest and a knowledge sample, generated from the test fixtures |
+| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest, a knowledge sample and a write-confirmation sample, generated from the test fixtures |
 | [Changelog](CHANGELOG.md) · [ADRs](docs/adr/README.md) | History and design decisions |
 
 ## Compatibility
@@ -148,7 +174,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-1119 tests. Discovery accuracy is measured as operation-level **precision/recall against
+1391 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

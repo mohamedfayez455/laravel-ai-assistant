@@ -13,6 +13,7 @@ use MohamedFayez\AiAssistant\Assistant;
  * @method static \MohamedFayez\AiAssistant\Execution\ToolResult execute(string $tool, array $args = [], ?\MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext $ctx = null)
  * @method static \MohamedFayez\AiAssistant\Review\ReviewManager review()
  * @method static \MohamedFayez\AiAssistant\Knowledge\KnowledgeManager knowledge()
+ * @method static \MohamedFayez\AiAssistant\Confirmation\ConfirmationManager confirmations()
  *
  * @see Assistant
  */

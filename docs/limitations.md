@@ -88,12 +88,31 @@ The [knowledge base](knowledge.md) (1.4) is deliberately small:
 - The index format is internal; the `EmbeddingProvider` and `VectorStore` contracts are
   experimental and unused by the runtime.
 
+## Write operations
+
+[Write operations](writes.md) (1.5) are deliberately narrow; the full list is in
+[its limitations](writes.md#14-limitations). In short:
+
+- **Only `POST`, `PUT` and `PATCH`** routes with scalar inputs, authentication middleware and a
+  developer sign-off. `DELETE` and anything classified destructive or unknown stay excluded (roadmap
+  P7), as do mixed-verb routes, required array inputs, uploads and guest writes.
+- **No package transaction**, and a route that fails with a 5xx after writing is reported as
+  `performed: unknown`. Nothing is retried.
+- **A sign-off stands in for missing tests only.** It is an unverified assertion by a developer; the
+  evidence it is pinned to comes from a discovery report that can be stale (the package warns).
+- **Exactly-once rests on a lock-capable cache store.** Concurrency is covered by in-process tests,
+  not by a multi-process Redis test. In-process code with reflection can defeat the dispatch
+  capability.
+- The write-authentication check recognises `auth`, `auth:*` and `Authenticate` by name.
+- A user who confirms without reading is the residual risk of any confirmation.
+
 ## Scope of this release
 
-As of 1.4: read-only tool execution and a minimal Claude chat ([Execution](execution.md)),
+As of 1.5: read tool execution and a minimal Claude chat ([Execution](execution.md)),
 developer review of published tools ([Review](review.md)), dynamic corroboration from your
-own tests ([Dynamic](dynamic.md)) and a keyword knowledge base ([Knowledge](knowledge.md)). Not yet:
-semantic search, write execution, or an HTTP review UI — see the [Roadmap](roadmap.md).
+own tests ([Dynamic](dynamic.md)), a keyword knowledge base ([Knowledge](knowledge.md)) and writes
+that the user confirms ([Write operations](writes.md)). Not yet:
+semantic search, destructive operations, guardrails such as cost limits, or an HTTP review UI — see the [Roadmap](roadmap.md).
 Discovery results remain advisory; only tools published to the signed manifest are executable.
 
 Next: [Troubleshooting](troubleshooting.md)

@@ -22,6 +22,14 @@ use MohamedFayez\AiAssistant\Domain\OperationKind;
  */
 final class EligibilityEvaluator
 {
+    /** The two sentences of the tests box (the write gate treats these as "sign-off may stand in"). */
+    public const REASON_TESTS_WEAK = 'Test evidence is only a class reference (weak) — no test calls the route, URI or action.';
+
+    public const REASON_TESTS_NONE = 'No test coverage reference found.';
+
+    /** The sentence of a write_ok operation. */
+    public const REASON_WRITE_OK = 'Write with ownership, authorization, tests, and no conflicts (still requires human sign-off before exposure).';
+
     public function evaluate(OperationDraft $draft, Completeness $completeness): Eligibility
     {
         $hasConflict = $this->hasConflict($draft);
@@ -58,15 +66,15 @@ final class EligibilityEvaluator
         if (! $this->strong($draft, EvidenceCategory::Test)) {
             // Static test evidence only: a runtime observation must not change the wording (or any verdict).
             $writeReasons[] = $this->staticKnown($draft, EvidenceCategory::Test)
-                ? 'Test evidence is only a class reference (weak) — no test calls the route, URI or action.'
-                : 'No test coverage reference found.';
+                ? self::REASON_TESTS_WEAK
+                : self::REASON_TESTS_NONE;
         }
         if ($hasConflict) {
             $writeReasons[] = 'Has an unresolved conflict.';
         }
         $writeOk = $writeReasons === [];
         if ($writeOk) {
-            $writeReasons[] = 'Write with ownership, authorization, tests, and no conflicts (still requires human sign-off before exposure).';
+            $writeReasons[] = self::REASON_WRITE_OK;
         }
 
         return new Eligibility($readOk, $writeOk, $readReasons, $writeReasons);

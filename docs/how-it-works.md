@@ -93,6 +93,16 @@ chunks the user may see with BM25 and returns cited excerpts. No analysis happen
 nothing is executed, and nothing leaves the server except through the existing chat path. See
 [Knowledge base](knowledge.md).
 
+## 9. Write operations (runtime, separate from discovery)
+
+Since 1.5 a write the developer signed off can be **proposed** by the chat and confirmed by the
+user. Discovery still only reads: it supplies the write evidence (authorization, ownership,
+classification) that `ai:review enable --reason` pins, and `ai:publish-tools` re-applies the gates
+when it compiles the manifest. At runtime a write tool call is validated and stored as an encrypted,
+payload-bound pending confirmation in the cache; the user confirms it through a package route (or the
+PHP API), and only then is the bound payload dispatched, once, as the same sub-request used for
+reads but with a JSON body. See [Write operations](writes.md).
+
 ## Source layout
 
 ```
@@ -100,6 +110,7 @@ src/
 ├── Analysis/        route providers, php-parser wrapper, codebase index
 ├── Discovery/       clusterer, analyzers, engine, evaluators
 ├── Domain/          BusinessOperation, Evidence, Citation, Completeness, …
+├── Confirmation/    pending writes: manager, encrypted cache store, public shape
 ├── Dynamic/         trace recorder, writer and reader (internal trace format)
 ├── Knowledge/       ingest, tokenizer, signed partition index, BM25 search, search_knowledge tool
 ├── Tenancy/         tenant keys and the default TenantResolver

@@ -202,6 +202,11 @@ final class ToolManifest
                 throw new ManifestInvalid("Duplicate tool name '{$tool->name}' in manifest.");
             }
 
+            // A write needs a SIGNED manifest: an unkeyed (plain sha256) one can be forged by whoever can edit the file.
+            if ($tool->isWrite() && $key === null) {
+                throw new ManifestInvalid('A manifest with write tools must be signed with the application key (app.key is empty).');
+            }
+
             $names[$tool->name] = true;
             $tools[] = $tool;
         }

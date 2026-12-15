@@ -14,6 +14,7 @@ use MohamedFayez\AiAssistant\Review\OverrideMerger;
 use MohamedFayez\AiAssistant\Review\OverrideSet;
 use MohamedFayez\AiAssistant\Review\ReviewFinding;
 use MohamedFayez\AiAssistant\Review\SourcePrecedence;
+use MohamedFayez\AiAssistant\Review\WriteGate;
 
 /**
  * Turns a discovery report into a ToolManifest. Runs in the booted host app so
@@ -61,6 +62,7 @@ final class ManifestPublisher
         $include = $this->patterns('include');
         $auto = (bool) ($this->config['auto_enable_reads'] ?? true);
         $allowForced = (bool) ($this->config['allow_forced_reads'] ?? true);
+        $allowWrites = (bool) ($this->config['allow_writes'] ?? false);
         $descriptions = is_array($this->config['descriptions'] ?? null) ? $this->config['descriptions'] : [];
         $overrides ??= OverrideSet::empty();
 
@@ -103,6 +105,40 @@ final class ManifestPublisher
                 $skipped[] = ['slug' => $slug, 'reason' => (string) $reason];
 
                 continue;
+            }
+
+            // A write needs a developer sign-off (ADR 0013); every other combination keeps the 1.4 path below.
+            if ($ov->writeSignoff() !== null) {
+                if (($op['kind'] ?? null) === 'write') {
+                    if ($this->excluded($slug, $exclude)) {
+                        $skipped[] = ['slug' => $slug, 'reason' => 'excluded by tools.exclude'];
+
+                        continue;
+                    }
+
+                    if ($ov->enabled() === false) {
+                        $skipped[] = ['slug' => $slug, 'reason' => 'disabled by review override'];
+
+                        continue;
+                    }
+
+                    [$bound, $why] = $binder->bindWrite($op);
+                    $decision = $merger->decideWrite($op, $ov, $bound, $why, $this->hashKey !== null, $allowWrites);
+                    $findings = array_merge($findings, $decision['findings']);
+
+                    if ($decision['skip'] !== null) {
+                        $skipped[] = ['slug' => $slug, 'reason' => $decision['skip']];
+
+                        continue;
+                    }
+
+                    $candidates[] = ['op' => $op, 'bound' => $bound, 'ov' => $ov, 'forced' => false, 'write' => true];
+
+                    continue;
+                }
+
+                $kind = $op['kind'] ?? null;
+                $findings[] = new ReviewFinding($slug, ReviewFinding::WRITE_REFUSED, 'write_signoff on an operation that is kind='.(is_string($kind) ? $kind : 'unknown').'; only kind=write can be signed off');
             }
 
             // Hard gates 1 and 2 come first and nothing an override says can change them.
@@ -176,19 +212,30 @@ final class ManifestPublisher
             $ov = $c['ov'];
             $binding = $c['bound']['binding'];
             $configText = isset($descriptions[$slug]) && is_string($descriptions[$slug]) ? $descriptions[$slug] : null;
-            $baseline = trim(trim((string) ($op['description'] ?? '')).' Read-only. Returns JSON from GET '.$binding['uri'].'.');
+            $write = ($c['write'] ?? false) === true;
+            $baseline = $write
+                ? trim((string) ($op['description'] ?? ''))
+                : trim(trim((string) ($op['description'] ?? '')).' Read-only. Returns JSON from GET '.$binding['uri'].'.');
 
             if ($precedence->configShadowed($configText, $ov)) {
                 $findings[] = new ReviewFinding($slug, ReviewFinding::CONFIG_DESCRIPTION_SHADOWED, 'overrides.json sets the description; tools.descriptions is ignored for this operation');
             }
 
+            $description = $precedence->description($baseline, $configText, $ov);
+
+            if ($write) {
+                $description = trim($description.' Changes data: proposes '.$binding['method'].' '.$binding['uri'].'; runs only after the user confirms.');
+            }
+
             $tools[] = new ToolDefinition(
                 $precedence->name($ov) ?? $names[$slug],
                 $slug,
-                $precedence->description($baseline, $configText, $ov),
+                $description,
                 $precedence->schema($c['bound']['built']['schema'], $ov),
                 $binding,
-                $this->reviewBlock($ov, $c['forced']),
+                $this->reviewBlock($ov, $c['forced'], $write, $write ? $this->writeTests($op) : false),
+                $write ? 'write' : 'read',
+                $write,
             );
         }
 
@@ -212,7 +259,7 @@ final class ManifestPublisher
      *
      * @return ?array<string, mixed>
      */
-    private function reviewBlock(?Override $fresh, bool $forced): ?array
+    private function reviewBlock(?Override $fresh, bool $forced, bool $write = false, bool $tests = false): ?array
     {
         if ($fresh === null) {
             return null;
@@ -232,7 +279,24 @@ final class ManifestPublisher
             $review['evidence_digest'] = (string) $force['evidence_digest'];
         }
 
+        if ($write) {
+            $signoff = (array) $fresh->writeSignoff();
+            $review['write_signoff'] = [
+                'reason' => trim((string) $signoff['reason']),
+                'evidence_digest' => (string) $signoff['evidence_digest'],
+                'tests' => $tests,
+            ];
+        }
+
         return $review;
+    }
+
+    /**
+     * @param  array<string, mixed>  $op
+     */
+    private function writeTests(array $op): bool
+    {
+        return (new WriteGate)->testsSatisfied($op);
     }
 
     /**

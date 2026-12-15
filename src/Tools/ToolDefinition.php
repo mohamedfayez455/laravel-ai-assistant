@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Tools;
 
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
+use MohamedFayez\AiAssistant\Review\Canonical;
 
 /**
  * One published tool: what the model sees (name, description, input schema) and
@@ -14,8 +15,9 @@ final class ToolDefinition
 {
     /**
      * @param  array<string, mixed>  $inputSchema  JSON Schema (object, additionalProperties false).
-     * @param  array{method: string, uri: string, route_name: ?string, action: string, path_params: list<string>, query_params: list<string>, auth_guards: list<string>}  $binding
-     * @param  ?array{source: string, fields: list<string>, forced: bool, force_reason?: string, evidence_digest?: string}  $review  Signed override provenance; null = none (serialised exactly as in 1.1).
+     * @param  array{method: string, uri: string, route_name: ?string, action: string, path_params: list<string>, query_params: list<string>, body_params?: list<string>, auth_guards: list<string>}  $binding  `body_params` only on writes.
+     * @param  ?array{source: string, fields: list<string>, forced: bool, force_reason?: string, evidence_digest?: string, write_signoff?: array{reason: string, evidence_digest: string, tests: bool}}  $review  Signed override provenance; null = none (serialised exactly as in 1.1).
+     * @param  string  $kind  `read` (default, not serialised) or `write` (serialised, with `confirm`).
      */
     public function __construct(
         public string $name,
@@ -24,6 +26,8 @@ final class ToolDefinition
         public array $inputSchema,
         public array $binding,
         public ?array $review = null,
+        public string $kind = 'read',
+        public bool $confirm = false,
     ) {}
 
     /**
@@ -47,15 +51,40 @@ final class ToolDefinition
             }
         }
 
-        return new self($data['name'], $data['slug'], $data['description'], $schema, [
+        $review = self::reviewFrom($data['review'] ?? null);
+        $kind = $data['kind'] ?? 'read';
+        $confirm = $data['confirm'] ?? false;
+
+        if (! in_array($kind, ['read', 'write'], true) || ! is_bool($confirm)) {
+            throw new ManifestInvalid('Malformed tool kind in manifest.');
+        }
+
+        // Writes: method != GET <=> kind = write <=> confirm = true <=> a signed-off review block. Anything else is a forgery.
+        $write = $binding['method'] !== 'GET';
+        $signed = $review !== null && isset($review['write_signoff']);
+
+        if ($write !== ($kind === 'write') || $write !== $confirm || $write !== $signed || array_key_exists('body_params', $binding) !== $write
+            || ($write && ! in_array($binding['method'], ['POST', 'PUT', 'PATCH'], true))
+            || ($write && ($review['forced'] ?? false) !== false)) {
+            throw new ManifestInvalid('Inconsistent write tool entry in manifest.');
+        }
+
+        $out = [
             'method' => $binding['method'],
             'uri' => $binding['uri'],
             'route_name' => is_string($binding['route_name'] ?? null) ? $binding['route_name'] : null,
             'action' => $binding['action'],
             'path_params' => self::strings($binding['path_params'] ?? []),
             'query_params' => self::strings($binding['query_params'] ?? []),
-            'auth_guards' => self::strings($binding['auth_guards'] ?? []),
-        ], self::reviewFrom($data['review'] ?? null));
+        ];
+
+        if ($write) {
+            $out['body_params'] = self::strings($binding['body_params']);
+        }
+
+        $out['auth_guards'] = self::strings($binding['auth_guards'] ?? []);
+
+        return new self($data['name'], $data['slug'], $data['description'], $schema, $out, $review, $kind, $confirm);
     }
 
     /**
@@ -75,15 +104,36 @@ final class ToolDefinition
             'name' => $this->name,
             'slug' => $this->slug,
             'description' => $this->description,
-            'input_schema' => $schema,
-            'binding' => $this->binding,
         ];
+
+        // Only writes carry these keys, so read tools serialise (and hash) exactly as in 1.4.
+        if ($this->isWrite()) {
+            $out['kind'] = 'write';
+            $out['confirm'] = true;
+        }
+
+        $out['input_schema'] = $schema;
+        $out['binding'] = $this->binding;
 
         if ($this->review !== null) {
             $out['review'] = $this->review;
         }
 
         return $out;
+    }
+
+    public function isWrite(): bool
+    {
+        return $this->kind === 'write';
+    }
+
+    /**
+     * Identity of everything the model and the user were shown for this tool (binding, schema,
+     * description and the signed sign-off). A pending confirmation is bound to it.
+     */
+    public function hash(): string
+    {
+        return hash('sha256', Canonical::json($this->toArray()));
     }
 
     /**
@@ -127,6 +177,16 @@ final class ToolDefinition
             if (is_string($review[$key] ?? null)) {
                 $out[$key] = $review[$key];
             }
+        }
+
+        if (array_key_exists('write_signoff', $review)) {
+            $w = $review['write_signoff'];
+
+            if (! is_array($w) || ! is_string($w['reason'] ?? null) || ! is_string($w['evidence_digest'] ?? null) || ! is_bool($w['tests'] ?? null)) {
+                throw new ManifestInvalid('Malformed write sign-off in manifest.');
+            }
+
+            $out['write_signoff'] = ['reason' => $w['reason'], 'evidence_digest' => $w['evidence_digest'], 'tests' => $w['tests']];
         }
 
         return $out;

@@ -58,6 +58,10 @@ final class RollbackVerifier
             return 'the operation is no longer in the discovery report';
         }
 
+        if ($tool->isWrite()) {
+            return $this->writeProblem($tool, $op, $keyed, $overrides, $toolsConfig);
+        }
+
         if (($op['kind'] ?? null) !== 'read') {
             return 'the operation is now kind='.(is_string($op['kind'] ?? null) ? $op['kind'] : 'unknown');
         }
@@ -122,6 +126,69 @@ final class RollbackVerifier
 
         if (! $tool->isForced() && ! ((bool) ($toolsConfig['auto_enable_reads'] ?? true) || ($fresh && $ov->enabled() === true) || $this->included($slug, $toolsConfig))) {
             return 'not in tools.include (auto_enable_reads=false)';
+        }
+
+        return null;
+    }
+
+    /**
+     * A write tool survives only while everything that let it be published still holds: it is still a
+     * kind = write operation, the write gate passes, the CURRENT overrides hold a fresh sign-off with
+     * the signed digest, allow_writes and the key are present and the live route is what was signed.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $toolsConfig
+     */
+    private function writeProblem(ToolDefinition $tool, array $op, bool $keyed, OverrideSet $overrides, array $toolsConfig): ?string
+    {
+        if (($op['kind'] ?? null) !== 'write') {
+            return 'the operation is now kind='.(is_string($op['kind'] ?? null) ? $op['kind'] : 'unknown');
+        }
+
+        if (! (bool) ($toolsConfig['allow_writes'] ?? false) || ! $keyed) {
+            return 'writes are disabled (tools.allow_writes or app.key)';
+        }
+
+        $gate = (new WriteGate)->refusal($op);
+        if ($gate !== null) {
+            return $gate;
+        }
+
+        [$bound, $why] = $this->binder->bindWrite($op);
+
+        if ($bound === null) {
+            return 'the route is no longer bindable: '.$why;
+        }
+
+        $signed = $this->fingerprints->of(['route' => null, 'built' => ['schema' => $tool->inputSchema], 'binding' => $tool->binding]);
+        $live = $this->fingerprints->of($bound);
+        unset($signed['middleware'], $live['middleware']);
+
+        $diff = $this->fingerprints->diff($signed, $live);
+        if ($diff !== []) {
+            return 'the live route changed: '.implode('; ', $diff);
+        }
+
+        foreach ($this->patterns($toolsConfig, 'exclude') as $pattern) {
+            if (ManifestPublisher::matches($tool->slug, $pattern)) {
+                return 'excluded by tools.exclude';
+            }
+        }
+
+        $ov = $overrides->get($tool->slug);
+
+        if ($ov !== null && $ov->enabled() === false) {
+            return 'disabled by review override';
+        }
+
+        $signoff = $ov !== null ? $ov->writeSignoff() : null;
+
+        if ($signoff === null || $this->merger->writeStatus($op, $bound, null, $ov)[0] !== OverrideMerger::FRESH) {
+            return 'the current overrides no longer hold a fresh write sign-off for it';
+        }
+
+        if ($signoff['evidence_digest'] !== ($tool->review['write_signoff']['evidence_digest'] ?? null)) {
+            return 'the write sign-off was renewed since this version was published';
         }
 
         return null;

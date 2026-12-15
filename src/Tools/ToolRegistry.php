@@ -11,14 +11,24 @@ use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
  * Runtime view of the published manifest. `tools.exclude` and
  * `tools.allow_forced_reads = false` are re-applied on every lookup, so they work
  * as kill switches without republishing (forced reads are hidden, so the
- * gateway also refuses them).
+ * gateway also refuses them). Write tools are visible only with
+ * `tools.allow_writes`, a signed manifest and a usable confirmation store.
  */
 final class ToolRegistry
 {
     /**
      * @param  list<string>  $exclude
+     * @param  ?\Closure(): bool  $storeUsable  Is the confirmation store usable? Called lazily, only for a write tool and only when
+     *                                          allow_writes is on, so read-only installs never touch the cache. null = not usable.
      */
-    public function __construct(private string $manifestPath, private array $exclude = [], private ?string $hashKey = null, private bool $allowForced = true) {}
+    public function __construct(
+        private string $manifestPath,
+        private array $exclude = [],
+        private ?string $hashKey = null,
+        private bool $allowForced = true,
+        private bool $allowWrites = false,
+        private ?\Closure $storeUsable = null,
+    ) {}
 
     /**
      * @throws ManifestInvalid
@@ -71,6 +81,11 @@ final class ToolRegistry
 
     private function visible(ToolDefinition $tool): bool
     {
+        // Writes need all three: the runtime switch, a SIGNED manifest and a usable confirmation store.
+        if ($tool->isWrite()) {
+            return $this->allowWrites && $this->hashKey !== null && $this->storeUsable !== null && (bool) ($this->storeUsable)();
+        }
+
         // Forced reads exist only in a SIGNED manifest: an unkeyed (plain sha256) one can be forged.
         return ! $tool->isForced() || ($this->allowForced && $this->hashKey !== null);
     }

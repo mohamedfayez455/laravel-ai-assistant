@@ -1,0 +1,59 @@
+{
+    "note": "The write tool entry of a real ai:publish-tools run (tools.allow_writes on) for shop_write.update, signed off in overrides.json. manifest_hash is an HMAC keyed with a throwaway test key: a SAMPLE that will not verify in your app. A real manifest is signed with your APP_KEY and built per environment, not committed.",
+    "manifest_hash": "34a3f67bebcb6f461f770eddf062598673e5d28b8f146ba7dc633111c586268f",
+    "tool": {
+        "name": "shop_write_update",
+        "slug": "shop_write.update",
+        "description": "Shop Write Update (candidate; PATCH shop/orders/{order}). Changes data: proposes PATCH shop/orders/{order}; runs only after the user confirms.",
+        "kind": "write",
+        "confirm": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "order": {
+                    "type": "integer",
+                    "pattern": "^(?:[0-9]+)$"
+                },
+                "note": {
+                    "type": "string",
+                    "maxLength": 1000
+                },
+                "status": {
+                    "type": "string",
+                    "maxLength": 1000
+                }
+            },
+            "required": [
+                "order"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "PATCH",
+            "uri": "shop/orders/{order}",
+            "route_name": "shop.orders.update",
+            "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ShopWriteController@update",
+            "path_params": [
+                "order"
+            ],
+            "query_params": [],
+            "body_params": [
+                "note",
+                "status"
+            ],
+            "auth_guards": []
+        },
+        "review": {
+            "source": "developer_modified",
+            "fields": [
+                "write_signoff"
+            ],
+            "forced": false,
+            "write_signoff": {
+                "reason": "Owner-only update: ShopOrderPolicy@update is checked in the controller. No test covers it yet (ticket OPS-91).",
+                "evidence_digest": "sha256:157708fd0cd374fd40a2fe475100b1d0c727899ae98edea19180e1609876aaaf",
+                "tests": false
+            }
+        }
+    }
+}

@@ -25,6 +25,9 @@ final class ExecutionScope
 
     private bool $mismatched = false;
 
+    /** Chat runs in progress in this process (a confirmation can never be given while one runs). */
+    private int $chats = 0;
+
     public function depth(): int
     {
         return $this->depth;
@@ -47,6 +50,21 @@ final class ExecutionScope
         if ($this->depth === 0) {
             $this->clear();
         }
+    }
+
+    public function enterChat(): void
+    {
+        $this->chats++;
+    }
+
+    public function leaveChat(): void
+    {
+        $this->chats = max(0, $this->chats - 1);
+    }
+
+    public function chatActive(): bool
+    {
+        return $this->chats > 0;
     }
 
     /**

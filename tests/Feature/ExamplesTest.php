@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace MohamedFayez\AiAssistant\Tests\Feature;
 
+use Carbon\Carbon;
 use Fixtures\GatewayShop\Support\OwnerCheck;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
 use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Dynamic\TraceReader;
+use MohamedFayez\AiAssistant\Execution\GuardAuthContext;
 use MohamedFayez\AiAssistant\Facades\AiAssistant;
 use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
 use MohamedFayez\AiAssistant\Llm\LlmResponse;
@@ -202,6 +206,142 @@ final class ExamplesTest extends ReviewTestCase
         self::assertCount(4, $files);
         foreach ($files as $file) {
             self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', (string) file_get_contents($file), $file.' leaks a local path');
+        }
+    }
+
+    /**
+     * examples/writes/: a write sign-off authored through the review API, the write tool entry of a real publish,
+     * a chat that only proposes (the HTTP response carries `pending_confirmations`) and the confirm endpoint's answers
+     * (completed, a replay, and a host 422 that was not performed). Only the model's reply text is scripted.
+     */
+    public function test_the_writes_example_is_what_the_current_engine_produces(): void
+    {
+        Carbon::setTestNow('2026-12-10T10:00:00Z');
+        $this->beforeApplicationDestroyed(static fn () => Carbon::setTestNow());
+
+        $config = $this->app['config'];
+        $config->set('app.url', 'http://localhost');
+        $config->set('cache.default', 'array');
+        $config->set('ai-assistant.tools.allow_writes', true);
+        $config->set('ai-assistant.http.enabled', true);
+        $config->set('ai-assistant.http.middleware', ['web', 'auth']);
+
+        // The shop's write routes and the package's own routes (registered at boot only with these switches on).
+        Route::group([], $this->gatewayShopPath().'/routes/writes.php');
+        Route::group([], dirname(__DIR__, 2).'/routes/ai-assistant.php');
+        $this->app['router']->getRoutes()->refreshNameLookups();
+        $this->app['router']->getRoutes()->refreshActionLookups();
+
+        // Fixed timestamps in the host's answer.
+        DB::table('orders')->update(['created_at' => '2026-12-01 09:00:00', 'updated_at' => '2026-12-01 09:00:00']);
+
+        self::assertSame(0, Artisan::call('ai:discover', ['--path' => $this->gatewayShopPath(), '--source' => 'runtime', '--format' => 'json', '--output' => $this->dir, '--no-traces' => true, '--fresh' => true]));
+
+        if ($this->regenerate()) {
+            @unlink($this->overridesPath());
+            $by = new ReviewActor('jane', ReviewActor::SOURCE_CLI, false);
+            $this->manager()->enable('shop_write.update', $by, null, 'Owner-only update: ShopOrderPolicy@update is checked in the controller. No test covers it yet (ticket OPS-91).');
+            $this->manager()->enable('shop_write.add_note', $by, null, 'Owner-only: ShopOrderPolicy@update is checked in the controller; the FormRequest rejects bad notes.');
+
+            $data = json_decode((string) file_get_contents($this->overridesPath()), true);
+            foreach ($data['overrides'] as $slug => $override) {
+                $data['overrides'][$slug]['reviewed_at'] = '2026-12-10T10:00:00Z';
+            }
+            @mkdir($this->examples('writes'), 0755, true);
+            file_put_contents($this->examples('writes/overrides.json'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
+        }
+
+        copy($this->examples('writes/overrides.json'), $this->overridesPath());
+        self::assertSame(0, Artisan::call('ai:publish-tools', ['--strict' => true]), 'writes/overrides.json must publish without findings');
+
+        $manifest = $this->manifestArray();
+        $tools = array_column($manifest['tools'], null, 'slug');
+        self::assertEqualsCanonicalizing(['shop_write.update', 'shop_write.add_note'], array_keys($tools));
+        self::assertTrue(ToolManifest::load($this->manifestPath(), ToolManifest::configuredKey())->tool('shop_write_update')->isWrite());
+
+        $order = $this->aliceOrder->id;
+        $id1 = '3f9a1c7e5b2d4f80a6c1e9d3b7f50a42';
+        $id2 = 'b81d6e0a94c2437f9e5a1d2c8f60b73e';
+        $chatId = '00000000-0000-4000-8000-000000000000';
+        $swap = [$chatId => null];
+
+        $llm = new FakeLlmProvider([
+            LlmResponse::toolUse([['id' => 'toolu_example', 'name' => 'shop_write_update', 'input' => ['order' => $order, 'note' => 'Leave it at the door']]]),
+            LlmResponse::text('I have asked you to confirm this change to order '.$order.'. It is not done until you confirm.'),
+        ]);
+        $this->app->instance(LlmProvider::class, $llm);
+
+        $http = $this->actingAs($this->alice)->postJson('/ai-assistant/chat', ['messages' => [['role' => 'user', 'content' => 'Add the note "Leave it at the door" to order '.$order.'.']]]);
+        $http->assertOk();
+        $chat = $http->json();
+        $first = $chat['pending_confirmations'][0]['id'];
+        $swap[$chat['chat_id']] = $chatId;
+        $swap[$first] = $id1;
+        self::assertSame('open', DB::table('orders')->where('id', $order)->value('status'));
+        self::assertNull(DB::table('orders')->where('id', $order)->value('note'), 'the chat run changed nothing');
+
+        $seen = json_decode((string) end($llm->requests[1]->messages)->content[0]['content'], true);
+
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $completed = $this->actingAs($this->alice)->withHeaders($headers)->postJson('/ai-assistant/confirmations/'.$first);
+        $completed->assertOk();
+        $replay = $this->actingAs($this->alice)->withHeaders($headers)->postJson('/ai-assistant/confirmations/'.$first);
+        $replay->assertOk();
+        self::assertTrue($replay->json('replayed'));
+        self::assertSame('Leave it at the door', DB::table('orders')->where('id', $order)->value('note'));
+
+        // A second proposal (from PHP, as a host would) that the host's FormRequest rejects with a 422.
+        $ctx = GuardAuthContext::for($this->alice, 'web');
+        $bad = AiAssistant::confirmations()->propose('shop_write_add_note', ['order' => $order, 'note' => 'invalid'], $ctx, $chatId);
+        $swap[$bad->id] = $id2;
+        $rejected = $this->actingAs($this->alice)->withHeaders($headers)->postJson('/ai-assistant/confirmations/'.$bad->id);
+        $rejected->assertOk();
+        self::assertSame('no', $rejected->json('performed'));
+        self::assertSame('validation_error', $rejected->json('result.status'));
+
+        // Objects, not arrays: an empty `payload` stays {} exactly as the endpoint sends it.
+        $encode = static fn (array $data): string => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $fix = static fn (string $json): string => strtr($json, array_filter($swap, static fn ($v) => $v !== null));
+
+        $tool = $tools['shop_write.update'];
+        $generated = [
+            'writes/write-tool.json' => $fix($encode([
+                'note' => 'The write tool entry of a real ai:publish-tools run (tools.allow_writes on) for shop_write.update, signed off in overrides.json. manifest_hash is an HMAC keyed with a throwaway test key: a SAMPLE that will not verify in your app. A real manifest is signed with your APP_KEY and built per environment, not committed.',
+                'manifest_hash' => $manifest['manifest_hash'],
+                'tool' => $tool,
+            ]))."\n",
+            'writes/chat-pending.json' => $fix($encode([
+                'note' => 'Real output of the package. A chat turn in which the model proposed a write: nothing ran. Only the model\'s reply text is scripted (a fake model); the ids are fixed placeholders (real ones are random).',
+                'question' => 'Add the note "Leave it at the door" to order '.$order.'.',
+                'tool_result_seen_by_the_model' => $seen,
+                'response' => $chat,
+            ]))."\n",
+            'writes/confirm-responses.json' => $fix($encode([
+                'note' => 'Real answers of POST /ai-assistant/confirmations/{id} (the request carries X-Requested-With: XMLHttpRequest and no body). Whatever the host route answers is HTTP 200 here, with `result` and `performed`; a repeat returns the stored outcome with replayed: true and does not run the route again. The values of a settled confirmation are never shown again.',
+                'completed' => ['http_status' => $completed->getStatusCode(), 'body' => json_decode((string) $completed->getContent())],
+                'replay' => ['http_status' => $replay->getStatusCode(), 'body' => json_decode((string) $replay->getContent())],
+                'host_validation_error' => ['http_status' => $rejected->getStatusCode(), 'body' => json_decode((string) $rejected->getContent())],
+            ]))."\n",
+        ];
+
+        foreach ($generated as $name => $contents) {
+            if ($this->regenerate()) {
+                file_put_contents($this->examples($name), $contents);
+            }
+
+            self::assertSame((string) file_get_contents($this->examples($name)), $contents, 'examples/'.$name.' is stale: run `composer examples`');
+        }
+
+        // The sign-off kept the tests box open, the chat result has the HTTP shape, and the completed one holds no values.
+        self::assertFalse($tool['review']['write_signoff']['tests']);
+        self::assertSame('pending_confirmation', $seen['status']);
+        self::assertArrayNotHasKey('id', $seen);
+        self::assertSame([], (array) $completed->json('confirmation.payload'));
+
+        foreach (array_merge(array_keys($generated), ['writes/overrides.json']) as $name) {
+            self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', (string) file_get_contents($this->examples($name)), $name.' leaks a local path');
+            self::assertStringNotContainsString($first, (string) file_get_contents($this->examples($name)));
+            self::assertStringNotContainsString($bad->id, (string) file_get_contents($this->examples($name)));
         }
     }
 

@@ -134,6 +134,29 @@ php artisan ai:knowledge status --check          # CI: fail if the index is miss
 php artisan ai:knowledge search "refund" --user=1 --json
 ```
 
+## Write operations (1.5)
+
+[Write operations](writes.md) add options to two existing commands; nothing else about them changes
+(exit codes stay `0` / `1`).
+
+```bash
+php artisan ai:review list --status=write
+php artisan ai:review show order.update
+php artisan ai:review enable order.update --reason="Owner-only update; OrderPolicy@update is checked (OPS-91)."
+php artisan ai:review move order.old --to=order.update
+php artisan ai:publish-tools
+```
+
+| Command | What is new |
+| --- | --- |
+| `ai:review enable <slug> --reason="…"` | On a `kind = write` operation this is the **write sign-off**, not a plain enable: it needs `--reason` (20–500 characters), `tools.allow_writes = true` and an `APP_KEY`. It shows the write reasons, the authorization and ownership evidence, whether the tests box was satisfied by discovered evidence (`NO TESTS — your sign-off replaces them` otherwise), the method, URI and body fields, and asks to confirm (`--yes` skips). It refuses, naming the gate, when discovery does not allow the write (conflict, missing ownership or authorization, `cross_owner_unchecked`, destructive or unknown kind) or the route cannot be bound. Without `--reason` it refuses with "writes need --reason". |
+| `ai:review list --status=write` | Lists write operations with their state (`signed_off`, `candidate`, `ineligible`), whether tests satisfied the box, whether published, and the refusal when ineligible. |
+| `ai:review show <slug>` | For a write: the state, the route that would run, the write reasons, the evidence and the sign-off reason, labelled "developer assertion — not verified by discovery". |
+| `ai:review accept <slug>` | Re-pins the route and the write evidence digest after showing the diff; your reason is kept. It refuses a sign-off that was given for another operation. |
+| `ai:review disable` / `reset` | Drop / remove the sign-off. |
+| `ai:review move <old> --to=<new>` | **Does not carry a write sign-off.** It prints that the write needs a new `ai:review enable` on the new slug. |
+| `ai:publish-tools` | Prints a write as `PATCH orders/{order}  [write, user confirms]`, warns when the confirmation store is unusable (the write stays hidden) or is a `file` store, and prints the discovery report's `generated_at`, age and `sha256`, with warnings when it is older than the newest PHP file or than `tools.write_report_max_age_hours`. `--strict` also fails on a `write_refused` finding. `ai:review rollback` prints the same freshness lines. |
+
 ## Caching
 
 Results are cached under `storage.cache_path`, keyed by a fingerprint of every scanned PHP file,

@@ -14,11 +14,11 @@ final class OverrideSet
 {
     public const SCHEMA_VERSION = 1;
 
-    private const KEYS = ['enabled', 'name', 'description', 'parameters', 'force_enable', 'fingerprint', 'reviewed_by', 'reviewed_at', 'note'];
+    private const KEYS = ['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff', 'fingerprint', 'reviewed_by', 'reviewed_at', 'note'];
 
     private const FINGERPRINT_KEYS = ['action', 'auth_guards', 'method', 'path_params', 'query_params', 'route_name', 'uri'];
 
-    private const FINGERPRINT_OPTIONAL = ['middleware', 'schema_hash'];
+    public const FINGERPRINT_OPTIONAL = ['middleware', 'schema_hash', 'body_params'];
 
     /**
      * @param  array<string, Override>  $overrides
@@ -221,6 +221,7 @@ final class OverrideSet
             $known = array_merge(
                 array_column((array) $fingerprint['path_params'], 'name'),
                 array_column((array) $fingerprint['query_params'], 'name'),
+                array_column((array) ($fingerprint['body_params'] ?? []), 'name'),
             );
 
             foreach ($e['parameters'] as $name => $p) {
@@ -251,6 +252,29 @@ final class OverrideSet
 
             if (($e['enabled'] ?? null) === false) {
                 $fail('"force_enable" cannot be combined with "enabled": false.');
+            }
+        }
+
+        if (array_key_exists('write_signoff', $e)) {
+            $w = $e['write_signoff'];
+
+            if (! is_array($w) || array_diff(array_keys($w), ['reason', 'evidence_digest']) !== []
+                || ! is_string($w['reason'] ?? null) || mb_strlen(trim($w['reason'])) < 20 || mb_strlen($w['reason']) > 500
+                || preg_match('/[\x00-\x1F\x7F]/', $w['reason']) === 1
+                || ! is_string($w['evidence_digest'] ?? null) || preg_match('/^sha256:[0-9a-f]{64}$/', $w['evidence_digest']) !== 1) {
+                $fail('"write_signoff" needs a "reason" of 20-500 characters without control characters and an "evidence_digest" (sha256:<64 hex>).');
+            }
+
+            if (! is_array($fingerprint) || ! isset($fingerprint['body_params'])) {
+                $fail('"write_signoff" requires a pinned write "fingerprint" (with body_params).');
+            }
+
+            if (array_key_exists('force_enable', $e)) {
+                $fail('"write_signoff" cannot be combined with "force_enable".');
+            }
+
+            if (($e['enabled'] ?? null) === false) {
+                $fail('"write_signoff" cannot be combined with "enabled": false.');
             }
         }
 
@@ -290,7 +314,8 @@ final class OverrideSet
             && is_array($f['auth_guards']) && array_filter($f['auth_guards'], 'is_string') === $f['auth_guards']
             && is_array($f['path_params']) && is_array($f['query_params'])
             && (! isset($f['middleware']) || (is_array($f['middleware']) && array_filter($f['middleware'], 'is_string') === $f['middleware']))
-            && (! isset($f['schema_hash']) || is_string($f['schema_hash']));
+            && (! isset($f['schema_hash']) || is_string($f['schema_hash']))
+            && (! isset($f['body_params']) || is_array($f['body_params']));
 
         if ($ok) {
             foreach ($f['path_params'] as $p) {
@@ -300,6 +325,13 @@ final class OverrideSet
             }
 
             foreach ($f['query_params'] as $p) {
+                $ok = $ok && is_array($p) && self::keys($p) === ['name', 'required', 'type']
+                    && is_string($p['name']) && is_bool($p['required']) && is_string($p['type']);
+            }
+        }
+
+        if ($ok && isset($f['body_params'])) {
+            foreach ($f['body_params'] as $p) {
                 $ok = $ok && is_array($p) && self::keys($p) === ['name', 'required', 'type']
                     && is_string($p['name']) && is_bool($p['required']) && is_string($p['type']);
             }

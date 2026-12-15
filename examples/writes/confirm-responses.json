@@ -1,0 +1,172 @@
+{
+    "note": "Real answers of POST /ai-assistant/confirmations/{id} (the request carries X-Requested-With: XMLHttpRequest and no body). Whatever the host route answers is HTTP 200 here, with `result` and `performed`; a repeat returns the stored outcome with replayed: true and does not run the route again. The values of a settled confirmation are never shown again.",
+    "completed": {
+        "http_status": 200,
+        "body": {
+            "confirmation": {
+                "id": "3f9a1c7e5b2d4f80a6c1e9d3b7f50a42",
+                "state": "completed",
+                "tool": "shop_write_update",
+                "title": "Shop write update",
+                "summary": "PATCH shop/orders/1 — note",
+                "method": "PATCH",
+                "path": "shop/orders/1",
+                "payload": {},
+                "fields": [
+                    {
+                        "name": "note",
+                        "value": null,
+                        "description": ""
+                    }
+                ],
+                "created_at": "2026-12-10T10:00:00Z",
+                "expires_at": "2026-12-10T10:10:00Z",
+                "performed": "yes",
+                "result": {
+                    "ok": true,
+                    "status": "executed",
+                    "http_status": 200,
+                    "data": {
+                        "id": 1,
+                        "user_id": 1,
+                        "status": "open",
+                        "total": 10,
+                        "secret": "[redacted]",
+                        "note": "Leave it at the door",
+                        "created_at": "2026-12-01T09:00:00.000000Z",
+                        "updated_at": "2026-12-10T10:00:00.000000Z"
+                    },
+                    "performed": "yes"
+                }
+            },
+            "result": {
+                "ok": true,
+                "status": "executed",
+                "http_status": 200,
+                "data": {
+                    "id": 1,
+                    "user_id": 1,
+                    "status": "open",
+                    "total": 10,
+                    "secret": "[redacted]",
+                    "note": "Leave it at the door",
+                    "created_at": "2026-12-01T09:00:00.000000Z",
+                    "updated_at": "2026-12-10T10:00:00.000000Z"
+                },
+                "performed": "yes"
+            },
+            "performed": "yes",
+            "replayed": false
+        }
+    },
+    "replay": {
+        "http_status": 200,
+        "body": {
+            "confirmation": {
+                "id": "3f9a1c7e5b2d4f80a6c1e9d3b7f50a42",
+                "state": "completed",
+                "tool": "shop_write_update",
+                "title": "Shop write update",
+                "summary": "PATCH shop/orders/1 — note",
+                "method": "PATCH",
+                "path": "shop/orders/1",
+                "payload": {},
+                "fields": [
+                    {
+                        "name": "note",
+                        "value": null,
+                        "description": ""
+                    }
+                ],
+                "created_at": "2026-12-10T10:00:00Z",
+                "expires_at": "2026-12-10T10:10:00Z",
+                "performed": "yes",
+                "result": {
+                    "ok": true,
+                    "status": "executed",
+                    "http_status": 200,
+                    "data": {
+                        "id": 1,
+                        "user_id": 1,
+                        "status": "open",
+                        "total": 10,
+                        "secret": "[redacted]",
+                        "note": "Leave it at the door",
+                        "created_at": "2026-12-01T09:00:00.000000Z",
+                        "updated_at": "2026-12-10T10:00:00.000000Z"
+                    },
+                    "performed": "yes"
+                }
+            },
+            "result": {
+                "ok": true,
+                "status": "executed",
+                "http_status": 200,
+                "data": {
+                    "id": 1,
+                    "user_id": 1,
+                    "status": "open",
+                    "total": 10,
+                    "secret": "[redacted]",
+                    "note": "Leave it at the door",
+                    "created_at": "2026-12-01T09:00:00.000000Z",
+                    "updated_at": "2026-12-10T10:00:00.000000Z"
+                },
+                "performed": "yes"
+            },
+            "performed": "yes",
+            "replayed": true
+        }
+    },
+    "host_validation_error": {
+        "http_status": 200,
+        "body": {
+            "confirmation": {
+                "id": "b81d6e0a94c2437f9e5a1d2c8f60b73e",
+                "state": "completed",
+                "tool": "shop_write_add_note",
+                "title": "Shop write add note",
+                "summary": "POST shop/orders/1/notes — note",
+                "method": "POST",
+                "path": "shop/orders/1/notes",
+                "payload": {},
+                "fields": [
+                    {
+                        "name": "note",
+                        "value": null,
+                        "description": ""
+                    }
+                ],
+                "created_at": "2026-12-10T10:00:00Z",
+                "expires_at": "2026-12-10T10:10:00Z",
+                "performed": "no",
+                "result": {
+                    "ok": false,
+                    "status": "validation_error",
+                    "http_status": 422,
+                    "message": "The note is invalid.",
+                    "errors": {
+                        "note": [
+                            "The note is invalid."
+                        ]
+                    },
+                    "performed": "no"
+                }
+            },
+            "result": {
+                "ok": false,
+                "status": "validation_error",
+                "http_status": 422,
+                "message": "The note is invalid.",
+                "errors": {
+                    "note": [
+                        "The note is invalid."
+                    ]
+                },
+                "performed": "no"
+            },
+            "performed": "no",
+            "replayed": false
+        }
+    }
+}

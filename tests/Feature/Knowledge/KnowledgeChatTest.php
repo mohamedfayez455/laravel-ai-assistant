@@ -546,7 +546,7 @@ final class KnowledgeChatTest extends GatewayShopTestCase
         self::assertSame([], $result->sources);
         self::assertSame(['reply', 'tool_calls', 'chat_id'], array_keys($result->toArray()));
         self::assertSame('{"reply":"You have orders.","tool_calls":[{"name":"order_list","status":"ok"}],"chat_id":"'.$result->chatId.'"}', json_encode($result->toArray()));
-        self::assertSame(['reply', 'messages', 'toolCalls', 'stopReason', 'usage', 'chatId', 'sources'], array_keys(get_object_vars($result)));
+        self::assertSame(['reply', 'messages', 'toolCalls', 'stopReason', 'usage', 'chatId', 'sources', 'pendingConfirmations'], array_keys(get_object_vars($result)));
     }
 
     /**

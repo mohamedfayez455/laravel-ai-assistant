@@ -36,7 +36,9 @@ An operation becomes a tool only if **all** of these hold — no configuration c
   route table with the same action;
 - every route parameter can be expressed safely.
 
-Writes, destructive and unknown operations are **never** published.
+Destructive and unknown operations are **never** published. Writes are published only with a
+developer sign-off and `tools.allow_writes` ([Write operations](writes.md)); the rest of this page
+is about reads.
 
 | Option | Description |
 | --- | --- |
@@ -68,6 +70,11 @@ AiAssistant::tools();                            // tools available to the curre
 $result = AiAssistant::execute('order.get', ['order' => 42]);
 $result->ok; $result->status; $result->data;     // e.g. true, 'ok', [...]
 ```
+
+**Writes never run here.** `AiAssistant::execute()` on a write tool returns
+`confirmation_required`; a write runs only through
+[`AiAssistant::confirmations()->confirm()`](writes.md#7-php-api) or the confirmation endpoint, once
+the user confirmed the exact payload.
 
 A call becomes an internal `GET` sub-request that goes through **your app's full stack** —
 global and route middleware, route model binding, FormRequests, policies — as the current
@@ -127,10 +134,17 @@ documents, filtered by the user's tenant and audience, and the model cites them 
   default.
 - A manifest tool named `search_knowledge` wins: the built-in is then not advertised.
 
+### Proposing writes (1.5)
+
+With [write operations](writes.md) on, a write tool in the chat only **proposes**: the model gets
+`{"status": "pending_confirmation", "summary": …, "pending_count": …}` (no id), nothing runs, and
+`$result->pendingConfirmations` holds what your UI must show the user to confirm. The system prompt
+gains a `WRITE_RULE` only when a write tool is advertised.
+
 ### Optional HTTP endpoint
 
 Disabled by default. Enable with `ai-assistant.http.enabled = true` to get
-`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`, plus `"sources"` only when a knowledge search returned excerpts). It uses
+`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`, plus `"sources"` only when a knowledge search returned excerpts and `"pending_confirmations"` only when the model proposed a write). With `tools.allow_writes` it also registers `GET|POST /ai-assistant/confirmations/{id}` and `POST …/{id}/cancel` ([Write operations](writes.md#5-the-confirmation-http-api)). It uses
 only the request's own user, accepts only text messages (client tool blocks, system prompts,
 model or tool choices are ignored), and enforces size limits (`http.max_messages`,
 `http.max_chars`, `http.max_total_chars`). Unexpected errors return a generic 500 with no details. Keep a `throttle` middleware in
@@ -160,12 +174,13 @@ The `tool_executed` record also carries `forced` (true for a [forced read](revie
 | `execution.enabled = false` | No tool runs. |
 | `tools.exclude = ['order.*']` | Applied at load time — takes effect without republishing. |
 | `http.enabled = false` | The HTTP endpoint does not exist (default). |
+| `tools.allow_writes = false` | No write tool is published or advertised, pending confirmations are refused and the confirmation routes do not exist (default). Needs no republish. |
 | `knowledge.enabled = false` | `search_knowledge` is not advertised and `AiAssistant::knowledge()->search()` refuses (default). |
 | Remove `ANTHROPIC_API_KEY` | Chat refuses; nothing is sent. |
 
 ## Limitations
 
-- Only `GET` reads that return JSON. Views, downloads, redirects and streams are refused.
+- Reads are `GET` requests that return JSON. Views, downloads, redirects and streams are refused. Writes (`POST`/`PUT`/`PATCH`) are a separate, confirmed path: [Write operations](writes.md).
 - Terminable middleware of the sub-request does not run; config, DB connection and static
   state changed by host middleware during a sub-request are not restored.
 - In console/queue context the sub-request's client IP is `127.0.0.1` unless you set

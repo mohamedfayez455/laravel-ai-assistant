@@ -8,8 +8,9 @@ keep a signed, versioned, audited history of every published manifest. Design re
 [ADR 0010](adr/0010-review-api.md).
 
 The rule is unchanged: *the model chooses the intent; your Laravel app decides permission and
-execution.* Nothing in this page can publish a write, a non-`GET` route, a closure route, a
-package-internal route or an operation with a discovery conflict.
+execution.* Nothing in this page can publish a non-`GET` route, a closure route, a
+package-internal route or an operation with a discovery conflict, and nothing but the write
+sign-off of [section 6a](#6a-write-sign-off-15) (1.5) can publish a write.
 
 ## 1. The two artefacts
 
@@ -122,7 +123,7 @@ Edits never republish; they print "run `php artisan ai:publish-tools`".
 | --- | --- |
 | `list` | Exception-first: stale/unpinned/orphaned, then forced, then candidates (reads that are not `read_ok`, no conflict), then overridden. `--all` lists everything. |
 | `show <slug>` | Eligibility reasons, evidence, published definition, override, pinned-vs-current diff. A force reason is labelled "developer assertion — not verified by discovery". |
-| `enable <slug>` ✱ | `enabled: true`. Refuses a non-`read_ok` operation and points to `force`. |
+| `enable <slug>` ✱ | `enabled: true`. Refuses a non-`read_ok` read and points to `force`. On a **write** it is the [write sign-off](#6a-write-sign-off-15) and needs `--reason`. |
 | `disable <slug>` | `enabled: false` (drops a `force_enable`). |
 | `edit <slug>` ✱ | `--name`, `--description`, `--param=name=text`, `--unset=name\|description\|param:<p>`. |
 | `force <slug> --reason=…` ✱ | See [Forced reads](#6-forced-reads). Shows the evidence and asks to confirm. |
@@ -137,9 +138,9 @@ Edits never republish; they print "run `php artisan ai:publish-tools`".
 | Option | Description |
 | --- | --- |
 | `--report=` | Discovery report (default `<storage.reports_path>/discovery.json`). |
-| `--all`, `--status=*` | List everything / filter: `published`, `skipped`, `forced`, `overridden`, `stale`, `orphaned`, `candidate`. |
+| `--all`, `--status=*` | List everything / filter: `published`, `skipped`, `forced`, `overridden`, `stale`, `orphaned`, `candidate`, `write`. |
 | `--name=`, `--description=`, `--param=*`, `--unset=*` | For `edit`. |
-| `--reason=`, `--note=` | Force reason (required for `force`); free-text note stored with the override. |
+| `--reason=`, `--note=` | Reason (required for `force`, and to sign off a write with `enable`); free-text note stored with the override. |
 | `--by=` | Actor label. Default: `AI_ASSISTANT_ACTOR`, else the OS user. Recorded as unverified. |
 | `--to=`, `--from=`, `--pending` | For `move` and `diff`. |
 | `--orphaned`, `--allow-drops` | For `prune` and `rollback`. |
@@ -190,6 +191,45 @@ stale and is refused. See [Dynamic corroboration](dynamic.md#8-interaction-with-
 The worst outcome is a `GET` read the user could already call over HTTP, still enforced by your
 middleware and policies. Forced tools carry a signed `review.forced: true` (a tamperer cannot
 remove it), appear as `forced` in `ai:review`, diffs and the `tool_executed` audit record.
+
+## 6a. Write sign-off (1.5)
+
+A `kind = write` operation is published only with a developer sign-off, in addition to the
+discovery gates and the runtime switch. The full picture is in [Write operations](writes.md#1-the-three-locks);
+this is the review side.
+
+```bash
+AI_ASSISTANT_ALLOW_WRITES=true
+php artisan ai:review list --status=write
+php artisan ai:review enable order.update --reason="Owner-only update; OrderPolicy@update is checked in the controller (OPS-91)."
+```
+
+`overrides.json` gets an additive key (the file stays `schema_version: 1`; reads and every existing
+override are unchanged). A real file: [`examples/writes/overrides.json`](../examples/writes/overrides.json).
+
+```json
+"order.update": {
+  "write_signoff": { "reason": "Owner-only update; …", "evidence_digest": "sha256:…" },
+  "fingerprint": { "method": "PATCH", "uri": "orders/{order}", "body_params": [ { "name": "note", "type": "string", "required": false } ], "…": "…" },
+  "reviewed_by": "jane", "reviewed_at": "2026-12-15T10:00:00Z"
+}
+```
+
+| Rule | |
+| --- | --- |
+| `write_signoff.reason` | 20–500 characters, no control characters. A developer assertion: it is never verified. |
+| `write_signoff.evidence_digest` | Digest of the write evidence at sign-off time (authorization, ownership, classification, runtime flags; **not** the tests). |
+| needs | A `fingerprint`; the fingerprint gains `body_params`, only for writes. |
+| cannot combine with | `force_enable`, `enabled: false`. |
+| replaces | The **tests box** of the discovery write rule, and nothing else. |
+
+A changed route or a changed evidence digest makes the sign-off **stale**: it is suspended (the
+write is not published, finding `stale`) until `ai:review accept`. With `tools.allow_writes` off a
+sign-off is skipped with a `write_refused` finding and no write is published; `--strict` fails on
+`stale` and `write_refused`. `ai:review rollback` keeps a historical write only if the current
+overrides hold a fresh sign-off with the same digest, writes are on and the route still matches;
+otherwise it is dropped (and the rollback needs `--allow-drops`). `ai:review move` does not carry a
+sign-off.
 
 ## 7. Versions, diff, history, rollback
 
@@ -298,7 +338,7 @@ with `ManifestInvalid`; republish with 1.1.
   permission, ability, `verified`, `signed`, …); a custom authorization middleware with another
   name is not detected.
 - Developer-defined tools from scratch, schema edits beyond descriptions, forcing conflicted
-  reads and all writes are not available.
+  reads are not available. Writes are available only through the sign-off above.
 - Anti-replay of older signed manifests is not provided; history is not synced between servers.
 
 Next: [Configuration](configuration.md)

@@ -73,6 +73,82 @@ final class SchemaBuilder
     }
 
     /**
+     * The input schema of a WRITE: path parameters exactly as for reads, body
+     * parameters from the report's FormRequest rules (same scalar mapping and
+     * drop rules), and no query parameters. A REQUIRED parameter that cannot be
+     * expressed makes the operation unbindable: a write the model can only half
+     * send would only produce 422s.
+     *
+     * @param  list<array<string, mixed>>  $reportParameters  `parameters[]` of the discovery report operation.
+     * @return array{schema: array<string, mixed>, path_params: list<string>, query_params: list<string>, body_params: list<string>}
+     *
+     * @throws \InvalidArgumentException when the route URI uses unsupported syntax or a required input cannot be expressed
+     */
+    public function buildWrite(Route $route, array $reportParameters): array
+    {
+        $properties = [];
+        $required = [];
+        $pathParams = [];
+
+        foreach ($this->pathParameters($route) as $name => $optional) {
+            $properties[$name] = $this->pathSchema($name, $route->wheres[$name] ?? null, $reportParameters);
+            $pathParams[] = $name;
+
+            if (! $optional) {
+                $required[] = $name;
+            }
+        }
+
+        $bodyParams = [];
+        $lost = [];
+
+        foreach ($reportParameters as $param) {
+            $name = $param['name'] ?? null;
+
+            if (! is_string($name) || ($param['source'] ?? null) !== 'form_request') {
+                continue;
+            }
+
+            if (in_array($name, $bodyParams, true)) {
+                continue;
+            }
+
+            $needed = ($param['required'] ?? false) === true;
+
+            if (isset($properties[$name]) || ! $this->queryNameAllowed($name, $param)) {
+                if ($needed) {
+                    $lost[$name] = true;
+                }
+
+                continue;
+            }
+
+            $properties[$name] = $this->queryScalar($param['type'] ?? null);
+            $bodyParams[] = $name;
+
+            if ($needed) {
+                $required[] = $name;
+            }
+        }
+
+        if ($lost !== []) {
+            throw new \InvalidArgumentException('required input cannot be expressed: '.implode(', ', array_keys($lost)));
+        }
+
+        return [
+            'schema' => [
+                'type' => 'object',
+                'properties' => $properties,
+                'required' => $required,
+                'additionalProperties' => false,
+            ],
+            'path_params' => $pathParams,
+            'query_params' => [],
+            'body_params' => $bodyParams,
+        ];
+    }
+
+    /**
      * @return array<string, bool> name => optional
      */
     private function pathParameters(Route $route): array

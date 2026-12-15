@@ -26,6 +26,7 @@ return new class extends Migration
             $table->string('status')->default('open');
             $table->decimal('total', 10, 2)->default(0);
             $table->string('secret')->nullable();
+            $table->string('note')->nullable();
             $table->timestamps();
         });
 
