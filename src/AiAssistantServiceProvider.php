@@ -12,9 +12,11 @@ use Illuminate\Support\ServiceProvider;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
 use MohamedFayez\AiAssistant\Chat\Orchestrator;
 use MohamedFayez\AiAssistant\Console\DiscoverCommand;
+use MohamedFayez\AiAssistant\Console\KnowledgeCommand;
 use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
 use MohamedFayez\AiAssistant\Console\ReviewCommand;
 use MohamedFayez\AiAssistant\Console\TracesCommand;
+use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Dynamic\Recording\RecordingGuard;
 use MohamedFayez\AiAssistant\Dynamic\Recording\TraceRecorder;
 use MohamedFayez\AiAssistant\Dynamic\TraceWriter;
@@ -26,6 +28,8 @@ use MohamedFayez\AiAssistant\Execution\Redactor;
 use MohamedFayez\AiAssistant\Execution\RequestScope;
 use MohamedFayez\AiAssistant\Execution\ResponseInterpreter;
 use MohamedFayez\AiAssistant\Execution\SubRequestFactory;
+use MohamedFayez\AiAssistant\Knowledge\KnowledgeManager;
+use MohamedFayez\AiAssistant\Knowledge\KnowledgeTool;
 use MohamedFayez\AiAssistant\Llm\Anthropic\AnthropicProvider;
 use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
 use MohamedFayez\AiAssistant\Llm\LlmException;
@@ -35,6 +39,7 @@ use MohamedFayez\AiAssistant\Review\ReviewJournal;
 use MohamedFayez\AiAssistant\Review\ReviewManager;
 use MohamedFayez\AiAssistant\Support\FileLock;
 use MohamedFayez\AiAssistant\Support\PackageVersion;
+use MohamedFayez\AiAssistant\Tenancy\DefaultTenantResolver;
 use MohamedFayez\AiAssistant\Tools\ToolManifest;
 use MohamedFayez\AiAssistant\Tools\ToolRegistry;
 
@@ -129,6 +134,23 @@ final class AiAssistantServiceProvider extends ServiceProvider
             $app->make(Redactor::class),
             $app->make(AuditLogger::class),
             (array) $app['config']->get('ai-assistant.chat', []) + ['max_tokens' => (int) $app['config']->get('ai-assistant.llm.anthropic.max_tokens', 1024)],
+            $app->make(KnowledgeTool::class),
+        ));
+
+        // Single-tenant by default; the host binds its own TenantResolver to scope knowledge per tenant.
+        $this->app->bindIf(TenantResolver::class, fn (): TenantResolver => new DefaultTenantResolver);
+
+        $this->app->bind(KnowledgeTool::class, fn (Container $app): KnowledgeTool => new KnowledgeTool(
+            $app->make(KnowledgeManager::class),
+            new ArgumentValidator,
+            $app->make(AuditLogger::class),
+        ));
+
+        $this->app->bind(KnowledgeManager::class, fn (Container $app): KnowledgeManager => new KnowledgeManager(
+            $app,
+            $app->make(TenantResolver::class),
+            $app->make(AuditLogger::class),
+            base_path(),
         ));
 
         // Holds only the container: the facade caches this instance, and everything
@@ -157,6 +179,7 @@ final class AiAssistantServiceProvider extends ServiceProvider
 
             $this->commands([
                 DiscoverCommand::class,
+                KnowledgeCommand::class,
                 PublishToolsCommand::class,
                 ReviewCommand::class,
                 TracesCommand::class,

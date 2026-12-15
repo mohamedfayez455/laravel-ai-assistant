@@ -6,10 +6,16 @@ namespace MohamedFayez\AiAssistant\Tests\Feature;
 
 use Fixtures\GatewayShop\Support\OwnerCheck;
 use Illuminate\Support\Facades\Artisan;
+use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
+use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Dynamic\TraceReader;
+use MohamedFayez\AiAssistant\Facades\AiAssistant;
+use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
+use MohamedFayez\AiAssistant\Llm\LlmResponse;
 use MohamedFayez\AiAssistant\Review\FileOverrideRepository;
 use MohamedFayez\AiAssistant\Review\ReviewActor;
 use MohamedFayez\AiAssistant\Support\FileLock;
+use MohamedFayez\AiAssistant\Testing\FakeLlmProvider;
 use MohamedFayez\AiAssistant\Tests\ReviewTestCase;
 use MohamedFayez\AiAssistant\Tools\ToolManifest;
 
@@ -127,6 +133,76 @@ final class ExamplesTest extends ReviewTestCase
         }
         self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/#', (string) file_get_contents($this->examples('gatewayshop-trace.jsonl')));
         self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/#', (string) file_get_contents($this->examples('overrides.json')));
+    }
+
+    /**
+     * examples/knowledge/ (three documents) is indexed for real, searched through `ai:knowledge search --json`
+     * as a user of tenant "acme", and used by a scripted chat. Only the model's reply text is scripted.
+     */
+    public function test_the_knowledge_example_is_what_the_current_engine_produces(): void
+    {
+        $this->app['config']->set('ai-assistant.knowledge.enabled', true);
+        $this->app['config']->set('ai-assistant.knowledge.paths', [$this->examples('knowledge')]);
+        $this->app['config']->set('ai-assistant.knowledge.index_path', $this->dir.'/knowledge-index');
+        $this->app->bind(TenantResolver::class, static fn (): TenantResolver => new class implements TenantResolver
+        {
+            public function resolve(AuthContext $ctx): ?string
+            {
+                return 'acme';
+            }
+        });
+
+        self::assertSame(0, Artisan::call('ai:knowledge', ['action' => 'index', '--strict' => true]), 'the example documents must index without a skip');
+
+        $query = 'refund within days annual plan';
+        self::assertSame(0, Artisan::call('ai:knowledge', ['action' => 'search', 'query' => $query, '--user' => (string) $this->alice->id, '--tenant' => 'acme', '--json' => true]));
+        $search = json_decode(Artisan::output(), true);
+        self::assertIsArray($search);
+        self::assertNotEmpty($search['results']);
+        self::assertContains('pricing.md', array_column($search['results'], 'source'));
+
+        $llm = new FakeLlmProvider([
+            LlmResponse::toolUse([['id' => 'toolu_example', 'name' => 'search_knowledge', 'input' => ['query' => $query]]]),
+            LlmResponse::text('An annual plan can be refunded within 30 days of purchase; after that the unused months are credited to your next invoice [K1].'),
+        ]);
+        $this->app->instance(LlmProvider::class, $llm);
+
+        $chat = AiAssistant::chat([['role' => 'user', 'content' => 'Can I get a refund on my annual plan?']], $this->alice);
+        self::assertNotEmpty($chat->sources);
+
+        $seen = end($llm->requests[1]->messages)->content[0];
+        $response = $chat->toArray();
+        $response['chat_id'] = '00000000-0000-4000-8000-000000000000';
+
+        $contents = json_encode([
+            'note' => 'Real output of the knowledge base on examples/knowledge, as a user of tenant "acme". Only the model\'s reply text is scripted (a fake model); the search, the excerpts the model receives and the sources come from the package.',
+            'search' => [
+                'command' => 'php artisan ai:knowledge search "'.$query.'" --user=1 --tenant=acme --json',
+                'output' => $search,
+            ],
+            'chat' => [
+                'question' => 'Can I get a refund on my annual plan?',
+                'tool_result_seen_by_the_model' => json_decode((string) $seen['content'], true),
+                'response' => $response,
+            ],
+        ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+
+        if ($this->regenerate()) {
+            file_put_contents($this->examples('knowledge-search.json'), $contents);
+        }
+
+        self::assertSame((string) file_get_contents($this->examples('knowledge-search.json')), $contents, 'examples/knowledge-search.json is stale: run `composer examples`');
+        self::assertSame($this->alice->id, 1, 'the example command line says --user=1');
+
+        $files = [$this->examples('knowledge-search.json')];
+        foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($this->examples('knowledge'), \FilesystemIterator::SKIP_DOTS)) as $file) {
+            $files[] = $file->getPathname();
+        }
+
+        self::assertCount(4, $files);
+        foreach ($files as $file) {
+            self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', (string) file_get_contents($file), $file.' leaks a local path');
+        }
     }
 
     /**

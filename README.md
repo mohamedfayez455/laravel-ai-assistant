@@ -5,7 +5,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **Discovery engine + read-only execution + review + dynamic corroboration (1.3).** The package statically analyzes an existing
+> **Discovery engine + read-only execution + review + dynamic corroboration + knowledge base (1.4).** The package statically analyzes an existing
 > Laravel application and discovers **candidate business operations** — with source-cited
 > evidence. Discovery never executes your business logic and never modifies your source code.
 >
@@ -21,7 +21,12 @@
 >
 > Since 1.3 discovery can also read passive **runtime traces recorded by your own test suite**
 > and use them as extra evidence that can only add doubt — never to make anything eligible. See
-> [Dynamic corroboration](docs/dynamic.md). The discovery command and JSON report format are a
+> [Dynamic corroboration](docs/dynamic.md).
+>
+> Since 1.4 the chat can also answer from **your own documents**: a tenant-aware keyword (BM25)
+> search over Markdown/text files, in English and Arabic, exposed as a built-in read-only
+> `search_knowledge` tool with `[K1]` citations. Off by default; no embeddings, no new service.
+> See [Knowledge base](docs/knowledge.md). The discovery command and JSON report format are a
 > stable contract since 1.0.0.
 
 ## Why
@@ -88,6 +93,25 @@ non-owner who got a 200 without any check, becomes a conflict. Nothing is sent t
 Manage the files with `php artisan ai:traces status|clear`. Full guide:
 [Dynamic corroboration](docs/dynamic.md).
 
+## Knowledge base (1.4)
+
+Documents live in `docs/knowledge` (Markdown or text, optional front matter for `title`,
+`audience`, `tenant`, `tags`), are indexed into signed per-tenant keyword indexes, and the chat
+cites them:
+
+```bash
+AI_ASSISTANT_KNOWLEDGE=1                        # in .env; off by default
+php artisan ai:knowledge index
+php artisan ai:knowledge search "refund policy" --user=1
+```
+
+Tenants are isolated by construction (one index file per tenant, resolved by a `TenantResolver`
+you bind), audiences use your Gate abilities, and documents with credentials, hidden Unicode or
+broken front matter are skipped at index time. **Excerpts reach Anthropic only through the existing
+redacted chat path, when an API key is set and knowledge is enabled.** Samples:
+[`examples/knowledge/`](examples/knowledge) and [`examples/knowledge-search.json`](examples/knowledge-search.json).
+Full guide: [Knowledge base](docs/knowledge.md).
+
 ## Documentation
 
 | | |
@@ -99,6 +123,7 @@ Manage the files with `php artisan ai:traces status|clear`. Full guide:
 | [Running reads & chat](docs/execution.md) | `ai:publish-tools`, execution gateway, `AiAssistant::chat()` |
 | [Review API](docs/review.md) | Overrides, `ai:review`, forced reads, versions, rollback, review audit |
 | [Dynamic corroboration](docs/dynamic.md) | Runtime traces from your tests, safety guard, rules, `ai:traces` |
+| [Knowledge base](docs/knowledge.md) | Cited answers from your documents: front matter, tenants, audiences, `ai:knowledge`, safety |
 | [Business operations](docs/concepts/business-operations.md) | Grouping, slugs, kinds |
 | [Evidence model](docs/concepts/evidence-model.md) | Strengths, citations, completeness, eligibility |
 | [Security model](docs/concepts/security-model.md) | Authentication vs authorization vs ownership |
@@ -108,12 +133,12 @@ Manage the files with `php artisan ai:traces status|clear`. Full guide:
 | [Troubleshooting](docs/troubleshooting.md) | Install issues, empty results, cache |
 | [Releasing & versioning](docs/releasing.md) | Version policy and release checklist |
 | [Roadmap](docs/roadmap.md) | What comes after discovery |
-| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json` and a tool manifest, generated from the test fixtures |
+| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest and a knowledge sample, generated from the test fixtures |
 | [Changelog](CHANGELOG.md) · [ADRs](docs/adr/README.md) | History and design decisions |
 
 ## Compatibility
 
-PHP **8.0 – 8.5** · Laravel **8 – 13** · `nikic/php-parser` ^4.15 or ^5. No database required.
+PHP **8.0 – 8.5** (`ext-mbstring` required) · Laravel **8 – 13** · `nikic/php-parser` ^4.15 or ^5. No database required.
 Tested matrix: [docs/compatibility.md](docs/compatibility.md).
 
 ## Testing
@@ -123,7 +148,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-911 tests. Discovery accuracy is measured as operation-level **precision/recall against
+1119 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

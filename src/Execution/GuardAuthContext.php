@@ -24,6 +24,7 @@ final class GuardAuthContext implements AuthContext
         private ?Authenticatable $user,
         private ?string $guard,
         private array $headers = [],
+        private mixed $tenantId = null,
     ) {}
 
     /**
@@ -44,10 +45,11 @@ final class GuardAuthContext implements AuthContext
      * An explicit user, e.g. for console, queue or test use.
      *
      * @param  array<string, string>  $headers
+     * @param  mixed  $tenantId  the tenant this context belongs to (null = none); trusted host input
      */
-    public static function for(Authenticatable $user, ?string $guard = null, array $headers = []): self
+    public static function for(Authenticatable $user, ?string $guard = null, array $headers = [], mixed $tenantId = null): self
     {
-        return new self($user, $guard, $headers);
+        return new self($user, $guard, $headers, $tenantId);
     }
 
     public function user(): Authenticatable
@@ -71,10 +73,12 @@ final class GuardAuthContext implements AuthContext
     }
 
     /**
-     * @return null
+     * Null unless an explicit context was built with a tenant id.
+     *
+     * @return mixed
      */
     public function tenantId()
     {
-        return null;
+        return $this->tenantId;
     }
 }

@@ -7,7 +7,9 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 > Discovery **only reads**: it never executes your business logic and never modifies your source
 > code. Since 1.3 it can also read passive traces recorded by your own test suite as extra
 > evidence that can only add doubt ([Dynamic corroboration](dynamic.md)). Since 1.1, eligible *read* operations can be run — through your app's own middleware and
-> policies — and offered to a Claude model in a chat. See [Running reads & chat](execution.md).
+> policies — and offered to a Claude model in a chat. See [Running reads & chat](execution.md). Since 1.4 the chat can also answer from your own
+> documents through a tenant-aware keyword search ([Knowledge base](knowledge.md)); it is off by
+> default.
 
 ## Start here
 
@@ -20,6 +22,7 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Running reads & chat](execution.md) | `ai:publish-tools`, the execution gateway, `AiAssistant::chat()`, redaction, audit |
 | [Review API](review.md) | Developer overrides, `ai:review`, forced reads, versions, diff, rollback, review audit |
 | [Dynamic corroboration](dynamic.md) | Runtime traces from your own tests as non-widening evidence, `ai:traces`, the safety guard |
+| [Knowledge base](knowledge.md) | Cited answers from your Markdown/text documents (English + Arabic BM25), tenants, audiences, `ai:knowledge`, `search_knowledge` |
 
 ## Concepts
 
@@ -45,5 +48,5 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Releasing & versioning](releasing.md) | Version policy and the release checklist |
 | [Roadmap](roadmap.md) | What comes after discovery |
 | [Architecture decisions (ADRs)](adr/README.md) | Why the design is the way it is |
-| [Examples](../examples/README.md) | Real reports, a trace file, `overrides.json` and a tool manifest to look at |
-| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design (implemented through 1.3.0) |
+| [Examples](../examples/README.md) | Real reports, a trace file, `overrides.json`, a tool manifest and a knowledge sample to look at |
+| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design (implemented through 1.4.0) |

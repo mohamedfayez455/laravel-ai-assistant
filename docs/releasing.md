@@ -26,6 +26,19 @@ config keys are additive and part of the stable contract. The **trace file forma
 it is versioned by its own `schema_version` and may change in a minor release (old files are then
 rejected with "re-record with this package version"). See [Dynamic corroboration](dynamic.md).
 
+Since `1.4.0` the stable contract also covers the **knowledge base**: the `ai:knowledge` command
+(actions, options, exit codes `0`/`1`), the `knowledge.*` config keys and their meaning, the front
+matter keys and audience tokens, the `tenants/<key>/` layout, `Contracts\Runtime\TenantResolver`,
+the public methods of `KnowledgeManager` reached through `AiAssistant::knowledge()` (`search`,
+`index`, `status`, `clear`, `availableFor`), the built-in `search_knowledge` tool name, and
+`ChatResult::$sources` with the HTTP `sources` key (present only when non-empty; additive).
+Two parts are **not** stable: the **index file format** and `catalog.json` are internal, versioned
+by `schema_version`, and may change in a minor release (old partitions then report `stale`: run
+`ai:knowledge index`); `Contracts\Knowledge\EmbeddingProvider` and `Contracts\Vector\VectorStore`
+(with `Testing\InMemoryVectorStore` and `Testing\FakeEmbeddingProvider`) are **experimental** and may
+change in any release. `searchAsOperator()` and `searchFor()` are package-internal. Tightening what
+is indexed (the ingest rules) is a security fix, not a breaking change. See [Knowledge base](knowledge.md).
+
 | Change | Bump | Example |
 | --- | --- | --- |
 | Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |

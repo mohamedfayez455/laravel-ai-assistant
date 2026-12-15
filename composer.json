@@ -12,6 +12,7 @@
     "require": {
         "php": "^8.0",
         "ext-json": "*",
+        "ext-mbstring": "*",
         "ext-tokenizer": "*",
         "guzzlehttp/guzzle": "^6.5.5|^7.0.1|^8.0",
         "illuminate/auth": "^8.0|^9.0|^10.0|^11.0|^12.0|^13.0",

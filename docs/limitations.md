@@ -66,11 +66,34 @@ Runtime evidence ([Dynamic corroboration](dynamic.md)) is supplementary and deli
 - The recorder needs a test database it can recognise (see the
   [safety guard](dynamic.md#2-the-recording-safety-guard)); otherwise it refuses.
 
+## Knowledge base
+
+The [knowledge base](knowledge.md) (1.4) is deliberately small:
+
+- **Keyword (BM25) only.** No embeddings and no semantic search: paraphrases, synonyms and typos
+  are not matched (use `tags`). Arabic is normalised and stripped of the article, but suffixes are
+  not stemmed and CJK text is one token per run.
+- **Files only** (`.md`, `.markdown`, `.txt`), re-indexed by hand or on deploy; no watcher, no HTML,
+  PDF, DOCX, database or URL sources. Discovery output is not indexed.
+- **Tenant correctness is yours.** The package isolates partitions by construction, but only your
+  `TenantResolver` knows which tenant a user belongs to, and its keys must equal your folder names.
+  The default is single-tenant.
+- **Personal data in documents is not detected.** Credential-shaped text is refused at index time
+  and redacted at answer time; nothing else is. Excerpts are sent to Anthropic once knowledge and an
+  API key are enabled.
+- Without an `APP_KEY` the index is checksummed, not signed (a warning is printed).
+- A partition is rebuilt whole when any of its documents changes, within the caps (8 MiB of text,
+  5000 chunks by default). Setext headings are not recognised; front matter is a restricted YAML
+  subset.
+- The index format is internal; the `EmbeddingProvider` and `VectorStore` contracts are
+  experimental and unused by the runtime.
+
 ## Scope of this release
 
-As of 1.3: read-only tool execution and a minimal Claude chat ([Execution](execution.md)),
-developer review of published tools ([Review](review.md)), and dynamic corroboration from your
-own tests ([Dynamic](dynamic.md)). Not yet: knowledge base/RAG, write execution, or an HTTP review UI — see the [Roadmap](roadmap.md).
+As of 1.4: read-only tool execution and a minimal Claude chat ([Execution](execution.md)),
+developer review of published tools ([Review](review.md)), dynamic corroboration from your
+own tests ([Dynamic](dynamic.md)) and a keyword knowledge base ([Knowledge](knowledge.md)). Not yet:
+semantic search, write execution, or an HTTP review UI — see the [Roadmap](roadmap.md).
 Discovery results remain advisory; only tools published to the signed manifest are executable.
 
 Next: [Troubleshooting](troubleshooting.md)

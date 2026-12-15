@@ -112,10 +112,25 @@ $result->stopReason;  // end_turn, tool_limit, time_limit, max_iterations, ...
   messages with `Message::fromClient()` so clients cannot forge tool results.
 - Do not put secrets in `chat.system_prompt`; a model can be talked into revealing it.
 
+### Answering from documents (1.4)
+
+With [knowledge](knowledge.md) enabled (`knowledge.enabled`, an index built by
+`ai:knowledge index`, and a tenant that resolves), the chat gets one **built-in** tool,
+`search_knowledge`, next to the published tools. It returns short excerpts from your Markdown/text
+documents, filtered by the user's tenant and audience, and the model cites them as `[K1]`.
+
+- It is not a business operation: it is not in the manifest, never goes through the execution
+  gateway and has no tenant argument. It counts towards `chat.max_tool_calls`.
+- `ChatResult::$sources` lists the excerpts used (`{ref, source, title, heading}`).
+- Excerpts are untrusted data (a rule is appended to the system prompt) and pass the same
+  redaction as tool results. **Document text is sent to Anthropic** like tool data: it is off by
+  default.
+- A manifest tool named `search_knowledge` wins: the built-in is then not advertised.
+
 ### Optional HTTP endpoint
 
 Disabled by default. Enable with `ai-assistant.http.enabled = true` to get
-`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`). It uses
+`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`, plus `"sources"` only when a knowledge search returned excerpts). It uses
 only the request's own user, accepts only text messages (client tool blocks, system prompts,
 model or tool choices are ignored), and enforces size limits (`http.max_messages`,
 `http.max_chars`, `http.max_total_chars`). Unexpected errors return a generic 500 with no details. Keep a `throttle` middleware in
@@ -145,6 +160,7 @@ The `tool_executed` record also carries `forced` (true for a [forced read](revie
 | `execution.enabled = false` | No tool runs. |
 | `tools.exclude = ['order.*']` | Applied at load time — takes effect without republishing. |
 | `http.enabled = false` | The HTTP endpoint does not exist (default). |
+| `knowledge.enabled = false` | `search_knowledge` is not advertised and `AiAssistant::knowledge()->search()` refuses (default). |
 | Remove `ANTHROPIC_API_KEY` | Chat refuses; nothing is sent. |
 
 ## Limitations

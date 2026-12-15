@@ -13,6 +13,7 @@ use MohamedFayez\AiAssistant\Execution\Exceptions\NoAuthenticatedUser;
 use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
 use MohamedFayez\AiAssistant\Execution\GuardAuthContext;
 use MohamedFayez\AiAssistant\Execution\ToolResult;
+use MohamedFayez\AiAssistant\Knowledge\KnowledgeManager;
 use MohamedFayez\AiAssistant\Llm\LlmException;
 use MohamedFayez\AiAssistant\Llm\Message;
 use MohamedFayez\AiAssistant\Review\ReviewManager;
@@ -80,6 +81,14 @@ class Assistant
     public function review(): ReviewManager
     {
         return $this->app->make(ReviewManager::class);
+    }
+
+    /**
+     * The knowledge base: search, index, status, clear. A fresh instance per call.
+     */
+    public function knowledge(): KnowledgeManager
+    {
+        return $this->app->make(KnowledgeManager::class);
     }
 
     private function context(Authenticatable|AuthContext|null $as, ?string $guard): AuthContext

@@ -97,6 +97,43 @@ directly in the trace directory.
 | `0` | Success, including a missing directory or no files. |
 | `1` | Unknown action, no trace directory configured, unreadable directory, an aborted `clear`, or a file that could not be deleted. |
 
+## `ai:knowledge`
+
+```bash
+php artisan ai:knowledge index  [--rebuild] [--check] [--strict] [--json]
+php artisan ai:knowledge status [--check] [--json]
+php artisan ai:knowledge search "query" [--user=] [--guard=] [--tenant=] [--all-audiences] [--limit=] [--json]
+php artisan ai:knowledge clear  [--tenant=] [--json]
+```
+
+Indexes and searches the documents the chat can cite ([Knowledge base](knowledge.md)). It never
+contacts any service. The default action is `status`.
+
+| Action / option | Description |
+| --- | --- |
+| `index` | Scans `knowledge.paths` and writes the signed partition files that changed (unchanged ones are left untouched). Lists skipped documents with the reason. Works while `knowledge.enabled` is false. |
+| `--rebuild` | `index`: rebuild every partition. |
+| `--check` | `index` / `status`: write nothing; exit 1 if a partition is missing or stale (`index`) or not healthy (`status`). For CI and deploy checks. |
+| `--strict` | `index`: exit 1 if any document was skipped. |
+| `status` | Enabled flag, sources, partitions (`ok` / `stale` / `tampered`, documents, chunks, age), skipped documents of the last run and warnings (unsigned index, `search_knowledge` name collision). |
+| `search` | Prints score, source, heading and snippet. Without `--user` only `public` documents match. `--user=ID` evaluates audiences through the Gate as that user (looked up on `--guard`, default the default guard, which needs a user provider) and takes the tenant from your `TenantResolver`. |
+| `--tenant=` | `search`: search this tenant's partition plus the shared one, bypassing the resolver. `clear`: delete only this tenant's partition. |
+| `--all-audiences` | `search`: ignore audience rules (debugging). `--tenant` and `--all-audiences` are operator tools and exist only on the command line. |
+| `--limit=` | `search`: maximum results (a positive integer, capped by `knowledge.search.max_results`). |
+| `clear` | Deletes partition files (all, or `--tenant`'s) and, for all, `catalog.json`; nothing else in the directory. |
+| `--json` | Machine-readable output (a sample: [`examples/knowledge-search.json`](../examples/knowledge-search.json)). |
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success, including a search with no results. |
+| `1` | Unknown action, invalid configuration, unsafe source path, lock timeout, write failure, an unusable index for `search` (missing, stale, tampered, disabled by configuration), an unknown `--user`, or `--check` / `--strict` finding drift or skips. |
+
+```bash
+php artisan ai:knowledge index --strict          # deploy: fail on skipped documents
+php artisan ai:knowledge status --check          # CI: fail if the index is missing, stale or tampered
+php artisan ai:knowledge search "refund" --user=1 --json
+```
+
 ## Caching
 
 Results are cached under `storage.cache_path`, keyed by a fingerprint of every scanned PHP file,

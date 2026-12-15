@@ -2,7 +2,7 @@
 
 > **Status:** Design proposal for review. **No code written, no package created.**
 > **Author:** Architecture pass, 2026-11-28.
-> **Current status (2026-12-13):** historical first design, superseded by [ARCHITECTURE-DESIGN-v2.md](ARCHITECTURE-DESIGN-v2.md) and partly implemented (v1.3.0: discovery, read-only execution, review, dynamic corroboration). The package exists; see [docs/](docs/README.md) and [docs/roadmap.md](docs/roadmap.md).
+> **Current status (2026-12-13):** historical first design, superseded by [ARCHITECTURE-DESIGN-v2.md](ARCHITECTURE-DESIGN-v2.md) and partly implemented (v1.4.0: discovery, read-only execution, review, dynamic corroboration, keyword knowledge base). The package exists; see [docs/](docs/README.md) and [docs/roadmap.md](docs/roadmap.md).
 > **Legend used throughout:** 🟩 **Fact** (verified) · 🟦 **Assumption** · 🟨 **Recommendation** · 🟥 **Decision needs your approval**
 
 ---

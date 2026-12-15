@@ -13,3 +13,4 @@ Short, immutable records of significant decisions. See `0001` for the rationale.
 - [0009](0009-execution-gateway.md) — Execution gateway (read) via in-process HTTP dispatch + minimal chat loop
 - [0010](0010-review-api.md) — Review API: developer overrides, versioned signed manifests, review audit
 - [0011](0011-dynamic-corroboration.md) — Dynamic corroboration: passive test-time traces as non-widening evidence
+- [0012](0012-knowledge-base.md) — Knowledge base: tenant-partitioned keyword (BM25) retrieval as a built-in read-only chat tool

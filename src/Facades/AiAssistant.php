@@ -12,6 +12,7 @@ use MohamedFayez\AiAssistant\Assistant;
  * @method static list<\MohamedFayez\AiAssistant\Tools\ToolDefinition> tools(?\MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext $ctx = null)
  * @method static \MohamedFayez\AiAssistant\Execution\ToolResult execute(string $tool, array $args = [], ?\MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext $ctx = null)
  * @method static \MohamedFayez\AiAssistant\Review\ReviewManager review()
+ * @method static \MohamedFayez\AiAssistant\Knowledge\KnowledgeManager knowledge()
  *
  * @see Assistant
  */

@@ -4,7 +4,7 @@
 
 ## Requirements
 
-- PHP **8.0 – 8.5** with `ext-tokenizer` and `ext-json`
+- PHP **8.0 – 8.5** with `ext-tokenizer`, `ext-json` and `ext-mbstring`
 - Laravel **8 – 13**
 
 See [Compatibility](compatibility.md) for the exact tested matrix.
@@ -34,7 +34,7 @@ You will see a summary and a table, ordered **exceptions first** (conflicts and 
 understood operations at the top):
 
 ```
-Analyzing: /var/www/app  (laravel-ai-assistant 1.3.0, routes: runtime)
+Analyzing: /var/www/app  (laravel-ai-assistant 1.4.0, routes: runtime)
   Indexed 1530 class(es) from app
 
   Operations: 518  (write=204 read=238 destructive=76)
@@ -82,6 +82,21 @@ Tested operations gain `[runtime]` evidence, and a `GET` that wrote or a non-own
 becomes a conflict. Traces never make an operation eligible. Skip this step and nothing changes
 (`php artisan ai:traces status` shows what was recorded). See [Dynamic corroboration](dynamic.md);
 a finished sample is [`examples/gatewayshop-discovery-dynamic.md`](../examples/gatewayshop-discovery-dynamic.md).
+
+## Optional: answer from your documents (1.4)
+
+If you want the chat to answer "how do I…?" questions from your own docs, write Markdown files in
+`docs/knowledge`, then:
+
+```bash
+AI_ASSISTANT_KNOWLEDGE=1          # in .env; off by default
+php artisan ai:knowledge index
+php artisan ai:knowledge search "refund policy" --user=1
+```
+
+The chat then offers a `search_knowledge` tool and cites excerpts. Document excerpts are sent to
+Anthropic like tool data once an API key is set, so read [Knowledge base](knowledge.md) first
+(tenants, audiences, what is refused). Samples: [`examples/knowledge/`](../examples/knowledge).
 
 ## Beyond discovery
 

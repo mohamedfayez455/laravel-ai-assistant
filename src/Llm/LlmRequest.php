@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace MohamedFayez\AiAssistant\Llm;
 
+use MohamedFayez\AiAssistant\Tools\BuiltinTool;
 use MohamedFayez\AiAssistant\Tools\ToolDefinition;
 
 final class LlmRequest
@@ -15,7 +16,7 @@ final class LlmRequest
 
     /**
      * @param  list<Message>  $messages
-     * @param  list<ToolDefinition>  $tools
+     * @param  list<ToolDefinition|BuiltinTool>  $tools
      */
     public function __construct(
         public string $system,

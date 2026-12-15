@@ -83,6 +83,16 @@ boxes count **static** evidence only; runtime evidence can add doubt, never sati
 Results are rendered as JSON, Markdown and a CLI table, and cached by a content fingerprint
 (see [the command](command.md#caching)).
 
+## 8. Knowledge base (runtime, separate from discovery)
+
+Since 1.4 a second, independent pipeline serves the chat; it shares nothing with the analyzers
+above. `ai:knowledge index` scans the host's Markdown/text documents, sanitises, chunks and
+tokenises them, and writes one signed keyword index per tenant partition. At chat time the
+built-in `search_knowledge` tool loads only the user's own partition and the shared one, scores the
+chunks the user may see with BM25 and returns cited excerpts. No analysis happens during a request,
+nothing is executed, and nothing leaves the server except through the existing chat path. See
+[Knowledge base](knowledge.md).
+
 ## Source layout
 
 ```
@@ -91,9 +101,11 @@ src/
 ├── Discovery/       clusterer, analyzers, engine, evaluators
 ├── Domain/          BusinessOperation, Evidence, Citation, Completeness, …
 ├── Dynamic/         trace recorder, writer and reader (internal trace format)
+├── Knowledge/       ingest, tokenizer, signed partition index, BM25 search, search_knowledge tool
+├── Tenancy/         tenant keys and the default TenantResolver
 ├── Reporting/       JSON, Markdown, CLI renderers
 ├── Support/         cache, metrics, package version, output directories
-└── Console/         ai:discover, ai:traces, …
+└── Console/         ai:discover, ai:traces, ai:knowledge, …
 ```
 
 Next: [Compatibility](compatibility.md)

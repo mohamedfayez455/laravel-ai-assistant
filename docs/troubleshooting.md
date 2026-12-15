@@ -88,6 +88,49 @@ Directories created by an older version (before 0.2.0) don't — delete
 
 `php artisan ai:traces clear` removes all trace files.
 
+## Knowledge base: the assistant does not search my documents
+
+Run `php artisan ai:knowledge status` first; it names the problem. See [Knowledge base](knowledge.md).
+
+- **The tool is not offered in chat.** All of these must hold: `knowledge.enabled` /
+  `AI_ASSISTANT_KNOWLEDGE=1`; an index built by `ai:knowledge index`; the user's tenant resolves
+  (with `require_tenant`, a user whose resolver returns `null` gets no tool); and the signed manifest
+  has no tool named `search_knowledge` (`status` warns about the collision). Chat still needs a valid
+  published manifest, even an empty one.
+- **`search` finds nothing.** Search as the user, not anonymously: `ai:knowledge search "..." --user=ID`
+  (without `--user` only `public` documents match). Check the document's `audience`, its tenant
+  folder against what your resolver returns (keys are case-sensitive), `status: draft`, and that
+  the words you type are in the document (keyword search: no synonyms; add `tags`). A query of only
+  stop words returns a note.
+- **A document was skipped.** `index` and `status` list it with a reason:
+
+  | Reason | Fix |
+  | --- | --- |
+  | `secret_detected` | Remove the token, key or JWT from the file (even if split by markup). |
+  | `invalid_front_matter` | Unclosed `---`, unsupported YAML (anchors, nested maps), a wrongly cased key (`Audience:`), or a metadata block that is not at the top. |
+  | `unknown_audience` | Use `public`, `users`, `guard:<name>` or `ability:<name>`. |
+  | `invalid_tenant`, `tenant_conflict` | Tenant folder name is not a valid key (also `Tenants/`, any case other than `tenants/`), or front matter `tenant:` differs from the folder. |
+  | `too_large`, `cap_files`, `cap_partition_bytes`, `cap_chunks` | Split the file or raise the cap. |
+  | `binary`, `not_utf8` | Save as UTF-8 text. |
+  | `symlink`, `hidden`, `outside_source`, `too_deep` | Never followed or indexed: copy the real file into the folder. |
+  | `empty` | Nothing was left after removing comments and markup. |
+  | `draft` | `status: draft` is skipped on purpose. |
+
+- **A partition is `stale`.** The package, a config value that affects indexing (caps, audience,
+  stop words, extensions) or `APP_KEY` changed since the last index. Run `ai:knowledge index`.
+  Searches fail with `knowledge_unavailable` until then (they never fall back to partial results).
+- **A partition is `tampered`.** Its hash or signature does not verify, or the file belongs to
+  another tenant. The file was edited or copied (for example another tenant's file renamed). Run `ai:knowledge clear` then `ai:knowledge index`, and find out who can
+  write `storage/`.
+- **"No application key" warning.** Without `APP_KEY` the index is checksummed, not signed. Set it
+  and re-index.
+- **The tenant is unresolved** (`tenant_unresolved`). Your `TenantResolver` threw, returned an invalid
+  key (`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`, no `..`), or returned `null` while
+  `knowledge.require_tenant` is true. In a queue or console, pass an explicit context:
+  `GuardAuthContext::for($user, $guard, [], $tenantId)`.
+- **`Knowledge path ... is the application base path`**: point `knowledge.paths` at a subdirectory
+  such as `docs/knowledge`.
+
 ## The command exits with code 1
 
 An option value was invalid, or a report could not be written. The error line says which.

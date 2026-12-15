@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Chat;
 
 use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Log;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
@@ -13,6 +14,7 @@ use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
 use MohamedFayez\AiAssistant\Execution\ExecutionScope;
 use MohamedFayez\AiAssistant\Execution\Redactor;
 use MohamedFayez\AiAssistant\Execution\ToolResult;
+use MohamedFayez\AiAssistant\Knowledge\KnowledgeTool;
 use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
 use MohamedFayez\AiAssistant\Llm\LlmException;
 use MohamedFayez\AiAssistant\Llm\LlmRequest;
@@ -51,6 +53,7 @@ final class Orchestrator
         private Redactor $redactor,
         private AuditLogger $audit,
         private array $config = [],
+        private ?KnowledgeTool $knowledge = null,
     ) {}
 
     /**
@@ -82,13 +85,25 @@ final class Orchestrator
             $advertised[$tool->name] = $tool;
         }
 
+        // The built-in knowledge tool: only when available for this context, and never over a manifest tool of that name.
+        $knowledge = $this->knowledge !== null && $this->knowledge->availableFor($ctx);
+        if ($knowledge && isset($advertised[KnowledgeTool::NAME])) {
+            $knowledge = false;
+            $this->warnCollision();
+        }
+        if ($knowledge) {
+            $tools[] = $this->knowledge->spec();
+        }
+
         $maxIterations = max(1, (int) ($this->config['max_iterations'] ?? 5));
         $maxToolCalls = max(0, (int) ($this->config['max_tool_calls'] ?? 10));
         $maxDuration = (float) ($this->config['max_duration_seconds'] ?? 60);
-        $system = SystemPrompt::build($this->config['system_prompt'] ?? null);
+        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge);
         $gateway = $this->gateway->withChatId($chatId);
         $started = hrtime(true);
         $calls = [];
+        $sources = [];
+        $refCount = 0;
         $iterations = 0;
         $stop = 'max_iterations';
         $reply = self::EXHAUSTED_REPLY;
@@ -129,7 +144,9 @@ final class Orchestrator
 
                     $result = $limit !== null
                         ? ToolResult::error('limit_reached', 'Tool call limit reached for this conversation.')
-                        : $this->runTool($gateway, $advertised, $use, $ctx);
+                        : ($knowledge && ($use['name'] ?? null) === KnowledgeTool::NAME
+                            ? $this->runKnowledge($use, $ctx, $chatId, $refCount, $sources)
+                            : $this->runTool($gateway, $advertised, $use, $ctx));
 
                     $calls[] = ['name' => $this->label($use['name'] ?? ''), 'status' => $result->status, 'ms' => $result->durationMs];
                     $results[] = Message::toolResultBlock((string) ($use['id'] ?? ''), $this->content($result), ! $result->ok);
@@ -154,7 +171,7 @@ final class Orchestrator
         // A transcript must never end with tool_use blocks nobody answered.
         $transcript = $this->dropUnansweredToolUses($transcript);
 
-        return $this->finish($chatId, $user, $reply, $transcript, $calls, $stop, $usage, $iterations);
+        return $this->finish($chatId, $user, $reply, $transcript, $calls, $stop, $usage, $iterations, array_values($sources));
     }
 
     /**
@@ -173,6 +190,37 @@ final class Orchestrator
         $input = $use['input'] ?? [];
 
         return $gateway->execute($name, is_array($input) ? $input : ['__invalid' => true], $ctx);
+    }
+
+    /**
+     * The built-in search_knowledge tool, handled in-process (never through the gateway). Cited
+     * excerpts are collected, de-duplicated by chunk, for ChatResult::$sources.
+     *
+     * @param  array<string, mixed>  $use
+     * @param  array<string, array{ref: string, source: string, title: string, heading: string}>  $sources
+     */
+    private function runKnowledge(array $use, AuthContext $ctx, string $chatId, int &$refCount, array &$sources): ToolResult
+    {
+        $input = $use['input'] ?? [];
+        $result = $this->knowledge->handle(is_array($input) ? $input : ['__invalid' => true], $ctx, $chatId, $refCount);
+
+        $refCount += (int) ($result->meta['excerpts'] ?? 0);
+        foreach ((array) ($result->meta['sources'] ?? []) as $source) {
+            if (! isset($sources[$source['chunk_id']])) {
+                $sources[$source['chunk_id']] = ['ref' => $source['ref'], 'source' => $source['source'], 'title' => $source['title'], 'heading' => $source['heading']];
+            }
+        }
+
+        return $result;
+    }
+
+    private function warnCollision(): void
+    {
+        try {
+            Log::warning('ai_assistant.knowledge: the manifest already publishes a tool named "'.KnowledgeTool::NAME.'"; the built-in knowledge tool is not advertised.');
+        } catch (\Throwable) {
+            // Logging must not break a chat.
+        }
     }
 
     /**
@@ -266,8 +314,9 @@ final class Orchestrator
      * @param  list<Message>  $transcript
      * @param  list<array{name: string, status: string, ms: int}>  $calls
      * @param  array<string, int>  $usage
+     * @param  list<array{ref: string, source: string, title: string, heading: string}>  $sources
      */
-    private function finish(string $chatId, Authenticatable $user, string $reply, array $transcript, array $calls, string $stop, array $usage, int $iterations): ChatResult
+    private function finish(string $chatId, Authenticatable $user, string $reply, array $transcript, array $calls, string $stop, array $usage, int $iterations, array $sources = []): ChatResult
     {
         $this->audit->chatCompleted($this->auditRecord($chatId, $user, $iterations, count($calls), $stop, $usage));
 
@@ -278,6 +327,7 @@ final class Orchestrator
             $stop,
             $usage,
             $chatId,
+            $sources,
         );
     }
 }

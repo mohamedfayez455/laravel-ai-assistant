@@ -120,6 +120,43 @@ Passive traces recorded while your own test suite runs. See [Dynamic corroborati
 The `dynamic` settings are part of the analysis cache key, as are the accepted trace files, so
 adding or changing a trace re-analyzes.
 
+## `knowledge` (1.4)
+
+Tenant-partitioned keyword search over your Markdown/text documents. See [Knowledge base](knowledge.md).
+Values are validated strictly (booleans must be booleans, integers integers, lists lists, numbers
+inside the range shown). An invalid value makes `ai:knowledge` exit 1 and makes the tool unavailable
+in chat; it never falls back to something wider.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `knowledge.enabled` | `env('AI_ASSISTANT_KNOWLEDGE', false)` | Advertise `search_knowledge` in chat and allow `AiAssistant::knowledge()->search()`. **Off by default: enabling it sends document excerpts to the model provider** (when `ANTHROPIC_API_KEY` is set). Indexing works while it is off. |
+| `knowledge.paths` | `[base_path('docs/knowledge')]` | Source directories (list). Each must exist; the application base path, its ancestors and a directory containing `index_path` are refused. `tenants/<key>/` inside a path is reserved for tenant-scoped documents. |
+| `knowledge.extensions` | `['md', 'markdown', 'txt']` | File extensions indexed. Only these three values are accepted. |
+| `knowledge.index_path` | `storage_path('ai-assistant/knowledge')` | Where the signed partition files and `catalog.json` are written. |
+| `knowledge.default_audience` | `['users']` | Audience of documents without an `audience:` front matter key (`public`, `users`, `guard:<name>`, `ability:<name>`). |
+| `knowledge.include_shared` | `true` | A tenant also searches the shared partition. |
+| `knowledge.require_tenant` | `false` | A user whose resolver returns `null` is refused (`tenant_unresolved`) instead of getting shared documents only. |
+| `knowledge.skip_documents_with_secrets` | `true` | Skip documents with credential-shaped text (`secret_detected`). |
+| `knowledge.stop_words` | `[]` | Extra stop words (normalised like all text). Part of the index fingerprint. |
+| `knowledge.chunk_chars` | `1500` | Target chunk size in characters (100–20000). |
+| `knowledge.max_file_bytes` | `524288` (512 KiB) | Larger files are skipped (`too_large`), never read (1 byte–16 MiB). |
+| `knowledge.max_files` | `1000` | Files accepted per run (1–100000). |
+| `knowledge.max_partition_bytes` | `8388608` (8 MiB) | Source text per partition (up to 128 MiB). |
+| `knowledge.max_chunks` | `5000` | Chunks per partition (1–1000000). |
+| `knowledge.max_index_bytes` | `33554432` (32 MiB) | A partition file larger than this is refused at load (1 KiB–512 MiB). |
+| `knowledge.log_queries` | `false` | Add the raw query to the `knowledge_searched` audit record. Off: users type personal details into questions. |
+| `knowledge.search.max_results` | `5` | Excerpts per search (1–10; the hard maximum is 10). |
+| `knowledge.search.max_per_document` | `2` | Chunks per document in one result (1–10). |
+| `knowledge.search.snippet_chars` | `600` | Excerpt length (50–5000). |
+| `knowledge.search.max_result_chars` | `3000` | Total excerpt characters per call (100–50000); at least one result is always returned. |
+| `knowledge.search.min_relative_score` | `0.25` | Drop hits scoring below this fraction of the best (0–1). |
+| `knowledge.search.k1` / `knowledge.search.b` | `1.2` / `0.75` | BM25 parameters (`k1` 0–10, `b` 0–1). |
+
+The caps, `chunk_chars`, `default_audience`, `extensions`, `stop_words` and
+`skip_documents_with_secrets` are part of the index fingerprint: changing one makes the partitions
+stale until `ai:knowledge index` runs. The tenant resolver is not a config key: bind
+`Contracts\Runtime\TenantResolver` in a service provider ([Tenants](knowledge.md#3-tenants)).
+
 ## `storage`
 
 | Key | Default | Description |

@@ -330,4 +330,44 @@ return [
         'max_file_observations' => 10000,
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Knowledge base — tenant-partitioned keyword (BM25) search over Markdown/text
+    |--------------------------------------------------------------------------
+    |
+    | Documents under `paths` are indexed by `ai:knowledge index` into signed index files
+    | under `index_path`. Everything under the knowledge folders may be sent to the model
+    | provider in excerpts once knowledge is enabled and an API key is set.
+    | `tenants/<key>/` inside a path is reserved for tenant-scoped documents.
+    */
+
+    'knowledge' => [
+        // Off by default: enabling it sends document excerpts to the model provider.
+        'enabled' => (bool) env('AI_ASSISTANT_KNOWLEDGE', false),
+        'paths' => [base_path('docs/knowledge')],
+        'extensions' => ['md', 'markdown', 'txt'],
+        'index_path' => storage_path('ai-assistant/knowledge'),
+        'default_audience' => ['users'],
+        'include_shared' => true,
+        'require_tenant' => false,
+        'skip_documents_with_secrets' => true,
+        'stop_words' => [],
+        'chunk_chars' => 1500,
+        'max_file_bytes' => 524288,
+        'max_files' => 1000,
+        'max_partition_bytes' => 8388608,
+        'max_chunks' => 5000,
+        'max_index_bytes' => 33554432,
+        'log_queries' => false,
+        'search' => [
+            'max_results' => 5,          // hard maximum 10
+            'max_per_document' => 2,
+            'snippet_chars' => 600,
+            'max_result_chars' => 3000,
+            'min_relative_score' => 0.25,
+            'k1' => 1.2,
+            'b' => 0.75,
+        ],
+    ],
+
 ];

@@ -7,6 +7,8 @@ namespace MohamedFayez\AiAssistant\Audit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
 use MohamedFayez\AiAssistant\Audit\Events\ChatCompleted;
+use MohamedFayez\AiAssistant\Audit\Events\KnowledgeIndexed;
+use MohamedFayez\AiAssistant\Audit\Events\KnowledgeSearched;
 use MohamedFayez\AiAssistant\Audit\Events\ReviewActionRecorded;
 use MohamedFayez\AiAssistant\Audit\Events\ToolExecuted;
 use MohamedFayez\AiAssistant\Audit\Events\ToolsPublished;
@@ -100,6 +102,46 @@ final class AuditLogger
             $this->events?->dispatch(new ToolsPublished($record));
         } catch (\Throwable) {
             // A failing host listener must not fail the publish.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  chat_id, user_id, guard, tenant, via, status, query_terms, results, refs, partitions, duration_ms (and query only with knowledge.log_queries)
+     */
+    public function knowledgeSearched(array $record): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.knowledge_searched', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a search.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new KnowledgeSearched($record));
+        } catch (\Throwable) {
+            // A failing host listener must not break a search.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  partitions_rebuilt, partitions_unchanged, partitions_removed, documents, chunks, skipped (by reason)
+     */
+    public function knowledgeIndexed(array $record): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.knowledge_indexed', $record);
+            } catch (\Throwable) {
+                // Logging is best-effort.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new KnowledgeIndexed($record));
+        } catch (\Throwable) {
+            // A failing host listener must not fail the index run.
         }
     }
 }

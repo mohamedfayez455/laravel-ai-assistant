@@ -1,0 +1,5 @@
+---
+audience: public
+title: Opening hours
+---
+Our support desk is open from nine to five on weekdays. Contact the lobbycode desk for visitors.
