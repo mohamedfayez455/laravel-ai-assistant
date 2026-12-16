@@ -98,6 +98,18 @@ Earlier re-verification, for 1.3.0 (all 910 tests green):
 Also run end-to-end against a real modular Laravel 11 application (540 routes → 518 operations,
 ~3 s).
 
+## Verified on PHP 8.0 (1.7.1)
+
+Run locally in the official `php:8.0-cli` Docker image, with packages resolved for PHP 8.0
+(`composer config platform.php 8.0.30`), the same way the CI jobs do:
+
+| PHP | Laravel | php-parser | PHPUnit | Result |
+| --- | --- | --- | --- | --- |
+| 8.0 | 8.83 | 5.10 | 9.6 | ✅ 1754 tests |
+| 8.0 | 9.52 | 4.19 | 9.6 | ✅ 1754 tests |
+
+Releases 1.3.0 to 1.7.0 failed these two CI jobs; use 1.7.1 or later on PHP 8.0.
+
 ## Verified in CI
 
 The GitHub Actions workflow runs the suite on PHP 8.0–8.5 × Laravel 8–13 (17 jobs, plus a

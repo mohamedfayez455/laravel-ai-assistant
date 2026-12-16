@@ -89,7 +89,7 @@ final class GuardrailStoreTest extends TestCase
 
         self::assertSame(0, $store->get('gone'));
         self::assertSame(0, $array->get('gone'));
-        $entry = (new \ReflectionProperty($array, 'storage'))->getValue($array)['gone'];
+        $entry = self::privateValue($array, 'storage')['gone'];
         self::assertGreaterThan(0, $entry['expiresAt'], 'the key expires');
 
         // A false from the store (Memcached, missing key) is handled the same way.
@@ -139,6 +139,14 @@ final class GuardrailStoreTest extends TestCase
         self::assertGreaterThan(0, $limiter->availableIn('r'));
         $limiter->clear('r');
         self::assertSame(1, $limiter->hit('r', 60));
-        self::assertInstanceOf(Repository::class, (new \ReflectionProperty($limiter, 'cache'))->getValue($limiter));
+        self::assertInstanceOf(Repository::class, self::privateValue($limiter, 'cache'));
+    }
+
+    private static function privateValue(object $object, string $property): mixed
+    {
+        $reflection = new \ReflectionProperty($object, $property);
+        $reflection->setAccessible(true); // required before PHP 8.1
+
+        return $reflection->getValue($object);
     }
 }

@@ -9,6 +9,7 @@ use Fixtures\GatewayShop\Support\OrderTracker;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use MohamedFayez\AiAssistant\Tests\Support\NativeTypesStatement;
 
 /**
  * Boots the GatewayShop fixture (routes, guards, SQLite schema) on a Testbench
@@ -30,7 +31,7 @@ trait BootsGatewayShop
     protected function gatewayShopEnvironment($app): void
     {
         $app['config']->set('database.default', 'testing');
-        $app['config']->set('database.connections.testing', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '']);
+        $app['config']->set('database.connections.testing', ['driver' => 'sqlite', 'database' => ':memory:', 'prefix' => '', 'options' => NativeTypesStatement::options()]);
         $app['config']->set('auth.providers.users.model', User::class);
         $app['config']->set('mail.default', 'array');
         $app['config']->set('mail.mailers.array', ['transport' => 'array']);

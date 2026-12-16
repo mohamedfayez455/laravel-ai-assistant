@@ -10,6 +10,22 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-16
+
+### Fixed
+
+- **PHP 8.0:** the CI jobs for PHP 8.0 (Laravel 8, and Laravel 9 with php-parser v4) had failed
+  since 1.3.0. All releases from 1.3.0 to 1.7.0 were verified only on PHP 8.1 and later.
+  - `DeleteSentinel` kept a `WeakReference` to the event dispatcher, and the listeners it
+    installs capture the sentinel. On PHP 8.0 that cycle crashed the process (segfault) when the
+    application was torn down. The sentinel now holds the dispatcher directly. Behaviour is unchanged.
+  - Test-only fixes: reading private properties by reflection now calls `setAccessible(true)`,
+    which PHP 8.0 requires. The test database restores integer and float columns on PHP 8.0,
+    where `pdo_sqlite` returns every column as a string. The package's own id comparisons already
+    compare as strings, so host apps on PHP 8.0 were not affected by that.
+- The full suite (1754 tests) now passes on PHP 8.0 with Laravel 8.83 and with Laravel 9.52 +
+  php-parser 4.19, as well as on PHP 8.3 with Laravel 8 through 13.
+
 ## [1.7.0] - 2026-12-16
 
 ### Behaviour changes
@@ -762,7 +778,8 @@ Review hardening of the knowledge base before release:
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.6.1...v1.7.0
 [1.6.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.5.0...v1.6.0

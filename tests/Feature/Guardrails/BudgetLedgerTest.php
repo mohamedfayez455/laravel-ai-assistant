@@ -317,7 +317,7 @@ final class BudgetLedgerTest extends TestCase
         $ledger->commit($reservation, 100);
 
         self::assertSame(0, $ledger->used($scopes[0]));
-        self::assertGreaterThan(0, (new \ReflectionProperty($this->cache, 'storage'))->getValue($this->cache)[$key]['expiresAt']);
+        self::assertGreaterThan(0, self::privateValue($this->cache, 'storage')[$key]['expiresAt']);
 
         // Not -400: the next reservation gets exactly the limit, no more.
         $ledger->reserve($scopes, 1000);
@@ -378,5 +378,13 @@ final class BudgetLedgerTest extends TestCase
         $this->cache->failAfterIncrements = null;
         self::assertSame(100, $ledger->used($scopes[0]));
         self::assertSame(100, $ledger->used($scopes[1]));
+    }
+
+    private static function privateValue(object $object, string $property): mixed
+    {
+        $reflection = new \ReflectionProperty($object, $property);
+        $reflection->setAccessible(true); // required before PHP 8.1
+
+        return $reflection->getValue($object);
     }
 }

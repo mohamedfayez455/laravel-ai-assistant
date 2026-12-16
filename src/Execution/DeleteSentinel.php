@@ -34,7 +34,8 @@ final class DeleteSentinel
 
     private const QUERY = 'Illuminate\\Database\\Events\\QueryExecuted**';
 
-    private ?\WeakReference $installedOn = null;
+    /** Held strongly on purpose: a WeakReference here crashes PHP 8.0's cycle collector on app teardown. */
+    private ?Dispatcher $installedOn = null;
 
     private bool $armed = false;
 
@@ -71,7 +72,7 @@ final class DeleteSentinel
 
     private function install(Dispatcher $events): void
     {
-        if ($this->installedOn?->get() === $events) {
+        if ($this->installedOn === $events) {
             return;
         }
 
@@ -82,7 +83,7 @@ final class DeleteSentinel
             $this->onQuery($payload[0] ?? null);
         });
 
-        $this->installedOn = \WeakReference::create($events);
+        $this->installedOn = $events;
     }
 
     /**
