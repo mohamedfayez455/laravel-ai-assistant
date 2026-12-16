@@ -41,7 +41,7 @@ final class ConfigTest extends TestCase
         // Guardrails (ADR 0014): additive keys with the documented defaults.
         self::assertSame(['enabled' => true, 'store' => null, 'prefix' => 'ai-assistant:guardrails:', 'on_store_failure' => 'closed', 'max_identical_tool_calls' => 2, 'max_consecutive_tool_errors' => 3, 'chats_per_minute' => 0, 'tool_calls_per_minute' => 60], $config['guardrails']);
         self::assertSame([200000, 0, 0, 'UTC'], [$config['budgets']['per_user_daily'], $config['budgets']['per_tenant_daily'], $config['budgets']['global_daily'], $config['budgets']['timezone']]);
-        self::assertSame(['max_tools' => 40, 'context_messages' => 3, 'always' => [], 'keywords' => []], $config['tools']['ranking']);
+        self::assertSame(['max_tools' => 40, 'context_messages' => 3, 'always' => [], 'keywords' => [], 'intent_terms' => []], $config['tools']['ranking']);
 
         // Existing keys are untouched.
         self::assertTrue($config['storage']['cache_enabled']);

@@ -1,0 +1,3458 @@
+{
+    "meta": {
+        "total_routes": 17,
+        "analyzed_operations": 16,
+        "analyzer_count": 8,
+        "llm_used": false,
+        "schema_version": "1.1",
+        "dynamic": {
+            "files": 1,
+            "accepted_files": 1,
+            "rejected_files": [],
+            "records": 8,
+            "observations": 8,
+            "matched": 8,
+            "stale": 0,
+            "unmatched": 0,
+            "route_source_middleware_checked": true
+        }
+    },
+    "stats": {
+        "operations": 16,
+        "skipped_routes": 1,
+        "by_kind": {
+            "read": 14,
+            "destructive": 1,
+            "write": 1
+        },
+        "with_conflict": 2,
+        "read_eligible": 9,
+        "write_eligible": 0,
+        "needs_review": 7,
+        "avg_completeness": 0.78,
+        "dynamic_observed": 6,
+        "dynamic_corroborated": 2,
+        "dynamic_contradicted": 2
+    },
+    "operations": [
+        {
+            "slug": "order.summary",
+            "title": "Order Summary",
+            "description": "Order Summary (candidate; GET orders/{order}/summary).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders/{order}/summary",
+                    "name": "orders.summary",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "summary",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@summary",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders/{order}/summary handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@summary",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "summary",
+                            "line_start": 50,
+                            "line_end": 57
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "summary",
+                            "line_start": 50,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@summary",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Ownership via configured owner-check helper Fixtures\\GatewayShop\\Support\\OwnerCheck::owns() (config: discovery.ownership_checks): `!\\Fixtures\\GatewayShop\\Support\\OwnerCheck::owns($order, auth()->user())` denies non-owners before `$order` is used.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "summary",
+                            "line_start": 52,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@summary",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: 2 request(s) from 1 test(s) reached this route (200\u00d72).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "read_write",
+                    "strength": "strong_inference",
+                    "statement": "Runtime: no database writes in 2 successful request(s).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "ownership",
+                    "strength": "conflict",
+                    "statement": "Runtime: a non-owner received a successful response for Order 'order' without any authorization check on it \u2014 contradicts the static ownership evidence.",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 6,
+                "total": 6,
+                "score": 1,
+                "missing": []
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "No strong ownership scoping evidence \u2014 cannot confirm it only returns the caller's own data.",
+                    "Has an unresolved conflict."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found.",
+                    "Has an unresolved conflict."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": true,
+            "dynamic": {
+                "status": "contradicted",
+                "observations": 2,
+                "stale_observations": 0,
+                "clean_observations": 2,
+                "tests": [
+                    "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest::test_the_recorded_run_matches_the_golden_dynamic_report"
+                ],
+                "statuses": {
+                    "200": 2
+                },
+                "actors": {
+                    "authenticated": 2,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 2,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": [
+                        "orders"
+                    ]
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [
+                    "K1",
+                    "K4"
+                ],
+                "contradicted_by": [
+                    "C2"
+                ]
+            }
+        },
+        {
+            "slug": "order.track",
+            "title": "Order Track",
+            "description": "Order Track (candidate; GET orders/{order}/track).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders/{order}/track",
+                    "name": "orders.track",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "track",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@track",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders/{order}/track handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@track",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "track",
+                            "line_start": 60,
+                            "line_end": 67
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "track",
+                            "line_start": 60,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@track",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('view').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "track",
+                            "line_start": 62,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Route-bound Order $order is authorized by policy OrderPolicy::view() ($this->authorize('view', $order)), which allows only when the caller owns it: $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "track",
+                            "line_start": 62,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Policy OrderPolicy::view() enforces authorization on route-bound Order $order ($this->authorize('view', $order)): $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "track",
+                            "line_start": 62,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@track",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: 1 request(s) from 1 test(s) reached this route (200\u00d71).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Runtime: ability 'view' evaluated on Order (allowed 1, denied 0).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "read_write",
+                    "strength": "conflict",
+                    "statement": "Runtime: this operation is classified as a read, but a successful request wrote to orders (update) inside the action.",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 6,
+                "total": 6,
+                "score": 1,
+                "missing": []
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Has an unresolved conflict."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No test coverage reference found.",
+                    "Has an unresolved conflict."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": true,
+            "dynamic": {
+                "status": "contradicted",
+                "observations": 1,
+                "stale_observations": 0,
+                "clean_observations": 1,
+                "tests": [
+                    "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest::test_the_recorded_run_matches_the_golden_dynamic_report"
+                ],
+                "statuses": {
+                    "200": 1
+                },
+                "actors": {
+                    "authenticated": 1,
+                    "guest": 0
+                },
+                "gates": [
+                    {
+                        "ability": "view",
+                        "policy": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                        "allowed": 1,
+                        "denied": 0
+                    }
+                ],
+                "queries": {
+                    "select": 1,
+                    "insert": 0,
+                    "update": 1,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": [
+                        "orders"
+                    ]
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [
+                    "K1",
+                    "K3"
+                ],
+                "contradicted_by": [
+                    "C1"
+                ]
+            }
+        },
+        {
+            "slug": "order.delete",
+            "title": "Order Delete",
+            "description": "Order Delete (candidate; DELETE orders/{order}).",
+            "kind": "destructive",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "DELETE"
+                    ],
+                    "uri": "orders/{order}",
+                    "name": "orders.destroy",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "destroy",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@destroy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route DELETE orders/{order} handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@destroy",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "destroy",
+                            "line_start": 83,
+                            "line_end": 90
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "destroy",
+                            "line_start": 83,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@destroy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('view').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "destroy",
+                            "line_start": 85,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: ->delete().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "destroy",
+                            "line_start": 87,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Route-bound Order $order is authorized by policy OrderPolicy::view() ($this->authorize('view', $order)), which allows only when the caller owns it: $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "destroy",
+                            "line_start": 85,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Policy OrderPolicy::view() enforces authorization on route-bound Order $order ($this->authorize('view', $order)): $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "destroy",
+                            "line_start": 85,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Destructive (verbs: DELETE; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@destroy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 5,
+                "total": 6,
+                "score": 0.83,
+                "missing": [
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: destructive)."
+                ],
+                "write_reasons": [
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.create",
+            "title": "Order Create",
+            "description": "Order Create (candidate; POST orders).",
+            "kind": "write",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "POST"
+                    ],
+                    "uri": "orders",
+                    "name": "orders.store",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "store",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "total",
+                    "type": "numeric",
+                    "required": true,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 25
+                        }
+                    ]
+                },
+                {
+                    "name": "note",
+                    "type": "string",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 25
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route POST orders handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@store",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 70,
+                            "line_end": 80
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: total, note.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 70,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@store",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "verified_fact",
+                    "statement": "Writes data: ->create().",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 72,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/OrderController.php::store() L72).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "store",
+                            "line_start": 72,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "weak_inference",
+                    "statement": "FormRequest StoreOrderRequest::authorize() always returns true \u2014 no authorization.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/StoreOrderRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\StoreOrderRequest",
+                            "method": "authorize",
+                            "line_start": 11,
+                            "line_end": 14
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Write (verbs: POST; writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@store",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: 1 request(s) from 1 test(s) reached this route (201\u00d71).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "side_effect",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: events [OrderPlaced], jobs [NotifyWarehouse], mail [OrderReceipt], notifications [NullChannel].",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 6,
+                "total": 6,
+                "score": 1,
+                "missing": []
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "Not classified as a read operation (kind: write)."
+                ],
+                "write_reasons": [
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "observed",
+                "observations": 1,
+                "stale_observations": 0,
+                "clean_observations": 1,
+                "tests": [
+                    "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest::test_the_recorded_run_matches_the_golden_dynamic_report"
+                ],
+                "statuses": {
+                    "201": 1
+                },
+                "actors": {
+                    "authenticated": 1,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 1,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": [
+                        "orders"
+                    ]
+                },
+                "side_effects": {
+                    "events": [
+                        "Fixtures\\GatewayShop\\Effects\\OrderPlaced"
+                    ],
+                    "jobs": [
+                        "Fixtures\\GatewayShop\\Effects\\NotifyWarehouse"
+                    ],
+                    "mail": [
+                        "Fixtures\\GatewayShop\\Effects\\OrderReceipt"
+                    ],
+                    "notifications": [
+                        "Fixtures\\GatewayShop\\Effects\\OrderShipped:Fixtures\\GatewayShop\\Effects\\NullChannel"
+                    ]
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [
+                    "K1",
+                    "K5"
+                ],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.count",
+            "title": "Order Count",
+            "description": "Order Count (candidate; GET orders/count).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders/count",
+                    "name": "orders.count",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "count",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth",
+                        "Fixtures\\GatewayShop\\Http\\Middleware\\TouchLastSeen"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders/count handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@count",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "count",
+                            "line_start": 93,
+                            "line_end": 96
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@count",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "Operates on the authenticated user (auth()->user()/$request->user()); no explicit owner-scoping query observed.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "count",
+                            "line_start": 93,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@count",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: 1 request(s) from 1 test(s) reached this route (200\u00d71).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "Runtime: a SELECT on orders was bound to the caller's id.",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "read_write",
+                    "strength": "weak_inference",
+                    "statement": "Runtime: a write to users (update) happened outside the action (middleware, route binding or a listener) \u2014 noted, not a conflict.",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67,
+                "missing": [
+                    "params",
+                    "ownership"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "No strong ownership scoping evidence \u2014 cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "observed",
+                "observations": 1,
+                "stale_observations": 0,
+                "clean_observations": 1,
+                "tests": [
+                    "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest::test_the_recorded_run_matches_the_golden_dynamic_report"
+                ],
+                "statuses": {
+                    "200": 1
+                },
+                "actors": {
+                    "authenticated": 1,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 1,
+                    "insert": 0,
+                    "update": 1,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": [
+                        "orders",
+                        "users"
+                    ]
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [
+                    "K1",
+                    "K6"
+                ],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.everyone",
+            "title": "Order Everyone",
+            "description": "Order Everyone (candidate; GET everyone/orders).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "everyone/orders",
+                    "name": "orders.everyone",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "everyone",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET everyone/orders handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@everyone",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "everyone",
+                            "line_start": 99,
+                            "line_end": 102
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@everyone",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "No object identifier in the request (no route parameter or id input) \u2014 operates on the caller's context or public data; ownership not proven.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "everyone",
+                            "line_start": 99,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@everyone",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 3,
+                "total": 6,
+                "score": 0.5,
+                "missing": [
+                    "params",
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "No strong ownership scoping evidence \u2014 cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.legacy",
+            "title": "Order Legacy",
+            "description": "Order Legacy (candidate; GET legacy/orders).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "legacy/orders",
+                    "name": "orders.legacy",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "legacy",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET legacy/orders handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@legacy",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "legacy",
+                            "line_start": 105,
+                            "line_end": 108
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@legacy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "No object identifier in the request (no route parameter or id input) \u2014 operates on the caller's context or public data; ownership not proven.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "legacy",
+                            "line_start": 105,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@legacy",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": false,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 3,
+                "total": 6,
+                "score": 0.5,
+                "missing": [
+                    "params",
+                    "ownership",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": false,
+                "write_ok": false,
+                "read_reasons": [
+                    "No strong ownership scoping evidence \u2014 cannot confirm it only returns the caller's own data."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong ownership scoping evidence.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "admin_order.list",
+            "title": "Admin Order List",
+            "description": "Admin Order List (candidate; GET admin/orders).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "admin/orders",
+                    "name": "admin.orders.index",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController",
+                    "controller_method": "index",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth:admin"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET admin/orders handled by Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController@index",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/AdminOrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController",
+                            "method": "index",
+                            "line_start": 10,
+                            "line_end": 13
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:admin). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/AdminOrderController.php::index() L12).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/AdminOrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController",
+                            "method": "index",
+                            "line_start": 12,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\AdminOrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references AdminOrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67,
+                "missing": [
+                    "params",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "api_order.list",
+            "title": "Api Order List",
+            "description": "Api Order List (candidate; GET api/orders).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "api/orders",
+                    "name": "api.orders.index",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController",
+                    "controller_method": "index",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth:token"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET api/orders handled by Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController@index",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/ApiOrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController",
+                            "method": "index",
+                            "line_start": 12,
+                            "line_end": 15
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth:token). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/ApiOrderController.php::index() L14).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/ApiOrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController",
+                            "method": "index",
+                            "line_start": 14,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\ApiOrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references ApiOrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67,
+                "missing": [
+                    "params",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.export",
+            "title": "Order Export",
+            "description": "Order Export (candidate; GET orders/export).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders/export",
+                    "name": "orders.export",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "export",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders/export handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@export",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "export",
+                            "line_start": 28,
+                            "line_end": 31
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@export",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/OrderController.php::export() L30).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "export",
+                            "line_start": 30,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@export",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67,
+                "missing": [
+                    "params",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "report.summary",
+            "title": "Report Summary",
+            "description": "Report Summary (candidate; GET reports/summary).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "reports/summary",
+                    "name": "reports.summary",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\ReportController",
+                    "controller_method": "summary",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth",
+                        "throttle:2,1"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET reports/summary handled by Fixtures\\GatewayShop\\Http\\Controllers\\ReportController@summary",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/ReportController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\ReportController",
+                            "method": "summary",
+                            "line_start": 10,
+                            "line_end": 13
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\ReportController@summary",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/ReportController.php::summary() L12).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/ReportController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\ReportController",
+                            "method": "summary",
+                            "line_start": 12,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\ReportController@summary",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references ReportController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67,
+                "missing": [
+                    "params",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "whoami",
+            "title": "Whoami",
+            "description": "Whoami (candidate; GET whoami).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "whoami",
+                    "name": "whoami",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController",
+                    "controller_method": "__invoke",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET whoami handled by Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController@__invoke",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/WhoamiController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController",
+                            "method": "__invoke",
+                            "line_start": 12,
+                            "line_end": 18
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "unknown",
+                    "statement": "No input parameters detected (no route segments, FormRequest or primitive signature params).",
+                    "citations": []
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController@__invoke",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/WhoamiController.php::__invoke() L16).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/WhoamiController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController",
+                            "method": "__invoke",
+                            "line_start": 16,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\WhoamiController@__invoke",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references WhoamiController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": false,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 4,
+                "total": 6,
+                "score": 0.67,
+                "missing": [
+                    "params",
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.get",
+            "title": "Order Get",
+            "description": "Order Get (candidate; GET orders/{order}).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders/{order}",
+                    "name": "orders.show",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "show",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders/{order} handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 34,
+                            "line_end": 39
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 34,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('view').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 36,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Route-bound Order $order is authorized by policy OrderPolicy::view() ($this->authorize('view', $order)), which allows only when the caller owns it: $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 36,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Policy OrderPolicy::view() enforces authorization on route-bound Order $order ($this->authorize('view', $order)): $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "show",
+                            "line_start": 36,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: 2 request(s) from 1 test(s) reached this route (200\u00d71, 403\u00d71).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Runtime: a non-owner request was denied (403) [by OrderPolicy::view].",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Runtime: ability 'view' evaluated on Order (allowed 1, denied 1).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "read_write",
+                    "strength": "strong_inference",
+                    "statement": "Runtime: no database writes in 1 successful request(s).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 6,
+                "total": 6,
+                "score": 1,
+                "missing": []
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "corroborated",
+                "observations": 2,
+                "stale_observations": 0,
+                "clean_observations": 2,
+                "tests": [
+                    "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest::test_the_recorded_run_matches_the_golden_dynamic_report"
+                ],
+                "statuses": {
+                    "200": 1,
+                    "403": 1
+                },
+                "actors": {
+                    "authenticated": 2,
+                    "guest": 0
+                },
+                "gates": [
+                    {
+                        "ability": "view",
+                        "policy": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                        "allowed": 1,
+                        "denied": 1
+                    }
+                ],
+                "queries": {
+                    "select": 2,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": [
+                        "orders"
+                    ]
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [
+                    "K1",
+                    "K2",
+                    "K3",
+                    "K4"
+                ],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.invoice",
+            "title": "Order Invoice",
+            "description": "Order Invoice (candidate; GET orders/{order}/invoice).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders/{order}/invoice",
+                    "name": "orders.invoice",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "invoice",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "order",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@invoice",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders/{order}/invoice handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@invoice",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "invoice",
+                            "line_start": 42,
+                            "line_end": 47
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: order.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "invoice",
+                            "line_start": 42,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@invoice",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('view').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "invoice",
+                            "line_start": 44,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Route-bound Order $order is authorized by policy OrderPolicy::view() ($this->authorize('view', $order)), which allows only when the caller owns it: $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "invoice",
+                            "line_start": 44,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Policy OrderPolicy::view() enforces authorization on route-bound Order $order ($this->authorize('view', $order)): $user->id === $order->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/OrderPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\OrderPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "invoice",
+                            "line_start": 44,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@invoice",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 5,
+                "total": 6,
+                "score": 0.83,
+                "missing": [
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "order.list",
+            "title": "Order List",
+            "description": "Order List (candidate; GET orders).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "orders",
+                    "name": "orders.index",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                    "controller_method": "index",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "status",
+                    "type": "string",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 29
+                        }
+                    ]
+                },
+                {
+                    "name": "page",
+                    "type": "integer",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 29
+                        }
+                    ]
+                },
+                {
+                    "name": "user_id",
+                    "type": "integer",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": true,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 29
+                        }
+                    ]
+                },
+                {
+                    "name": "filters",
+                    "type": "array",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 29
+                        }
+                    ]
+                },
+                {
+                    "name": "filters.*",
+                    "type": "string",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 29
+                        }
+                    ]
+                },
+                {
+                    "name": "since",
+                    "type": "date",
+                    "required": false,
+                    "source": "form_request",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": 19,
+                            "line_end": 29
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET orders handled by Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@index",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "index",
+                            "line_start": 22,
+                            "line_end": 25
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "Input accepts identity field 'user_id' via IndexOrdersRequest; it must be injected from the authenticated context, never trusted from input.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "rules",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: status, page, user_id, filters, filters.*, since.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "index",
+                            "line_start": 22,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Data access is scoped to the authenticated user (1 site(s): app/Http/Controllers/OrderController.php::index() L24).",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/OrderController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController",
+                            "method": "index",
+                            "line_start": 24,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "weak_inference",
+                    "statement": "FormRequest IndexOrdersRequest::authorize() always returns true \u2014 no authorization.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Requests/IndexOrdersRequest.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Requests\\IndexOrdersRequest",
+                            "method": "authorize",
+                            "line_start": 11,
+                            "line_end": 14
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\OrderController@index",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references OrderController.",
+                    "citations": []
+                },
+                {
+                    "category": "test",
+                    "strength": "strong_inference",
+                    "statement": "Observed at runtime: 1 request(s) from 1 test(s) reached this route (200\u00d71).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "read_write",
+                    "strength": "strong_inference",
+                    "statement": "Runtime: no database writes in 1 successful request(s).",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                },
+                {
+                    "category": "ownership",
+                    "strength": "weak_inference",
+                    "statement": "Runtime: a SELECT on orders was bound to the caller's id.",
+                    "citations": [
+                        {
+                            "file": "tests/Feature/Dynamic/DynamicDiscoveryTest.php",
+                            "class": "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest",
+                            "method": "test_the_recorded_run_matches_the_golden_dynamic_report",
+                            "line_start": 0,
+                            "line_end": null
+                        }
+                    ],
+                    "source": "dynamic"
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": true
+                },
+                "filled": 6,
+                "total": 6,
+                "score": 1,
+                "missing": []
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No strong in-code authorization (authorize()/Gate/can) on the path.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "corroborated",
+                "observations": 1,
+                "stale_observations": 0,
+                "clean_observations": 1,
+                "tests": [
+                    "MohamedFayez\\AiAssistant\\Tests\\Feature\\Dynamic\\DynamicDiscoveryTest::test_the_recorded_run_matches_the_golden_dynamic_report"
+                ],
+                "statuses": {
+                    "200": 1
+                },
+                "actors": {
+                    "authenticated": 1,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 1,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": [
+                        "orders"
+                    ]
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [
+                    "K1",
+                    "K4",
+                    "K6"
+                ],
+                "contradicted_by": []
+            }
+        },
+        {
+            "slug": "post.get",
+            "title": "Post Get",
+            "description": "Post Get (candidate; GET posts/{post}).",
+            "kind": "read",
+            "entry_points": [
+                {
+                    "type": "route",
+                    "http_methods": [
+                        "GET"
+                    ],
+                    "uri": "posts/{post}",
+                    "name": "posts.show",
+                    "controller_class": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController",
+                    "controller_method": "show",
+                    "is_closure": false,
+                    "middleware": [
+                        "web",
+                        "auth"
+                    ]
+                }
+            ],
+            "parameters": [
+                {
+                    "name": "post",
+                    "type": null,
+                    "required": true,
+                    "source": "route",
+                    "is_identity": false,
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                }
+            ],
+            "evidence": [
+                {
+                    "category": "entry_point",
+                    "strength": "verified_fact",
+                    "statement": "Route GET posts/{post} handled by Fixtures\\GatewayShop\\Http\\Controllers\\PostController@show",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/PostController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController",
+                            "method": "show",
+                            "line_start": 12,
+                            "line_end": 17
+                        }
+                    ]
+                },
+                {
+                    "category": "parameter",
+                    "strength": "verified_fact",
+                    "statement": "Parameters: post.",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/PostController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController",
+                            "method": "show",
+                            "line_start": 12,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authentication",
+                    "strength": "verified_fact",
+                    "statement": "Route requires authentication (middleware: auth). Authentication only \u2014 not proof of ownership.",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "verified_fact",
+                    "statement": "Authorization enforced in code: authorize('view').",
+                    "citations": [
+                        {
+                            "file": "app/Http/Controllers/PostController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController",
+                            "method": "show",
+                            "line_start": 14,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "ownership",
+                    "strength": "strong_inference",
+                    "statement": "Route-bound Post $post is authorized by policy PostPolicy::view() ($this->authorize('view', $post)), which allows only when the caller owns it: $user->id === $post->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/PostPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\PostPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/PostController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController",
+                            "method": "show",
+                            "line_start": 14,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "authorization",
+                    "strength": "strong_inference",
+                    "statement": "Policy PostPolicy::view() enforces authorization on route-bound Post $post ($this->authorize('view', $post)): $user->id === $post->user_id.",
+                    "citations": [
+                        {
+                            "file": "app/Policies/PostPolicy.php",
+                            "class": "Fixtures\\GatewayShop\\Policies\\PostPolicy",
+                            "method": "view",
+                            "line_start": 12,
+                            "line_end": 15
+                        },
+                        {
+                            "file": "app/Http/Controllers/PostController.php",
+                            "class": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController",
+                            "method": "show",
+                            "line_start": 14,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "read_write",
+                    "strength": "verified_fact",
+                    "statement": "Classified as Read (verbs: GET; no writes detected).",
+                    "citations": [
+                        {
+                            "file": "route",
+                            "class": null,
+                            "method": "Fixtures\\GatewayShop\\Http\\Controllers\\PostController@show",
+                            "line_start": null,
+                            "line_end": null
+                        }
+                    ]
+                },
+                {
+                    "category": "test",
+                    "strength": "unknown",
+                    "statement": "No test calls this operation's route, URI or controller action and none references PostController.",
+                    "citations": []
+                }
+            ],
+            "completeness": {
+                "boxes": {
+                    "entry": true,
+                    "params": true,
+                    "authz": true,
+                    "ownership": true,
+                    "risk": true,
+                    "tests": false
+                },
+                "filled": 5,
+                "total": 6,
+                "score": 0.83,
+                "missing": [
+                    "tests"
+                ]
+            },
+            "eligibility": {
+                "read_ok": true,
+                "write_ok": false,
+                "read_reasons": [
+                    "Read, strongly ownership-scoped, no conflicts."
+                ],
+                "write_reasons": [
+                    "Not a write/destructive operation.",
+                    "No test coverage reference found."
+                ]
+            },
+            "grouping_notes": [],
+            "has_conflict": false,
+            "dynamic": {
+                "status": "not_observed",
+                "observations": 0,
+                "stale_observations": 0,
+                "clean_observations": 0,
+                "tests": [],
+                "statuses": [],
+                "actors": {
+                    "authenticated": 0,
+                    "guest": 0
+                },
+                "gates": [],
+                "queries": {
+                    "select": 0,
+                    "insert": 0,
+                    "update": 0,
+                    "delete": 0,
+                    "other": 0,
+                    "tables": []
+                },
+                "side_effects": {
+                    "events": [],
+                    "jobs": [],
+                    "mail": [],
+                    "notifications": []
+                },
+                "fakes": [],
+                "flags": [],
+                "corroborated_by": [],
+                "contradicted_by": []
+            }
+        }
+    ],
+    "skipped_routes": [
+        {
+            "route": "GET ping",
+            "reason": "Closure route \u2014 no controller to analyze."
+        }
+    ]
+}

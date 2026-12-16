@@ -149,6 +149,56 @@ final class SchemaBuilder
     }
 
     /**
+     * The input schema of a DESTRUCTIVE tool: path parameters only, exactly as for reads (no query, no body). Optional
+     * FormRequest parameters are dropped; a REQUIRED one makes the operation unbindable (ADR 0015 §2).
+     *
+     * @param  list<array<string, mixed>>  $reportParameters  `parameters[]` of the discovery report operation.
+     * @return array{schema: array<string, mixed>, path_params: list<string>, query_params: list<string>, body_params: list<string>}
+     *
+     * @throws \InvalidArgumentException when the route URI uses unsupported syntax or required non-path input exists
+     */
+    public function buildDestructive(Route $route, array $reportParameters): array
+    {
+        $properties = [];
+        $required = [];
+        $pathParams = [];
+
+        foreach ($this->pathParameters($route) as $name => $optional) {
+            $properties[$name] = $this->pathSchema($name, $route->wheres[$name] ?? null, $reportParameters);
+            $pathParams[] = $name;
+
+            if (! $optional) {
+                $required[] = $name;
+            }
+        }
+
+        $lost = [];
+        foreach ($reportParameters as $param) {
+            $name = $param['name'] ?? null;
+
+            if (is_string($name) && ($param['source'] ?? null) === 'form_request' && ($param['required'] ?? false) === true && ! isset($properties[$name])) {
+                $lost[$name] = true;
+            }
+        }
+
+        if ($lost !== []) {
+            throw new \InvalidArgumentException('destructive route takes required input other than path parameters: '.implode(', ', array_keys($lost)));
+        }
+
+        return [
+            'schema' => [
+                'type' => 'object',
+                'properties' => $properties,
+                'required' => $required,
+                'additionalProperties' => false,
+            ],
+            'path_params' => $pathParams,
+            'query_params' => [],
+            'body_params' => [],
+        ];
+    }
+
+    /**
      * @return array<string, bool> name => optional
      */
     private function pathParameters(Route $route): array

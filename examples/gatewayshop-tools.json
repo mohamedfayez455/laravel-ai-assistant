@@ -4,7 +4,7 @@
     "package_version": "1.3.0",
     "report": {
         "path": "ai-assistant/reports/discovery.json",
-        "sha256": "c512773ed2b9cd75d6a2bfac67984ac29aa060f37dc67813b92be40e16e2a607",
+        "sha256": "e74c6ea5029997afbdbaa8563692955ed2c1f5cfbd4c18bfe6be2204d52bec9f",
         "generated_at": "2026-12-10T10:00:00+00:00"
     },
     "hash_algo": "hmac-sha256",

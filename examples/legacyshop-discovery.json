@@ -7,7 +7,7 @@
         "analyzer_count": 7,
         "llm_used": false,
         "package_version": "1.3.0",
-        "schema_version": "1.1"
+        "schema_version": "1.2"
     },
     "stats": {
         "operations": 4,
@@ -325,7 +325,25 @@
                 ]
             },
             "grouping_notes": [],
-            "has_conflict": false
+            "has_conflict": false,
+            "soft_delete": {
+                "verdict": "bulk",
+                "model": null,
+                "param": null,
+                "placeholder": null,
+                "trait_chain": [],
+                "unverified": [],
+                "cascades": [],
+                "binding_notes": [],
+                "reasons": [
+                    "bulk delete: Order::destroy() deletes by id list (app/Http/Controllers/LegacyOrderController.php:43)"
+                ],
+                "site": {
+                    "file": "app/Http/Controllers/LegacyOrderController.php",
+                    "line": 43
+                },
+                "contradicted_by": []
+            }
         },
         {
             "slug": "legacy_order.update",

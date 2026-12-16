@@ -37,17 +37,30 @@ final class WriteGate
             return 'write gate: '.preg_replace('/^force refused: /', '', $runtime);
         }
 
+        $reason = $this->reasonRefusal($op);
+
+        return $reason === null ? null : 'write gate: '.$reason;
+    }
+
+    /**
+     * The write-reason part of the gate (every reason must be the positive sentence or a test-box sentence), without
+     * a prefix. Shared with the destructive gate, which applies the same rule to its operations (ADR 0015).
+     *
+     * @param  array<string, mixed>  $op
+     */
+    public function reasonRefusal(array $op): ?string
+    {
         $eligibility = is_array($op['eligibility'] ?? null) ? $op['eligibility'] : [];
         $writeOk = ($eligibility['write_ok'] ?? false) === true;
         $reasons = is_array($eligibility['write_reasons'] ?? null) ? $eligibility['write_reasons'] : [];
 
         if ($reasons === [] && ! $writeOk) {
-            return 'write gate: discovery gave no write reasons';
+            return 'discovery gave no write reasons';
         }
 
         foreach ($reasons as $reason) {
             if (! is_string($reason)) {
-                return 'write gate: malformed write reason';
+                return 'malformed write reason';
             }
 
             if ($writeOk && $reason === EligibilityEvaluator::REASON_WRITE_OK) {
@@ -58,7 +71,7 @@ final class WriteGate
                 continue;
             }
 
-            return 'write gate: '.$reason;
+            return $reason;
         }
 
         return null;

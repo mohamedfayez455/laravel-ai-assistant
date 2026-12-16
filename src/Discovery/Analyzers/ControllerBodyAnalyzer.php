@@ -34,17 +34,18 @@ use PhpParser\PrettyPrinter\Standard;
  */
 final class ControllerBodyAnalyzer implements Analyzer
 {
-    private const AUTHORIZE_METHODS = ['authorize', 'authorizeForUser', 'authorizeResource'];
+    /** Every method-name list below is lower-case and matched with strtolower(): PHP method names are case-insensitive. */
+    private const AUTHORIZE_METHODS = ['authorize', 'authorizeforuser', 'authorizeresource'];
 
-    private const CAN_METHODS = ['can', 'cannot', 'canAny'];
+    private const CAN_METHODS = ['can', 'cannot', 'canany'];
 
     private const GATE_METHODS = ['authorize', 'allows', 'denies', 'check'];
 
     private const WRITE_METHODS = [
-        'save', 'saveQuietly', 'create', 'forceCreate', 'createMany', 'update',
-        'updateQuietly', 'delete', 'forceDelete', 'destroy', 'insert', 'upsert',
-        'firstOrCreate', 'updateOrCreate', 'restore',
-        'deleteQuietly', 'forceDeleteQuietly', 'deleteOrFail', 'forceDestroy', 'truncate',
+        'save', 'savequietly', 'create', 'forcecreate', 'createmany', 'update',
+        'updatequietly', 'delete', 'forcedelete', 'destroy', 'insert', 'upsert',
+        'firstorcreate', 'updateorcreate', 'restore',
+        'deletequietly', 'forcedeletequietly', 'deleteorfail', 'forcedestroy', 'truncate',
     ];
 
     /**
@@ -52,22 +53,22 @@ final class ControllerBodyAnalyzer implements Analyzer
      * would classify a deleting route as a publishable write.
      */
     private const DESTRUCTIVE_METHODS = [
-        'delete', 'forceDelete', 'destroy', 'truncate',
-        'deleteQuietly', 'forceDeleteQuietly', 'deleteOrFail', 'forceDestroy',
+        'delete', 'forcedelete', 'destroy', 'truncate',
+        'deletequietly', 'forcedeletequietly', 'deleteorfail', 'forcedestroy',
     ];
 
     /** DB facade write methods (static DB::insert(...) etc.). */
-    private const DB_WRITE_METHODS = ['insert', 'update', 'delete', 'statement', 'unprepared'];
+    private const DB_WRITE_METHODS = ['insert', 'update', 'delete', 'statement', 'unprepared', 'affectingstatement'];
 
     /**
      * Methods that, even when called on the auth-user object, are NOT ownership
      * scoping (writes, auth/role/session control).
      */
     private const OWNERSHIP_EXCLUDE = [
-        'user', 'id', 'can', 'cannot', 'canAny', 'authorize', 'save', 'delete',
-        'forceDelete', 'deleteQuietly', 'forceDeleteQuietly', 'deleteOrFail', 'forceDestroy', 'update', 'create', 'logout', 'login', 'attempt', 'check',
-        'validate', 'hasRole', 'hasAnyRole', 'hasPermissionTo', 'is', 'tokenCan',
-        'createToken', 'notify', 'notifyNow', 'guard',
+        'user', 'id', 'can', 'cannot', 'canany', 'authorize', 'save', 'delete',
+        'forcedelete', 'deletequietly', 'forcedeletequietly', 'deleteorfail', 'forcedestroy', 'update', 'create', 'logout', 'login', 'attempt', 'check',
+        'validate', 'hasrole', 'hasanyrole', 'haspermissionto', 'is', 'tokencan',
+        'createtoken', 'notify', 'notifynow', 'guard',
     ];
 
     /** Max same-class helper / parent:: hops from the action. */
@@ -161,7 +162,7 @@ final class ControllerBodyAnalyzer implements Analyzer
     /** True while inspecting a callee whose result the caller throws away (what it scopes is never used). */
     private bool $discardedPath = false;
 
-    /** @var array{context: ParsedClass, index: CodebaseIndex, action: bool}|null The method currently being inspected. */
+    /** @var array{context: ParsedClass, index: CodebaseIndex, action: bool, depth: int}|null The method currently being inspected. */
     private ?array $frame = null;
 
     /** The route is authenticated (verified/strong Authentication evidence): required for adapter credit. */
@@ -223,7 +224,7 @@ final class ControllerBodyAnalyzer implements Analyzer
             return;
         }
         $visited[$key] = true;
-        $this->frame = ['context' => $context, 'index' => $index, 'action' => $depth === 0 && $hops === 0];
+        $this->frame = ['context' => $context, 'index' => $index, 'action' => $depth === 0 && $hops === 0, 'depth' => $depth + $hops];
 
         $body = $method->stmts ?? [];
         $propTypes = $this->propertyTypes($context, $index);
@@ -301,11 +302,12 @@ final class ControllerBodyAnalyzer implements Analyzer
     private function checkStaticCall(StaticCall $call, ParsedClass $class, ClassMethod $method, OperationDraft $draft, CodebaseIndex $index): void
     {
         $name = Ast::callName($call);
+        $lname = $name === null ? '' : strtolower($name);
         $staticClass = Ast::staticClass($call);
 
         // Authorization only via the real Gate facade and enforcing methods.
-        if ($this->isGateFacade($staticClass) && in_array($name, self::GATE_METHODS, true)) {
-            $this->recordAuthorization($draft, $class, $method, "Gate::{$name}(".$this->quoteArg($call).')', $call->getStartLine(), $this->enforced($call, $method, $name === 'authorize' ? 'enforce' : ($name === 'denies' ? 'deny' : 'allow')));
+        if ($this->isGateFacade($staticClass) && in_array($lname, self::GATE_METHODS, true)) {
+            $this->recordAuthorization($draft, $class, $method, "Gate::{$name}(".$this->quoteArg($call).')', $call->getStartLine(), $this->enforced($call, $method, $lname === 'authorize' ? 'enforce' : ($lname === 'denies' ? 'deny' : 'allow')));
         }
 
         // Ownership via static query: Order::where('user_id', auth()->id()).
@@ -315,20 +317,22 @@ final class ControllerBodyAnalyzer implements Analyzer
 
         // Model::create()/insert()/... → write side-effect (models only; facades like
         // Cache/Storage are excluded, unresolvable classes are recorded as weak).
-        if ($staticClass !== null && in_array($name, self::WRITE_METHODS, true)) {
+        if ($staticClass !== null && in_array($lname, self::WRITE_METHODS, true)) {
             $kind = $this->classifyStatic($staticClass, $class, $index);
 
             if ($kind === self::MODEL) {
-                $this->recordWrite($draft, "{$this->short($staticClass)}::{$name}()", $name, $class, $method, $call->getStartLine());
+                $this->recordWrite($draft, "{$this->short($staticClass)}::{$name}()", $name, $class, $method, $call->getStartLine(), $call);
             } elseif ($kind !== self::EXCLUDED) {
-                $this->recordWeakWrite($draft, "{$this->short($staticClass)}::{$name}()", $name, 'class not confirmed as a model', $class, $method, $call->getStartLine());
+                $this->recordWeakWrite($draft, "{$this->short($staticClass)}::{$name}()", $name, 'class not confirmed as a model', $class, $method, $call->getStartLine(), $call);
             }
         }
 
         // DB facade writes: DB::insert()/update()/delete()/statement().
-        if ($this->isDbFacade($staticClass) && in_array($name, self::DB_WRITE_METHODS, true)) {
-            $this->recordWrite($draft, "DB::{$name}()", $name === 'delete' ? 'delete' : $name, $class, $method, $call->getStartLine());
+        if ($this->isDbFacade($staticClass) && in_array($lname, self::DB_WRITE_METHODS, true)) {
+            $this->recordWrite($draft, "DB::{$name}()", $lname === 'delete' ? 'delete' : $name, $class, $method, $call->getStartLine(), $call);
         }
+
+        $this->recordRawDelete($call, $lname, $draft, $class, $method);
     }
 
     /**
@@ -343,14 +347,19 @@ final class ControllerBodyAnalyzer implements Analyzer
             return;
         }
 
+        $lname = strtolower($name);
+
+        // Raw SQL and pivot deletes on the path (any receiver: these names are database-specific).
+        $this->recordRawDelete($call, $lname, $draft, $class, $method);
+
         // Authorization: $this->authorize(...) on the controller itself.
-        if (in_array($name, self::AUTHORIZE_METHODS, true) && $this->isThis($call->var)) {
+        if (in_array($lname, self::AUTHORIZE_METHODS, true) && $this->isThis($call->var)) {
             $this->recordAuthorization($draft, $class, $method, "{$name}(".$this->quoteArg($call).')', $call->getStartLine(), $this->enforced($call, $method, 'enforce'));
         }
 
         // Authorization: ->can('ability') on the authenticated user ($request->user()->can, $user->can).
-        if (in_array($name, self::CAN_METHODS, true) && (Ast::isAuthUserObject($call->var) || $this->isThis($call->var))) {
-            $this->recordAuthorization($draft, $class, $method, "{$name}(".$this->quoteArg($call).')', $call->getStartLine(), $this->enforced($call, $method, $name === 'cannot' ? 'deny' : 'allow'));
+        if (in_array($lname, self::CAN_METHODS, true) && (Ast::isAuthUserObject($call->var) || $this->isThis($call->var))) {
+            $this->recordAuthorization($draft, $class, $method, "{$name}(".$this->quoteArg($call).')', $call->getStartLine(), $this->enforced($call, $method, $lname === 'cannot' ? 'deny' : 'allow'));
         }
 
         // Ownership: ->where('user_id', auth()->id()) (equality form only).
@@ -368,7 +377,7 @@ final class ControllerBodyAnalyzer implements Analyzer
         // The method must be a real relation of the user model (never `find()`, `getKey()`, `fresh()`, ...), the
         // query must always run, never be widened (orWhere / withoutGlobalScope) and must produce the data the
         // action uses.
-        if ((Ast::isAuthUserObject($call->var) || $viaHelper) && ! in_array($name, self::OWNERSHIP_EXCLUDE, true)
+        if ((Ast::isAuthUserObject($call->var) || $viaHelper) && ! in_array($lname, self::OWNERSHIP_EXCLUDE, true)
             && OwnershipExpressions::isUserRelation($index, $name)
             && $this->scopeCredible($call, $method)) {
             $this->addOwnershipHit($class, $method, $call->getStartLine());
@@ -387,20 +396,20 @@ final class ControllerBodyAnalyzer implements Analyzer
         // `$this->helper()`: a non-public method of this class (own, trait or inherited).
         $helper = null;
         if ($this->isThis($call->var) && $hops < self::MAX_HOPS
-            && ! in_array($name, array_merge(self::AUTHORIZE_METHODS, self::CAN_METHODS), true)) {
+            && ! in_array($lname, array_merge(self::AUTHORIZE_METHODS, self::CAN_METHODS), true)) {
             $found = $index->findMethod($context->fqcn, $name);
             $helper = $found !== null && ! $found->method->isPublic() ? $found : null;
         }
 
         // Write side-effects — only when the receiver is plausibly a model/builder/relation.
-        if (in_array($name, self::WRITE_METHODS, true)) {
+        if (in_array($lname, self::WRITE_METHODS, true)) {
             $kind = $this->classifyReceiver($call->var, $class, $method, $index, $propTypes, 0);
 
             if ($kind === self::MODEL) {
-                $this->recordWrite($draft, "->{$name}()", $name, $class, $method, $call->getStartLine());
+                $this->recordWrite($draft, "->{$name}()", $name, $class, $method, $call->getStartLine(), $call);
             } elseif ($kind !== self::EXCLUDED && ! ($kind === self::SERVICE && $followed) && $helper === null) {
                 // Fail-safe: uncertain receivers (and services we do not follow) still count as a write, weakly.
-                $this->recordWeakWrite($draft, "->{$name}() on ".$this->describe($call->var), $name, 'type not confirmed as a model', $class, $method, $call->getStartLine());
+                $this->recordWeakWrite($draft, "->{$name}() on ".$this->describe($call->var), $name, 'type not confirmed as a model', $class, $method, $call->getStartLine(), $call);
             }
         }
 
@@ -700,7 +709,7 @@ final class ControllerBodyAnalyzer implements Analyzer
             }
 
             if ($parent instanceof Node\Stmt\Expression) {
-                return in_array($terminal, array_map('strtolower', self::WRITE_METHODS), true);
+                return in_array($terminal, self::WRITE_METHODS, true);
             }
 
             if ($parent instanceof Node\Expr\Assign && $parent->expr === $current && $parent->var instanceof Node\Expr\Variable
@@ -795,12 +804,13 @@ final class ControllerBodyAnalyzer implements Analyzer
      * non-data. Counts toward kind (flags set) but only as weak evidence, never as a
      * confirmed write (so it cannot raise a GET-writes conflict).
      */
-    private function recordWeakWrite(OperationDraft $draft, string $what, string $methodName, string $why, ParsedClass $class, ClassMethod $method, int $line): void
+    private function recordWeakWrite(OperationDraft $draft, string $what, string $methodName, string $why, ParsedClass $class, ClassMethod $method, int $line, ?Node $call = null): void
     {
         $draft->writesData = true;
 
-        if (in_array($methodName, self::DESTRUCTIVE_METHODS, true)) {
+        if (in_array(strtolower($methodName), self::DESTRUCTIVE_METHODS, true)) {
             $draft->hasDestructiveWrite = true;
+            $this->recordDeleteSite($draft, $methodName, $class, $method, $line, $call);
         }
 
         $draft->addEvidence(Evidence::weak(
@@ -1037,13 +1047,14 @@ final class ControllerBodyAnalyzer implements Analyzer
         return $this->classifyType($staticClass, $index);
     }
 
-    private function recordWrite(OperationDraft $draft, string $what, string $methodName, ParsedClass $class, ClassMethod $method, int $line): void
+    private function recordWrite(OperationDraft $draft, string $what, string $methodName, ParsedClass $class, ClassMethod $method, int $line, ?Node $call = null): void
     {
         $draft->writesData = true;
         $draft->writesDataConfirmed = true;
 
-        if (in_array($methodName, self::DESTRUCTIVE_METHODS, true)) {
+        if (in_array(strtolower($methodName), self::DESTRUCTIVE_METHODS, true)) {
             $draft->hasDestructiveWrite = true;
+            $this->recordDeleteSite($draft, $methodName, $class, $method, $line, $call);
         }
 
         $draft->addEvidence(Evidence::fact(
@@ -1051,6 +1062,138 @@ final class ControllerBodyAnalyzer implements Analyzer
             "Writes data: {$what}.",
             [$this->cite($class, $method, $line)],
         ));
+    }
+
+    /**
+     * Raw SQL that deletes (`DB::statement('DELETE ...')`, `->unprepared('TRUNCATE ...')`), SQL built at run time and pivot
+     * deletes (`->detach()`, `->sync()`, `->toggle()`) are delete sites too (ADR 0015 §1): a literal DELETE or TRUNCATE and
+     * detach() are hard (receiver `db`), the rest cannot be proven to be soft (`raw_sql`, `pivot_sync`). Only a certain
+     * delete marks the operation as destructive; the others matter when it is destructive for another reason.
+     */
+    private function recordRawDelete(Node $call, string $lname, OperationDraft $draft, ParsedClass $class, ClassMethod $method): void
+    {
+        $line = $call->getStartLine();
+
+        if (in_array($lname, RawSql::METHODS, true)) {
+            $kind = RawSql::classify(Ast::args($call));
+
+            if ($kind === RawSql::DELETE || $kind === RawSql::TRUNCATE) {
+                $draft->hasDestructiveWrite = true;
+                $this->recordDeleteSite($draft, $kind, $class, $method, $line, $call, 'db');
+            } elseif ($kind === RawSql::DYNAMIC) {
+                $this->recordDeleteSite($draft, 'statement', $class, $method, $line, $call, 'raw_sql');
+            }
+        } elseif (in_array($lname, RawSql::PIVOT_DELETE, true) && $call instanceof MethodCall) {
+            $this->recordDeleteSite($draft, 'detach', $class, $method, $line, $call, 'pivot');
+        } elseif (in_array($lname, RawSql::PIVOT_MAYBE, true) && $call instanceof MethodCall) {
+            $this->recordDeleteSite($draft, $lname, $class, $method, $line, $call, 'pivot_sync');
+        }
+    }
+
+    /**
+     * The structured form of a delete call (ADR 0015 §1), for the soft-delete verdict. Evidence is not touched.
+     */
+    private function recordDeleteSite(OperationDraft $draft, string $methodName, ParsedClass $class, ClassMethod $method, int $line, ?Node $call, ?string $receiverKind = null): void
+    {
+        [$receiver, $variable, $receiverClass] = $receiverKind !== null ? [$receiverKind, null, null] : $this->deleteReceiver($call, $method);
+
+        $site = [
+            'method' => $methodName,
+            'receiver' => $receiver,
+            'variable' => $variable,
+            'class' => $receiverClass,
+            'file' => $class->file,
+            'line' => $line,
+            'depth' => $this->frame['depth'] ?? 0,
+            'in_action' => $this->frame['action'] ?? false,
+        ];
+
+        foreach ($draft->deleteSites as $known) {
+            if ($known === $site) {
+                return;
+            }
+        }
+
+        $draft->deleteSites[] = $site;
+    }
+
+    /**
+     * @return array{0: string, 1: ?string, 2: ?string} receiver kind (param|local|static|builder|relation|db|iterated|unknown), variable, class
+     */
+    private function deleteReceiver(?Node $call, ClassMethod $method): array
+    {
+        if ($call instanceof StaticCall) {
+            $static = Ast::staticClass($call);
+
+            return $this->isDbFacade($static) ? ['db', null, null] : ['static', null, $static];
+        }
+
+        if (! ($call instanceof MethodCall || $call instanceof Node\Expr\NullsafeMethodCall)) {
+            return ['unknown', null, null];
+        }
+
+        $var = $call->var;
+
+        if ($var instanceof Node\Expr\Variable && is_string($var->name) && $var->name !== 'this') {
+            $name = $var->name;
+
+            if ($this->isIteratedVariable($name, $method)) {
+                return ['iterated', $name, null];
+            }
+
+            foreach ($method->params as $param) {
+                if ($param->var instanceof Node\Expr\Variable && $param->var->name === $name) {
+                    return ['param', $name, $this->typeName($param->type)];
+                }
+            }
+
+            return ['local', $name, null];
+        }
+
+        if ($var instanceof Node\Expr\PropertyFetch && $var->name instanceof Node\Identifier && $var->name->toString() === 'each') {
+            return ['iterated', null, null];
+        }
+
+        if ($var instanceof MethodCall || $var instanceof StaticCall || $var instanceof Node\Expr\NullsafeMethodCall) {
+            $root = $var;
+            while ($root instanceof MethodCall || $root instanceof Node\Expr\NullsafeMethodCall) {
+                $root = $root->var;
+            }
+
+            if ($root instanceof StaticCall && $this->isDbFacade(Ast::staticClass($root))) {
+                return ['db', null, null];
+            }
+
+            // `$user->orders()->delete()`: the first call after a variable, without arguments, is a relation.
+            return [$var instanceof MethodCall && $var->var instanceof Node\Expr\Variable && Ast::args($var) === [] ? 'relation' : 'builder', null, null];
+        }
+
+        return ['unknown', null, null];
+    }
+
+    private function isIteratedVariable(string $name, ClassMethod $method): bool
+    {
+        $stmts = $method->stmts ?? [];
+
+        foreach (Ast::nodesOf($stmts, Node\Stmt\Foreach_::class) as $loop) {
+            if ($loop->valueVar instanceof Node\Expr\Variable && $loop->valueVar->name === $name) {
+                return true;
+            }
+        }
+
+        $closures = array_merge(
+            Ast::nodesOf($stmts, Node\Expr\Closure::class),
+            Ast::nodesOf($stmts, Node\Expr\ArrowFunction::class),
+        );
+        foreach ($closures as $closure) {
+            foreach ($closure->params as $param) {
+                if ($param->var instanceof Node\Expr\Variable && $param->var->name === $name) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function isThis(Node $node): bool
@@ -1240,7 +1383,7 @@ final class ControllerBodyAnalyzer implements Analyzer
      * a non-model Illuminate class); 'unknown' = chain leaves the index at a
      * non-Illuminate vendor class we cannot judge (e.g. Spatie\...\Role).
      */
-    private function modelState(string $fqcn, CodebaseIndex $index): string
+    public function modelState(string $fqcn, CodebaseIndex $index): string
     {
         $chain = $this->ancestry($fqcn, $index);
 

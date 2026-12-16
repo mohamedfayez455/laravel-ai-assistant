@@ -145,11 +145,15 @@ pattern and an overlapping HTTP method.
 | --- | --- | --- |
 | C1 write on read | kind `read` | 2xx, `Event::fake()` not active, a write inside the action on a table not in `dynamic.ignore_write_tables` |
 | C2 unchecked cross-owner access | strong or verified static `ownership` evidence | 2xx, authenticated, a non-owner's bound model, and **no allowed** check on that model (a denied check followed by a 2xx did not protect it) |
+| C3 delete that is not soft (1.7) | `kind = destructive` with a `soft` [soft-delete verdict](destructive.md#1-what-qualifies-how-discovery-proves-a-soft-delete) | a SQL `DELETE` for the route (after `dynamic.ignore_write_tables`); the verdict becomes `contradicted`, and a `forceDelete()`, a hard-deleting observer or a `detach()` all produce one |
 
 Without a static ownership claim, the same C2 observation is **not** a conflict. It adds a weak
 note and sets the operation flag **`cross_owner_unchecked`**: legitimately public data does not
 become permanently un-forceable, but a forced read cannot survive it (see
 [section 8](#8-interaction-with-review-and-forced-reads)).
+
+C3 only applies to destructive operations ([Deleting records](destructive.md)); the opposite observation (an `UPDATE` on the
+model's table and no `DELETE`) adds a note and never grants anything.
 
 C1 and C2 can be true but unwelcome (a `GET` that writes; an owner check that never denies).
 They are real findings cited to a test file and line, and are fixed in code, not overridden.
@@ -164,7 +168,7 @@ sort uses completeness computed from static evidence only.
   Static evidence serializes exactly as in 1.2.
 - `operations[].dynamic`, `meta.dynamic` and `stats.dynamic_*` appear when at least one trace
   file was found (accepted or rejected). See [Report format](report-format.md). The report is
-  `schema_version` `1.1`; every change is additive.
+  `schema_version` `1.2` (1.1 added the dynamic keys, 1.2 the `soft_delete` block of destructive operations); every change is additive.
 - The completeness `tests` box counts runtime evidence (a test observed hitting the route *is*
   test evidence). The `authz` and `ownership` boxes and every eligibility gate do not.
 

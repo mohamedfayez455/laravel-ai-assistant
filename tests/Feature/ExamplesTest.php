@@ -5,14 +5,21 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Tests\Feature;
 
 use Carbon\Carbon;
+use Fixtures\GatewayShop\Models\Address;
+use Fixtures\GatewayShop\Models\Note;
+use Fixtures\GatewayShop\Models\User;
 use Fixtures\GatewayShop\Support\OwnerCheck;
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use MohamedFayez\AiAssistant\Audit\Events\UsageRecorded;
 use MohamedFayez\AiAssistant\Chat\SystemPrompt;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
+use MohamedFayez\AiAssistant\Contracts\Runtime\DestructiveTargetLabeler;
 use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Dynamic\TraceReader;
 use MohamedFayez\AiAssistant\Execution\GuardAuthContext;
@@ -71,6 +78,10 @@ final class ExamplesTest extends ReviewTestCase
         $app['config']->set('ai-assistant.dynamic.trace_path', $this->dir.'/traces');
         $app['config']->set('ai-assistant.tools.auto_enable_reads', false);
 
+        // The destructive example reads its audit lines back from this channel (audit stays off unless a test turns it on).
+        $app['config']->set('ai-assistant.audit.channel', 'examples_audit');
+        $app['config']->set('logging.channels.examples_audit', ['driver' => 'single', 'path' => $this->dir.'/audit.log', 'level' => 'debug']);
+
         // Laravel 12 registers GET/PUT storage/{path} for served disks; the example holds the shop's own routes only.
         foreach (array_keys((array) $app['config']->get('filesystems.disks', [])) as $disk) {
             $app['config']->set('filesystems.disks.'.$disk.'.serve', false);
@@ -103,7 +114,7 @@ final class ExamplesTest extends ReviewTestCase
         }
 
         $traceDir = $this->dir.'/example-traces';
-        mkdir($traceDir, 0755, true);
+        is_dir($traceDir) || @mkdir($traceDir, 0755, true) || is_dir($traceDir) || throw new \RuntimeException('mkdir failed');
         copy($this->examples('gatewayshop-trace.jsonl'), $traceDir.'/'.self::TRACE_FILE);
 
         $reader = (new TraceReader(52428800, 67108864, 1000, ['testing'], 20000, 10000))->read($traceDir);
@@ -492,6 +503,197 @@ final class ExamplesTest extends ReviewTestCase
 
             self::assertSame((string) file_get_contents($this->examples($name)), $contents, 'examples/'.$name.' is stale: run `composer examples`');
             self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', $contents, $name.' leaks a local path');
+        }
+    }
+
+    /**
+     * examples/destructive/: a deletion signed off through the review API (`ai:review enable --destructive`), the
+     * destructive tool entry of a real publish, a chat that only proposes (a card with the target field and the host's
+     * label), the 423 answer while the password confirmation is missing, the completed confirmation after it, and the
+     * audit lines, among them a `destructive_blocked` (a model hook tried to hard-delete a note while the address was
+     * deleted). A fixed clock, a fake model, placeholder ids; nothing here depends on the framework version.
+     */
+    public function test_the_destructive_example_is_what_the_current_engine_produces(): void
+    {
+        Carbon::setTestNow('2026-12-10T10:00:00Z');
+        $this->beforeApplicationDestroyed(static fn () => Carbon::setTestNow());
+
+        $config = $this->app['config'];
+        $config->set('app.url', 'http://localhost');
+        $config->set('cache.default', 'array');
+        $config->set('ai-assistant.tools.allow_writes', true);
+        $config->set('ai-assistant.tools.allow_destructive', true);
+        $config->set('ai-assistant.audit.enabled', true);
+        $config->set('ai-assistant.http.enabled', true);
+        $config->set('ai-assistant.http.middleware', ['web', 'auth']);
+
+        // The shop's destructive routes, the package's own routes and a host's `password.confirm` route.
+        Route::group([], $this->gatewayShopPath().'/routes/destructive.php');
+        Route::group([], dirname(__DIR__, 2).'/routes/ai-assistant.php');
+        Route::middleware('web')->get('user/confirm-password', static fn (): string => 'confirm')->name('password.confirm');
+        $this->app['router']->getRoutes()->refreshNameLookups();
+        $this->app['router']->getRoutes()->refreshActionLookups();
+
+        // The host's side: who may run a destructive tool, and a human name for the record on the card.
+        Gate::define('ai-assistant.destructive', static fn (User $user): bool => (bool) $user->is_admin);
+        $this->alice->forceFill(['is_admin' => true])->save();
+        $this->app->bind(DestructiveTargetLabeler::class, static fn (): DestructiveTargetLabeler => new class implements DestructiveTargetLabeler
+        {
+            public function label(Model $record, Authenticatable $user): ?string
+            {
+                return $record instanceof Address ? (string) $record->line1 : null;
+            }
+        });
+        $address = Address::create(['user_id' => $this->alice->id, 'line1' => '12 Main Street']);
+
+        self::assertSame(0, Artisan::call('ai:discover', ['--path' => $this->gatewayShopPath(), '--source' => 'runtime', '--format' => 'json', '--output' => $this->dir, '--no-traces' => true, '--fresh' => true]));
+
+        $slug = 'shop_destructive.destroy_address';
+
+        if ($this->regenerate()) {
+            @unlink($this->overridesPath());
+            $this->manager()->enable($slug, new ReviewActor('jane', ReviewActor::SOURCE_CLI, false), null, 'Users may archive their own saved addresses; AddressPolicy@delete is checked in the controller; restorable by support (OPS-120).', true);
+
+            $data = json_decode((string) file_get_contents($this->overridesPath()), true);
+            foreach ($data['overrides'] as $name => $override) {
+                $data['overrides'][$name]['reviewed_at'] = '2026-12-10T10:00:00Z';
+            }
+            @mkdir($this->examples('destructive'), 0755, true);
+            file_put_contents($this->examples('destructive/overrides.json'), json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)."\n");
+        }
+
+        copy($this->examples('destructive/overrides.json'), $this->overridesPath());
+        self::assertSame(0, Artisan::call('ai:publish-tools', ['--strict' => true]), 'destructive/overrides.json must publish without findings');
+
+        $manifest = $this->manifestArray();
+        $tools = array_column($manifest['tools'], null, 'slug');
+        self::assertSame([$slug], array_keys($tools));
+        $tool = $tools[$slug];
+        self::assertTrue(ToolManifest::load($this->manifestPath(), ToolManifest::configuredKey())->tool($tool['name'])->isDestructive());
+
+        $chatId = '00000000-0000-4000-8000-000000000000';
+        $id1 = '7c2e9a41d05b4e8fa3169d8b5c0e72a1';
+        $id2 = 'e40b8d17a9c64f23b1d5072c8e96a3f4';
+        $swap = [];
+        $headers = ['X-Requested-With' => 'XMLHttpRequest'];
+        $question = 'Please delete my old address.';
+
+        $llm = new FakeLlmProvider([
+            LlmResponse::toolUse([['id' => 'toolu_example', 'name' => $tool['name'], 'input' => ['address' => $address->id]]]),
+            LlmResponse::text('I asked you to confirm deleting this address. It is not deleted until you confirm with your password.'),
+        ]);
+        $this->app->instance(LlmProvider::class, $llm);
+
+        $http = $this->actingAs($this->alice)->postJson('/ai-assistant/chat', ['messages' => [['role' => 'user', 'content' => $question]]]);
+        $http->assertOk();
+        $chat = $http->json();
+        $first = $chat['pending_confirmations'][0]['id'];
+        $swap[$chat['chat_id']] = $chatId;
+        $swap[$first] = $id1;
+        self::assertNull(Address::find($address->id)->deleted_at, 'the chat run changed nothing');
+        self::assertSame('destructive', $chat['pending_confirmations'][0]['kind']);
+        $seen = json_decode((string) end($llm->requests[1]->messages)->content[0]['content'], true);
+
+        // No password confirmation yet: 423, and the record stays pending.
+        $needsPassword = $this->actingAs($this->alice)->withHeaders($headers)->postJson('/ai-assistant/confirmations/'.$first);
+        $needsPassword->assertStatus(423);
+        self::assertNull(Address::find($address->id)->deleted_at);
+
+        // After the password: the real DELETE runs, the row is archived (soft-deleted).
+        $session = ['auth.password_confirmed_at' => Carbon::now()->getTimestamp() - 30];
+        $done = $this->actingAs($this->alice)->withSession($session)->withHeaders($headers)->postJson('/ai-assistant/confirmations/'.$first);
+        $done->assertOk();
+        self::assertSame('yes', $done->json('performed'));
+        self::assertNotNull(Address::withTrashed()->find($address->id)->deleted_at);
+
+        // A second deletion whose model hook tries to hard-delete a note: blocked before any SQL, the tool is suspended.
+        $note = Note::create(['user_id' => $this->alice->id, 'body' => 'keep me']);
+        $other = Address::create(['user_id' => $this->alice->id, 'line1' => '7 Side Road']);
+        Address::deleting(static function () use ($note): void {
+            Note::find($note->id)->forceDelete();
+        });
+        $bad = AiAssistant::confirmations()->propose($tool['name'], ['address' => $other->id], GuardAuthContext::for($this->alice, 'web'), $chatId);
+        $swap[$bad->id] = $id2;
+        $blocked = $this->actingAs($this->alice)->withSession($session)->withHeaders($headers)->postJson('/ai-assistant/confirmations/'.$bad->id);
+        $blocked->assertOk();
+        self::assertNotNull(Note::find($note->id), 'the note survived');
+        self::assertNull(Address::find($other->id)->deleted_at, 'the second address was not deleted');
+
+        $audit = [];
+        foreach (explode("\n", (string) file_get_contents($this->dir.'/audit.log')) as $line) {
+            foreach (['write_proposed', 'write_confirmed', 'write_executed', 'destructive_blocked'] as $name) {
+                if (str_contains($line, 'ai_assistant.'.$name.' ')) {
+                    $json = substr($line, (int) strpos($line, '{'));
+                    $context = json_decode(substr($json, 0, (int) strrpos($json, '}') + 1), true);
+                    self::assertIsArray($context);
+                    $audit[$context['confirmation_id'] ?? ''][$name] = $context;
+                }
+            }
+        }
+
+        $a = $audit[$first] ?? [];
+        $b = $audit[$bad->id] ?? [];
+        self::assertSame(['write_proposed', 'write_confirmed', 'write_executed'], array_keys($a));
+        self::assertSame(['write_proposed', 'write_confirmed', 'destructive_blocked', 'write_executed'], array_keys($b));
+        $a['write_executed']['duration_ms'] = 0; // the only value that depends on the machine
+        $b['write_executed']['duration_ms'] = 0;
+
+        // Objects, not arrays: an empty `payload` stays {} exactly as the endpoint sends it.
+        $encode = static fn (array $data): string => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        $fix = static fn (string $json): string => strtr($json, $swap);
+
+        $generated = [
+            'destructive/destructive-tool.json' => $fix($encode([
+                'note' => 'The destructive tool entry of a real ai:publish-tools run (tools.allow_writes and tools.allow_destructive on, audit on) for shop_destructive.destroy_address, signed off in overrides.json with --destructive. `kind: "destructive"`, `method: "DELETE"`, path parameters only, `binding.soft_delete` (the proven model) and `review.destructive_signoff` always go together. manifest_hash is an HMAC keyed with a throwaway test key: a SAMPLE that will not verify in your app.',
+                'manifest_hash' => $manifest['manifest_hash'],
+                'tool' => $tool,
+            ]))."\n",
+            'destructive/chat-pending.json' => $fix($encode([
+                'note' => 'Real output of the package. The user asked to delete an address and the model proposed it: nothing was deleted. The card carries a `target` field (the model and key, plus the label that the host\'s DestructiveTargetLabeler returned for the record the package loaded itself), `requires_password_confirmation` and `password_confirmed` (live). Only the model\'s reply text is scripted (a fake model); the ids are fixed placeholders (real ones are random).',
+                'question' => $question,
+                'tool_result_seen_by_the_model' => $seen,
+                'response' => $chat,
+            ]))."\n",
+            'destructive/confirm-423.json' => $fix($encode([
+                'note' => 'Real answer of POST /ai-assistant/confirmations/{id} when the user has not re-entered their password within `destructive.password_timeout` (900 s). The confirmation stays pending: send the user to `password_confirm_url`, then post the same confirm again. `password_confirm_url` is route(destructive.password_confirm_route) and is null when the host has no such route.',
+                'http_status' => $needsPassword->getStatusCode(),
+                'body' => json_decode((string) $needsPassword->getContent()),
+            ]))."\n",
+            'destructive/confirm-result.json' => $fix($encode([
+                'note' => 'Real answer of the same confirm after the password was confirmed 30 seconds earlier (session key auth.password_confirmed_at). Your DELETE route ran once; the row was soft-deleted. As for writes, whatever the host route answered is HTTP 200 here, with `result` and `performed`; the values of a settled confirmation are never shown again.',
+                'http_status' => $done->getStatusCode(),
+                'body' => json_decode((string) $done->getContent()),
+            ]))."\n",
+            'destructive/audit-lines.json' => $fix($encode([
+                'note' => 'Real audit lines (context of the log line, on audit.channel) of two deletions. First: proposed, confirmed (with the age of the password confirmation) and executed (duration_ms is fixed to 0 here). Second: a model hook tried to forceDelete() a note while the address was deleted; the sentinel threw before any SQL, wrote `ai_assistant.destructive_blocked` (warning) and suspended the tool, and the host answered 500 (`server_error`, `performed: unknown`). `target_key` is the plain key of the deleted record (destructive.log_target_key).',
+                'deletion' => $a,
+                'blocked_deletion' => $b,
+            ]))."\n",
+        ];
+
+        foreach ($generated as $name => $contents) {
+            if ($this->regenerate()) {
+                file_put_contents($this->examples($name), $contents);
+            }
+
+            self::assertSame((string) file_get_contents($this->examples($name)), $contents, 'examples/'.$name.' is stale: run `composer examples`');
+        }
+
+        // The sign-off kept the tests box as discovery found it, the card has the target field and the 423 the machine-readable keys.
+        self::assertSame('destructive', $tool['kind']);
+        self::assertSame('DELETE', $tool['binding']['method']);
+        self::assertSame('pending_confirmation', $seen['status']);
+        self::assertArrayNotHasKey('id', $seen);
+        self::assertSame('target', $chat['pending_confirmations'][0]['fields'][0]['name']);
+        self::assertSame('password_confirmation_required', $needsPassword->json('status'));
+        self::assertSame($first, $needsPassword->json('confirmation_id'));
+        self::assertSame([], (array) $done->json('confirmation.payload'));
+
+        foreach (array_merge(array_keys($generated), ['destructive/overrides.json']) as $name) {
+            $contents = (string) file_get_contents($this->examples($name));
+            self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', $contents, $name.' leaks a local path');
+            self::assertStringNotContainsString($first, $contents);
+            self::assertStringNotContainsString($bad->id, $contents);
         }
     }
 

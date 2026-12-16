@@ -115,7 +115,16 @@ final class DynamicDiscoveryTest extends GatewayShopTestCase
         }
 
         self::assertSame(json_decode((string) file_get_contents($golden), true), $actual);
-        self::assertSame('1.1', $actual['meta']['schema_version']);
+        self::assertSame('1.2', $actual['meta']['schema_version']);
+
+        // ADR 0015: the 1.2 report is the 1.6 golden plus meta.schema_version and soft_delete on kind=destructive operations.
+        $legacy = $actual;
+        $legacy['meta']['schema_version'] = '1.1';
+        foreach ($legacy['operations'] as $i => $op) {
+            self::assertSame($op['kind'] === 'destructive', array_key_exists('soft_delete', $op), $op['slug']);
+            unset($legacy['operations'][$i]['soft_delete']);
+        }
+        self::assertSame(json_decode((string) file_get_contents($this->gatewayShopPath().'/golden/discovery-dynamic-1.6.json'), true), $legacy);
     }
 
     public function test_the_recorded_run_finds_the_planted_contradictions_and_notes(): void
@@ -197,7 +206,7 @@ final class DynamicDiscoveryTest extends GatewayShopTestCase
 
         unset($noTraces['meta']['generated_at'], $emptyDir['meta']['generated_at']);
         self::assertSame($noTraces, $emptyDir);
-        self::assertSame('1.1', $noTraces['meta']['schema_version']);
+        self::assertSame('1.2', $noTraces['meta']['schema_version']);
     }
 
     public function test_the_published_manifest_is_unchanged_for_untouched_operations_and_drops_conflicted_ones(): void

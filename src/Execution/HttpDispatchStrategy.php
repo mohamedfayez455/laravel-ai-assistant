@@ -31,6 +31,9 @@ final class HttpDispatchStrategy implements ExecutionStrategy
         private ResponseInterpreter $interpreter,
         private string $claimSecret = '',
         private ?\Closure $allowWrites = null,
+        private ?\Closure $allowDestructive = null,
+        private ?DeleteSentinel $sentinel = null,
+        private ?\Closure $ignoreTables = null,
     ) {}
 
     public function supports(ToolDefinition $tool): bool
@@ -93,6 +96,16 @@ final class HttpDispatchStrategy implements ExecutionStrategy
             return ToolResult::error('disabled', 'Changes made through the assistant are disabled.')->performed('no');
         }
 
+        // A deletion also needs its own switch and the delete sentinel (fail closed without it).
+        $sentinel = null;
+        if ($tool->isDestructive()) {
+            if ($this->allowDestructive === null || ! ($this->allowDestructive)() || $this->sentinel === null) {
+                return ToolResult::error('disabled', 'Deleting through the assistant is disabled.')->performed('no');
+            }
+
+            $sentinel = $this->sentinel;
+        }
+
         try {
             $outer = $this->outerRequest();
             $sub = $this->factory->makeWrite($tool, $payload, $ctx, $outer, (string) config('app.url'), $this->contextIsOuterUser($ctx, $outer), $idempotencyKey);
@@ -108,6 +121,20 @@ final class HttpDispatchStrategy implements ExecutionStrategy
 
         $this->executionScope->expectRoute($sub, $expected);
 
+        $guarded = null;
+
+        if ($sentinel !== null) {
+            try {
+                $sentinel->arm((string) ($tool->binding['soft_delete']['model'] ?? ''), $this->ignoredTables());
+            } catch (\Throwable) {
+                // Nothing was dispatched: without the sentinel a deletion must not run.
+                $sentinel->disarm();
+                $this->executionScope->clear();
+
+                return ToolResult::error('server_error', 'The request failed.')->performed('no');
+            }
+        }
+
         try {
             $kernel = $this->app->make(Kernel::class);
             $response = $this->requestScope->run(function () use ($kernel, $sub) {
@@ -119,16 +146,33 @@ final class HttpDispatchStrategy implements ExecutionStrategy
             $mismatch = $this->executionScope->mismatched();
         } catch (\Throwable) {
             // The route may have run before it failed.
-            return ToolResult::error('server_error', 'The request failed.')->performed($this->executionScope->mismatched() ? 'no' : 'unknown');
+            $result = ToolResult::error('server_error', 'The request failed.')->performed($this->executionScope->mismatched() ? 'no' : 'unknown');
+            $response = null;
+            $mismatch = false;
         } finally {
             $this->executionScope->clear();
+            $guarded = $sentinel?->disarm();
         }
 
-        if ($mismatch) {
-            return ToolResult::error('route_mismatch', 'The request would not reach the tool\'s route.')->performed('no');
+        if (! isset($result)) {
+            $result = $mismatch
+                ? ToolResult::error('route_mismatch', 'The request would not reach the tool\'s route.')->performed('no')
+                : $this->interpreter->interpretWrite($response);
         }
 
-        return $this->interpreter->interpretWrite($response);
+        // What the sentinel saw is reported even when the host swallowed the exception it threw.
+        return $guarded === null ? $result : $result->withMeta([
+            'destructive_violation' => $guarded['violation'],
+            'destructive_cascaded' => $guarded['cascaded'],
+        ]);
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function ignoredTables(): array
+    {
+        return $this->ignoreTables === null ? [] : array_values(array_map('strval', (array) ($this->ignoreTables)()));
     }
 
     /**

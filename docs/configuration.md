@@ -74,6 +74,7 @@ See [Running reads & chat](execution.md) for how these fit together; the `review
 | `tools.descriptions` | `[]` | Per-slug description overrides shown to the model. |
 | `tools.allow_forced_reads` | `env('AI_ASSISTANT_ALLOW_FORCED_READS', false)` | Opt-in for [forced reads](review.md#6-forced-reads). `false`: they are never published and are hidden/refused at runtime even if already in the manifest (a kill switch). |
 | `tools.allow_writes` | `env('AI_ASSISTANT_ALLOW_WRITES', false)` | The runtime switch for [write operations](writes.md). `false`: write tools are never published, are hidden at runtime and every confirmation call is refused (`writes_disabled`); the confirmation routes are not registered. `true`: a write is still published only after `ai:review enable <slug> --reason="…"`. Read live, so flipping it needs no republish. |
+| `tools.allow_destructive` | `env('AI_ASSISTANT_ALLOW_DESTRUCTIVE', false)` | The runtime switch for [deleting records](destructive.md) (1.7). `false`: destructive tools are never published, are hidden at runtime and every destructive confirmation is refused (`destructive_disabled`). No effect unless `tools.allow_writes` is also true. `true`: a deletion is still published only for a provable soft delete after `ai:review enable <slug> --reason="…" --destructive`, and needs `audit.enabled`, a signed manifest and a defined Gate ability. Read live, so flipping it needs no republish. |
 | `tools.write_report_max_age_hours` | `168` | `ai:publish-tools` and `ai:review rollback` warn when a published write's discovery report is older than this many hours (`0` = never) or than the newest PHP file; they always print its `generated_at` and `sha256`. A warning, not a gate. |
 | `review.overrides_path` | `base_path('ai-assistant/overrides.json')` | Developer overrides (commit it). Never read at runtime. |
 | `review.history_path` | `null` | Signed version copies and `journal.jsonl`. `null` = `<dirname(tools.manifest_path)>/history`. |
@@ -120,6 +121,26 @@ Pending writes. Only used when `tools.allow_writes` is true. See [Write operatio
 
 Routes: the three confirmation routes live under `http.prefix` with `http.middleware` and exist only
 when `http.enabled` and `tools.allow_writes` are both true.
+
+## `destructive` (1.7)
+
+Deleting one record (a provable soft delete). Only used when `tools.allow_writes` **and** `tools.allow_destructive` are true.
+See [Deleting records](destructive.md). A config file published before 1.7 lacks these keys; the defaults below apply.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `destructive.ability` | `env('AI_ASSISTANT_DESTRUCTIVE_ABILITY', 'ai-assistant.destructive')` | The Gate ability a user needs, checked **in addition to** the route's own authorization. **If it is not defined, nobody can run a destructive tool.** The callback may take `(User $user, ?DestructiveIntent $intent)`. |
+| `destructive.password_timeout` | `env('AI_ASSISTANT_DESTRUCTIVE_PASSWORD_TIMEOUT', 900)` | Seconds a password confirmation counts as fresh at confirm time. Clamped to 60–3600. Independent of `auth.password_timeout`. |
+| `destructive.session_key` | `auth.password_confirmed_at` | The session key (Unix seconds) the default resolver reads: Laravel's own. |
+| `destructive.password_confirm_route` | `password.confirm` | Route name sent back as `password_confirm_url` in the 423 body (`null` when the route does not exist). |
+| `destructive.ttl` | `300` | Seconds a deletion can be confirmed (the shorter of this and `confirmations.ttl`). |
+| `destructive.max_per_chat` | `1` | Deletions one chat can propose. |
+| `destructive.max_pending_per_user` | `3` | Waiting deletions per user (`too_many_pending`). |
+| `destructive.confirms_per_hour` | `10` | Confirmed deletions per user, guard and tenant per hour (429 `too_many_destructive`). |
+| `destructive.log_target_key` | `true` | Log the plain key of the deleted record (`target_key`) in the audit lines. `false` removes it from every audit surface and replaces the event views' `payload_sha256` by `payload_hmac` ([Audit](destructive.md#11-audit)). |
+
+The password resolver and the target labeler are not config keys: bind `Contracts\Runtime\PasswordConfirmationResolver` and
+`Contracts\Runtime\DestructiveTargetLabeler` ([password confirmation](destructive.md#7-password-confirmation), [target label](destructive.md#8-showing-which-record-the-target-label)).
 
 ## `dynamic` (1.3)
 
@@ -207,6 +228,7 @@ uses the default and `ai:usage` lists a warning.
 | `tools.ranking.context_messages` | `3` | User messages used as the ranking query (the latest counts twice). |
 | `tools.ranking.always` | `[]` | Slugs always offered (still subject to visibility). |
 | `tools.ranking.keywords` | `[]` | `slug => list<string>`: ranking-only terms in any language, never sent to the model. |
+| `tools.ranking.intent_terms` | `[]` | Extra words (any language) that count as "delete this" for DESTRUCTIVE tools only (1.7). A destructive tool is offered only when the user's own text has one of these or a built-in English/Arabic delete word (delete, remove, erase, archive, trash, discard, حذف, امسح, إزالة, أرشف, شيل, ...). "cancel" is not built in; add it here if a DELETE route of yours is a cancellation. |
 
 The tenant resolver is not a config key: bind `Contracts\Runtime\TenantResolver` ([Tenants](knowledge.md#3-tenants)).
 

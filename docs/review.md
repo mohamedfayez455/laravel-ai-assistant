@@ -231,6 +231,14 @@ overrides hold a fresh sign-off with the same digest, writes are on and the rout
 otherwise it is dropped (and the rollback needs `--allow-drops`). `ai:review move` does not carry a
 sign-off.
 
+## 6b. Destructive sign-off (1.7)
+
+A `kind = destructive` operation is published only as a provable soft delete, with a `destructive_signoff` written by
+`ai:review enable <slug> --destructive --reason="…"` (it also needs `tools.allow_destructive`). It works like the write sign-off
+(an additive key, pinned fingerprint and evidence digest, stale until `ai:review accept`, not carried by `move`), plus the typed
+slug, the `suspended` state after a runtime violation, and a digest that covers the `soft_delete` proof. See
+[Deleting records](destructive.md#3-enabling-it) and a real file: [`examples/destructive/overrides.json`](../examples/destructive/overrides.json).
+
 ## 7. Versions, diff, history, rollback
 
 Each `ai:publish-tools` whose result differs from the current manifest writes a new version

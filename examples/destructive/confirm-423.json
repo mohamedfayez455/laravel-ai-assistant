@@ -1,0 +1,11 @@
+{
+    "note": "Real answer of POST /ai-assistant/confirmations/{id} when the user has not re-entered their password within `destructive.password_timeout` (900 s). The confirmation stays pending: send the user to `password_confirm_url`, then post the same confirm again. `password_confirm_url` is route(destructive.password_confirm_route) and is null when the host has no such route.",
+    "http_status": 423,
+    "body": {
+        "message": "Password confirmation required.",
+        "status": "password_confirmation_required",
+        "confirmation_id": "7c2e9a41d05b4e8fa3169d8b5c0e72a1",
+        "password_timeout": 900,
+        "password_confirm_url": "http://localhost/user/confirm-password"
+    }
+}

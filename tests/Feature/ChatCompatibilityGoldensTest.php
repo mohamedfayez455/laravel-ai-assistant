@@ -28,8 +28,8 @@ final class ChatCompatibilityGoldensTest extends ConfirmationTestCase
 
         Carbon::setTestNow('2026-03-02 10:00:00');
 
-        $this->kb = sys_get_temp_dir().'/ai-kbgold-'.uniqid();
-        mkdir($this->kb, 0755, true);
+        $this->kb = sys_get_temp_dir().'/ai-kbgold-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->kb) || @mkdir($this->kb, 0755, true) || is_dir($this->kb) || throw new \RuntimeException('mkdir failed');
         exec('cp -R '.escapeshellarg(dirname(__DIR__).'/Fixtures/Knowledge/docs').' '.escapeshellarg($this->kb.'/docs'));
         config([
             'ai-assistant.knowledge.enabled' => true,

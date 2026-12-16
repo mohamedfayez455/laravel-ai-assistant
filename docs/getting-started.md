@@ -114,6 +114,20 @@ Your UI then shows each pending change and posts the user's confirmation to a pa
 runs your own route once. Read [Write operations](writes.md) first (the three locks, the CSRF
 requirement, storage). Samples: [`examples/writes/`](../examples/writes).
 
+## Optional: let the assistant propose deleting a record (1.7)
+
+A `DELETE` route that provably *soft-deletes* one record (`SoftDeletes` on the route-bound model, a plain
+`$address->delete()`) can also be offered, after your explicit sign-off, a Gate ability you define and a fresh password
+confirmation from the user. It is off by default; most `destroy` actions will not qualify, and `ai:review list
+--status=destructive` says why:
+
+```bash
+AI_ASSISTANT_ALLOW_WRITES=true AI_ASSISTANT_ALLOW_DESTRUCTIVE=true       # in .env
+php artisan ai:review enable address.delete --destructive --reason="Users may archive their own addresses (OPS-120)."
+```
+
+Read [Deleting records](destructive.md) first. Samples: [`examples/destructive/`](../examples/destructive).
+
 ## Guardrails come with the chat (1.6)
 
 Once the chat runs, it runs under [guardrails](guardrails.md): a daily budget of **200 000 tokens per user**,
@@ -126,7 +140,7 @@ store chat answers HTTP 503 until you do, or set `AI_ASSISTANT_GUARDRAILS=false`
 
 Publish the safe reads as tools and run them as the current user ([Running reads & chat](execution.md)),
 review or rename what is published ([Review API](review.md)), and, once you trust it, let the user confirm
-signed-off writes ([Write operations](writes.md)), all under [guardrails](guardrails.md). Real output of every step is in
+signed-off writes ([Write operations](writes.md)) and soft deletes ([Deleting records](destructive.md)), all under [guardrails](guardrails.md). Real output of every step is in
 [`examples/`](../examples/README.md).
 
 ## Run it again

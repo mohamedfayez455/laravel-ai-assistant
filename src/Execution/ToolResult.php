@@ -69,6 +69,19 @@ final class ToolResult
     }
 
     /**
+     * A copy with more audit-only meta (never shown to the model).
+     *
+     * @param  array<string, mixed>  $meta
+     */
+    public function withMeta(array $meta): self
+    {
+        $copy = clone $this;
+        $copy->meta = $meta + $this->meta;
+
+        return $copy;
+    }
+
+    /**
      * @param  array<string, mixed>  $meta
      */
     public function with(int $durationMs, array $meta = []): self

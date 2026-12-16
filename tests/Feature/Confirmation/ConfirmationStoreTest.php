@@ -24,8 +24,8 @@ final class ConfirmationStoreTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir().'/ai-confirm-'.uniqid();
-        mkdir($this->dir, 0755, true);
+        $this->dir = sys_get_temp_dir().'/ai-confirm-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->dir) || @mkdir($this->dir, 0755, true) || is_dir($this->dir) || throw new \RuntimeException('mkdir failed');
 
         parent::setUp();
     }

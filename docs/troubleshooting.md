@@ -142,7 +142,8 @@ Run `php artisan ai:knowledge status` first; it names the problem. See [Knowledg
   command refuses while it is false.
 - **`write_refused: the manifest is not signed (app.key is empty)`.** Set `APP_KEY`.
 - **`write_refused: write gate: …`.** Discovery does not allow it: a conflict, no ownership or
-  authorization evidence, a `cross_owner_unchecked` runtime flag, or the operation is destructive or
+  authorization evidence, a `cross_owner_unchecked` runtime flag, or the operation is destructive (see
+  [below](#deleting-records-the-assistant-does-not-offer-my-delete-or-confirming-fails)) or
   unknown. Fix the code (or add the missing check) and run `ai:discover`; a sign-off cannot replace
   these.
 - **`stale: …` / "override needs review".** The route or the write evidence changed since the
@@ -182,6 +183,53 @@ A **200** with `performed: "no"` means your own route refused (a 403, a 422 with
 409). `performed: "unknown"` means a redirect or a 5xx: check the application. A `result.status` of
 `csrf_rejected` means the sub-request that runs your route had no usable session token; the host has
 no session for it.
+
+## Deleting records: the assistant does not offer my delete, or confirming fails
+
+[Deleting records](destructive.md) needs the four locks. `php artisan ai:review list --status=destructive` and
+`ai:publish-tools` say which one is missing.
+
+**The tool is not offered** (or `skipped: kind=destructive`):
+
+- **No sign-off.** `ai:review enable <slug> --destructive --reason="…"` (20+ characters). A deletion is never published
+  automatically, and `enable` without `--destructive` refuses with `destructive operations need --destructive and --reason`.
+- **A switch is off.** `destructive_refused: tools.allow_destructive is off` (or `allow_writes`, `the manifest is not
+  signed (app.key is empty)`, `audit.enabled is off`). Set `AI_ASSISTANT_ALLOW_WRITES=true` and
+  `AI_ASSISTANT_ALLOW_DESTRUCTIVE=true`, set `APP_KEY`, keep `audit.enabled` true.
+- **The Gate ability is not defined.** Nobody can run a destructive tool until `Gate::define('ai-assistant.destructive', …)`
+  exists (the name is `destructive.ability`). `ai:publish-tools` warns. A `Gate::before` hook cannot stand in for it.
+- **The ability denies this user.** The tool is hidden for them only (it is offered to admins your callback admits). If the callback reads
+  `$intent->key`, remember it is `null` when only the offer is checked.
+- **The user's words did not ask for it.** It is offered only when the user's own messages match the tool (name, slug,
+  `tools.ranking.keywords`, your description) **and** contain a delete word (delete, remove, erase, archive, trash, discard, حذف,
+  امسح, …). "cancel" is not one: add it with `tools.ranking.intent_terms`. Add Arabic `ranking.keywords` for Arabic users.
+- **The tool is suspended.** The delete sentinel tripped on an earlier run (`ai:review list --status=destructive` shows
+  `suspended`; the audit has `destructive_blocked`). Fix the cause, then sign off again with `ai:review enable … --destructive`.
+- **The runtime probe failed.** `destructive_refused: soft-delete probe: …`: the loaded model class does not use `SoftDeletes`,
+  overrides `delete()`, `performDeleteOnModel()` or `runSoftDelete()`, or forces hard deletes.
+- **`destructive gate: not a provable soft delete (…)`.** The `soft_delete` verdict is `hard`, `bulk`, `unknown` or `contradicted`;
+  the first reason says why (delegated to a service, `deleteQuietly()`, no `SoftDeletes`, a hook that hard-deletes, a SQL
+  `DELETE` seen by your tests, …). See [the reason table](destructive.md#1-what-qualifies-how-discovery-proves-a-soft-delete). Make the action the plain
+  `$address->delete()` on a bound, soft-deleting model and run `ai:discover`.
+- **`the discovery report has no soft-delete proof; re-run ai:discover`.** The report is from before 1.7.
+- **`route not bindable: destructive route must be DELETE only` / `takes required input other than path parameters`.** A
+  `POST …/archive` route, a mixed-verb route or a required body or query field is not supported.
+- **`stale: …`.** The route or the soft-delete evidence changed; read `ai:review show <slug>`, then `ai:review accept <slug>`.
+
+**Confirming fails** (the confirm endpoint answers `{message, status}`; in addition to [the write codes](#write-operations-confirming-fails)):
+
+| Code / `status` | Why | What to do |
+| --- | --- | --- |
+| `423 password_confirmation_required` | The user has not re-entered their password within `destructive.password_timeout` (15 minutes). The confirmation is still pending. | Send them to `password_confirm_url` (the body also has `confirmation_id` and `password_timeout`), then post the **same** confirm again. If `password_confirm_url` is `null`, your app has no route named `destructive.password_confirm_route`. |
+| `403 password_confirmation_unavailable` | The request has no session for this user: an API token, a queue or the console. Re-entering a password cannot help. | Use a session (cookie) sign-in, or bind your own `PasswordConfirmationResolver` ([example](destructive.md#7-password-confirmation)). |
+| `403 destructive_forbidden` | The Gate ability is undefined or denies this user (audit reason `ability_undefined` / `ability_denied`). | Define the ability, or sign in as someone it admits. |
+| `409 context_changed` | The tool was republished, suspended, or the soft-delete probe failed since the proposal. | Ask again once the tool is healthy. |
+| `429 too_many_destructive` | More than `destructive.confirms_per_hour` (10) deletions confirmed by this user in an hour. | Wait; raise the cap only if you must. |
+| `503 destructive_disabled` | `tools.allow_destructive` or `audit.enabled` is off. The confirmation is not consumed. | Fix the switch; it is confirmable again within the TTL (5 minutes by default). |
+
+A **200** with `performed: "no"` and `status: "not_found"` means your route's own binding found no such record (already deleted,
+or not this user's): nothing was deleted. In the audit, `destructive_blocked` with `blocked: true` means the sentinel stopped a hard
+delete before SQL; `blocked: false` (`sql_delete`) means a `DELETE` statement had already run when it was seen.
 
 ## Guardrails: the chat refuses or stops
 

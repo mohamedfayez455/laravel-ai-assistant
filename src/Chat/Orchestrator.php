@@ -49,6 +49,8 @@ final class Orchestrator
 
     public const PENDING_MESSAGE = 'Not done yet. The user must confirm this exact change in the application. Do not say it was done.';
 
+    public const PENDING_DESTRUCTIVE_MESSAGE = 'Not done yet. The user must confirm this deletion in the application with their password. Do not say it was deleted.';
+
     /** Statuses whose message/body come from the host: never forwarded to the model. */
     private const HOST_STATUSES = ['unauthenticated', 'forbidden', 'not_found', 'rate_limited', 'validation_error'];
 
@@ -101,6 +103,9 @@ final class Orchestrator
             return $this->finish($chatId, $user, $this->replyFor($refusal['stop']), $transcript, [], $refusal['stop'], $usage, 0, [], [], $refusal['guardrail']);
         }
 
+        // Destructive tools (ADR 0015 §3): only those the user's own words match, with or without ranking. A no-op without one.
+        $tools = ($this->ranker ?? new ToolRanker)->matching($tools, $transcript);
+
         $advertised = [];
         foreach ($tools as $tool) {
             $advertised[$tool->name] = $tool;
@@ -136,10 +141,12 @@ final class Orchestrator
         $maxToolCalls = max(0, (int) ($this->config['max_tool_calls'] ?? 10));
         $maxDuration = (float) ($this->config['max_duration_seconds'] ?? 60);
         $writes = false;
+        $destructive = false;
         foreach ($advertised as $tool) {
             $writes = $writes || $tool->isWrite();
+            $destructive = $destructive || $tool->isDestructive();
         }
-        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge, $writes, $ranked);
+        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge, $writes, $ranked, $destructive);
         $gateway = $this->gateway->withChatId($chatId);
         $started = hrtime(true);
         $calls = [];
@@ -353,13 +360,13 @@ final class Orchestrator
         }
 
         // The same proposal twice in one chat is returned once.
-        $public = $confirmation->toPublicArray();
+        $public = $confirmation->toPublicArray($manager->passwordConfirmed($confirmation, $ctx));
         if (! in_array($confirmation->id, array_column($pending, 'id'), true)) {
             $pending[] = $public;
         }
 
         // The model gets the package-built summary and NO id: it cannot use it and it must not leave the server.
-        $result = new ToolResult(false, self::PENDING, 0, null, false, self::PENDING_MESSAGE, (int) round((hrtime(true) - $started) / 1_000_000));
+        $result = new ToolResult(false, self::PENDING, 0, null, false, $confirmation->isDestructive() ? self::PENDING_DESTRUCTIVE_MESSAGE : self::PENDING_MESSAGE, (int) round((hrtime(true) - $started) / 1_000_000));
         $result->meta['summary'] = $confirmation->summary;
         // How many changes of this user already wait: the model and the UI can tell the user instead of piling up more.
         $result->meta['pending_count'] = $waiting;

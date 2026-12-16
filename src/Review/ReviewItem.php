@@ -18,6 +18,7 @@ final class ReviewItem
      * @param  list<string>  $readReasons
      * @param  list<array{category: string, strength: string, statement: string}>  $evidence  authn / authz / ownership / read_write only.
      * @param  array<string, mixed>  $write  kind = write only, when writes are enabled or signed off: state (signed_off|candidate|ineligible), refusal, tests, reasons, binding.
+     * @param  array<string, mixed>  $destructive  kind = destructive only, when destructive tools are enabled or signed off: state (signed_off|candidate|ineligible), refusal, verdict, model, tests, reasons, binding.
      */
     public function __construct(
         public string $slug,
@@ -38,6 +39,7 @@ final class ReviewItem
         public array $readReasons = [],
         public array $evidence = [],
         public array $write = [],
+        public array $destructive = [],
     ) {}
 
     public function isCandidate(): bool
@@ -68,7 +70,7 @@ final class ReviewItem
     }
 
     /**
-     * @param  list<string>  $statuses  published|skipped|forced|overridden|stale|orphaned|candidate|write
+     * @param  list<string>  $statuses  published|skipped|forced|overridden|stale|orphaned|candidate|write|destructive
      */
     public function matches(array $statuses): bool
     {
@@ -82,6 +84,7 @@ final class ReviewItem
                 'orphaned' => $this->overrideStatus === 'orphaned',
                 'candidate' => $this->isCandidate(),
                 'write' => $this->write !== [],
+                'destructive' => $this->destructive !== [],
             ][$status] ?? false;
 
             if ($hit) {
@@ -119,6 +122,10 @@ final class ReviewItem
         // Only for writes, so the output for everything else is what it was in 1.4.
         if ($this->write !== []) {
             $out['write'] = $this->write;
+        }
+
+        if ($this->destructive !== []) {
+            $out['destructive'] = $this->destructive;
         }
 
         return $out;

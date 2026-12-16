@@ -8,9 +8,11 @@ use Illuminate\Container\Container;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
 use MohamedFayez\AiAssistant\Confirmation\Exceptions\ConfirmationRefused;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
+use MohamedFayez\AiAssistant\Contracts\Runtime\PasswordConfirmationResolver;
 use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Execution\ArgumentValidator;
 use MohamedFayez\AiAssistant\Execution\ClaimedWrite;
@@ -53,6 +55,9 @@ final class ConfirmationManager
         private string $appUrl = 'http://localhost',
         private string $defaultGuard = 'web',
         private string $claimSecret = '',
+        private ?DestructiveAuthorizer $destructive = null,
+        private ?PasswordConfirmationResolver $passwords = null,
+        private ?DestructiveTargetLoader $targets = null,
     ) {}
 
     // ------------------------------------------------------------------ propose
@@ -85,9 +90,16 @@ final class ConfirmationManager
 
         $guard = $this->guardOf($ctx);
 
+        if ($definition === null) {
+            // A destructive tool that is switched off, suspended or not admitted for this user says why (ADR 0015 §3).
+            $this->refuseHiddenDestructive($tool, $ctx, $guard, $userId);
+        }
+
         if ($definition === null || ! $definition->isWrite() || ($definition->authGuards() !== [] && ! in_array($guard, $definition->authGuards(), true))) {
             throw $this->refused(ConfirmationRefused::NOT_FOUND, null, $userId, 'Unknown tool.');
         }
+
+        $destructive = $definition->isDestructive();
 
         try {
             $payload = $this->validator->validate($definition->inputSchema, $args, $definition->binding['path_params']);
@@ -104,7 +116,35 @@ final class ConfirmationManager
 
         $tenant = $this->tenantOf($ctx, true);
         $now = $this->now();
-        $summary = WriteSummary::build($definition, $path, $payload);
+        $target = null;
+        $ability = null;
+        $ttl = $this->ttl();
+
+        if ($destructive) {
+            $soft = (array) ($definition->binding['soft_delete'] ?? []);
+            // The payload is keyed by the route placeholder (`user_address`), not by the action's PHP parameter (`$userAddress`).
+            $key = $payload[(string) ($soft['placeholder'] ?? '')] ?? null;
+
+            if (! is_scalar($key) || (string) $key === '') {
+                throw $this->refused(ConfirmationRefused::INVALID_ARGUMENTS, null, $userId, 'The record to delete is missing.');
+            }
+
+            $target = ['model' => (string) $soft['model'], 'param' => (string) $soft['placeholder'], 'key' => (string) $key];
+            $this->requireAdmin($ctx, $definition->name, $definition->slug, $target, null, $userId);
+            $ability = $this->destructive?->config()->ability();
+            $ttl = min($ttl, (int) $this->destructive?->config()->ttl());
+
+            // The admin gate above answered first: a user it refuses learns nothing about the record from this lookup.
+            $label = $this->targets?->label($definition, $path, $ctx);
+
+            if ($label !== null) {
+                $target['label'] = $label;
+            }
+
+            $summary = WriteSummary::destructive($definition, $path, $target['key'], $label);
+        } else {
+            $summary = WriteSummary::build($definition, $path, $payload);
+        }
 
         $confirmation = new PendingConfirmation(
             bin2hex(random_bytes(16)),
@@ -124,7 +164,18 @@ final class ConfirmationManager
             $summary['summary'],
             $summary['fields'],
             $now,
-            $now + max(1, (int) ($this->config['ttl'] ?? 600)),
+            $now + max(1, $ttl),
+            PendingConfirmation::PENDING,
+            null,
+            null,
+            null,
+            null,
+            false,
+            null,
+            null,
+            $destructive ? PendingConfirmation::KIND_DESTRUCTIVE : PendingConfirmation::KIND_WRITE,
+            $target,
+            $ability,
         );
 
         $existing = null;
@@ -132,12 +183,16 @@ final class ConfirmationManager
         $failed = false;
         $maxUser = max(1, (int) ($this->config['max_pending_per_user'] ?? 10));
         $maxChat = max(1, (int) ($this->config['max_per_chat'] ?? 2));
+        $maxDestructiveUser = $destructive ? $this->destructive->config()->maxPendingPerUser() : 0;
+        $maxDestructiveChat = $destructive ? $this->destructive->config()->maxPerChat() : 0;
 
         $indexed = $this->store->updateIndex(
             $this->ownerKeyOf($confirmation),
-            function (array $entries) use ($confirmation, $now, $maxUser, $maxChat, &$existing, &$limit, &$failed): array {
+            function (array $entries) use ($confirmation, $now, $maxUser, $maxChat, $destructive, $maxDestructiveUser, $maxDestructiveChat, &$existing, &$limit, &$failed): array {
                 $live = [];
                 $inChat = 0;
+                $destructiveUser = 0;
+                $destructiveChat = 0;
 
                 foreach ($entries as $entry) {
                     $other = $entry['expires_at'] < $now ? null : $this->store->read($entry['id']);
@@ -152,9 +207,17 @@ final class ConfirmationManager
                         $inChat++;
                     }
 
+                    if ($other->isDestructive()) {
+                        $destructiveUser++;
+
+                        if ($confirmation->chatId !== null && $other->chatId === $confirmation->chatId) {
+                            $destructiveChat++;
+                        }
+                    }
+
                     // The same change of the same user is never proposed twice while one is pending: in a chat, and
-                    // without a chat id (PHP / queue callers) too.
-                    if (($confirmation->chatId === null || $other->chatId === $confirmation->chatId)
+                    // without a chat id (PHP / queue callers) too. A deletion is deduplicated across chats, always.
+                    if (($destructive || $confirmation->chatId === null || $other->chatId === $confirmation->chatId)
                         && $other->toolHash === $confirmation->toolHash && $other->payloadSha256() === $confirmation->payloadSha256()) {
                         $existing = $other;
                     }
@@ -164,13 +227,14 @@ final class ConfirmationManager
                     return $live;
                 }
 
-                if (count($live) >= $maxUser || $inChat >= $maxChat) {
+                if (count($live) >= $maxUser || $inChat >= $maxChat
+                    || ($destructive && ($destructiveUser >= $maxDestructiveUser || ($confirmation->chatId !== null && $destructiveChat >= $maxDestructiveChat)))) {
                     $limit = true;
 
                     return $live;
                 }
 
-                if (! $this->store->write($confirmation, $this->ttl() + $this->retain())) {
+                if (! $this->store->write($confirmation, $this->ttlOf($confirmation) + $this->retain())) {
                     $failed = true;
 
                     return $live;
@@ -211,9 +275,9 @@ final class ConfirmationManager
             'uri' => $definition->binding['uri'],
             'fields' => array_column($confirmation->fields, 'name'),
             'payload_hmac' => $this->signer->payloadHmac($confirmation->canonicalPayload()),
-            'tests_signed_off' => ($definition->review['write_signoff']['tests'] ?? false) === true,
+            'tests_signed_off' => ($definition->review[$destructive ? 'destructive_signoff' : 'write_signoff']['tests'] ?? false) === true,
             'expires_at' => PendingConfirmation::iso($confirmation->expiresAt),
-        ], $confirmation->toView());
+        ] + $this->destructiveFields($confirmation, true), $this->view($confirmation));
 
         return $confirmation;
     }
@@ -326,6 +390,16 @@ final class ConfirmationManager
             return $early;
         }
 
+        // Destructive records: the switches, then (unless it already expired, which answers 410 below) the admin gate and
+        // the password freshness. All read only: a 423 leaves the record pending and never touches the lock.
+        if ($confirmation->isDestructive()) {
+            $this->guardDestructiveRuntime($id, $userId);
+
+            if ($this->now() <= $confirmation->expiresAt) {
+                $this->destructiveChecks($confirmation, $ctx, $userId);
+            }
+        }
+
         try {
             $lock = $this->store->lock($id);
             $locked = $lock->get();
@@ -339,6 +413,7 @@ final class ConfirmationManager
 
         $tool = null;
         $claimed = null;
+        $passwordAge = null;
 
         try {
             // The compare-and-set: everything is read again under the lock.
@@ -358,6 +433,12 @@ final class ConfirmationManager
                 throw new ConfirmationRefused(ConfirmationRefused::EXPIRED);
             }
 
+            // Destructive: everything of the switches, the admin gate and the password is read again under the lock.
+            if ($confirmation->isDestructive()) {
+                $this->guardDestructiveRuntime($id, $userId);
+                $passwordAge = $this->destructiveChecks($confirmation, $ctx, $userId);
+            }
+
             // 7. The tool is still published, visible and unchanged; the payload still validates.
             $tool = $this->currentTool($confirmation);
 
@@ -365,7 +446,12 @@ final class ConfirmationManager
                 $this->write($confirmation->with(['state' => PendingConfirmation::INVALIDATED, 'finishedAt' => $now]), $this->remaining($confirmation));
                 $this->unindex($confirmation);
 
-                throw $this->refused(ConfirmationRefused::CONTEXT_CHANGED, $id, $userId);
+                throw $this->refused(ConfirmationRefused::CONTEXT_CHANGED, $id, $userId, null, $confirmation->isDestructive() ? $this->invalidationReason($confirmation) : null);
+            }
+
+            // Destructive: at most N confirms per user and hour, counted here (just before the claim) so a 423 retry does not use it up.
+            if ($confirmation->isDestructive()) {
+                $this->countDestructiveConfirm($confirmation, $id, $userId);
             }
 
             // 8. Claim: the persisted in_flight state is the real claim.
@@ -388,7 +474,7 @@ final class ConfirmationManager
             'tool' => $claimed->tool,
             'slug' => $claimed->slug,
             'waited_ms' => max(0, $this->now() - $claimed->createdAt) * 1000,
-        ], $claimed->toView());
+        ] + $this->destructiveFields($claimed, true, ['password_confirmed_age_s' => $passwordAge]), $this->view($claimed));
 
         // The single dispatch. Whatever happens, the record is never put back to `pending`.
         try {
@@ -399,6 +485,11 @@ final class ConfirmationManager
 
         $performed = in_array($result->meta['performed'] ?? null, PendingConfirmation::PERFORMED, true) ? (string) $result->meta['performed'] : 'unknown';
         $result = $result->performed($performed);
+
+        // The delete sentinel tripped (a hard delete was blocked or a SQL DELETE was seen): audit it and suspend the tool.
+        if ($claimed->isDestructive() && is_array($result->meta['destructive_violation'] ?? null)) {
+            $this->violated($claimed, $result->meta['destructive_violation'], $userId);
+        }
 
         $done = $claimed->with([
             'state' => PendingConfirmation::COMPLETED,
@@ -426,7 +517,7 @@ final class ConfirmationManager
             'duration_ms' => $result->durationMs,
             'response_bytes' => $result->meta['response_bytes'] ?? 0,
             'truncated' => $result->truncated,
-        ], $done->toView());
+        ] + $this->destructiveFields($done, true, ['cascaded' => $result->meta['destructive_cascaded'] ?? []], false), $this->view($done));
 
         return new ConfirmationOutcome($done, $result, $performed, false);
     }
@@ -478,7 +569,7 @@ final class ConfirmationManager
                     }
 
                     $this->unindex($confirmation);
-                    $this->audit->writeCancelled(['confirmation_id' => $id, 'user_id' => $userId, 'via' => $via], $cancelled->toView());
+                    $this->audit->writeCancelled(['confirmation_id' => $id, 'user_id' => $userId, 'via' => $via] + $this->destructiveFields($cancelled, false), $this->view($cancelled));
 
                     return $cancelled;
                 default:
@@ -559,7 +650,12 @@ final class ConfirmationManager
         try {
             $tool = $this->registry->find($c->tool);
 
-            if ($tool === null || ! $tool->isWrite() || ! hash_equals($c->toolHash, $tool->hash())) {
+            if ($tool === null || ! $tool->isWrite() || $tool->isDestructive() !== $c->isDestructive() || ! hash_equals($c->toolHash, $tool->hash())) {
+                return null;
+            }
+
+            if ($c->isDestructive() && ($c->target === null || ($tool->binding['soft_delete']['model'] ?? null) !== $c->target['model']
+                || ($tool->binding['soft_delete']['placeholder'] ?? null) !== $c->target['param'] || (string) ($c->payload[$c->target['param']] ?? '') !== $c->target['key'])) {
                 return null;
             }
 
@@ -620,7 +716,7 @@ final class ConfirmationManager
             'confirmation_id' => $c->id,
             'user_id' => $c->user['id'],
             'expired_at' => PendingConfirmation::iso($c->expiresAt),
-        ], $expired->toView());
+        ] + $this->destructiveFields($expired, false), $this->view($expired));
 
         return $expired;
     }
@@ -644,20 +740,281 @@ final class ConfirmationManager
     /**
      * Audits a refusal (field: reason only) and builds the exception to throw.
      */
-    private function refused(string $status, ?string $id, ?string $userId, ?string $message = null, ?string $reason = null): ConfirmationRefused
+    private function refused(string $status, ?string $id, ?string $userId, ?string $message = null, ?string $reason = null, array $details = []): ConfirmationRefused
     {
         $audited = [
             ConfirmationRefused::NOT_FOUND, ConfirmationRefused::CONTEXT_CHANGED, ConfirmationRefused::WRITES_DISABLED,
             ConfirmationRefused::STORE_UNAVAILABLE, ConfirmationRefused::EXECUTION_DISABLED, ConfirmationRefused::TOO_MANY_PENDING, ConfirmationRefused::PAYLOAD_TOO_LARGE,
             ConfirmationRefused::INVALID_ARGUMENTS, ConfirmationRefused::IN_PROGRESS, ConfirmationRefused::OUTCOME_UNKNOWN,
             ConfirmationRefused::RECURSIVE,
+            ConfirmationRefused::DESTRUCTIVE_DISABLED, ConfirmationRefused::DESTRUCTIVE_FORBIDDEN, ConfirmationRefused::PASSWORD_CONFIRMATION_REQUIRED,
+            ConfirmationRefused::PASSWORD_CONFIRMATION_UNAVAILABLE, ConfirmationRefused::TOO_MANY_DESTRUCTIVE,
         ];
 
         if (in_array($status, $audited, true)) {
             $this->audit->writeRefused(['confirmation_id' => $id, 'user_id' => $userId, 'reason' => $reason ?? $status]);
         }
 
-        return new ConfirmationRefused($status, $message ?? '');
+        return new ConfirmationRefused($status, $message ?? '', $details);
+    }
+
+    // ------------------------------------------------------- destructive tier (ADR 0015)
+
+    /**
+     * Is the user's password confirmation fresh right now? For the `password_confirmed` key of the public shape; false for
+     * a write, a context without a resolver, or anything that cannot be told. Never throws.
+     */
+    public function passwordConfirmed(PendingConfirmation $c, ?AuthContext $ctx = null): bool
+    {
+        if (! $c->isDestructive() || $c->state !== PendingConfirmation::PENDING || $this->passwords === null || $this->destructive === null) {
+            return false;
+        }
+
+        try {
+            $ctx ??= GuardAuthContext::current();
+
+            return $this->passwords->supports($ctx) && $this->passwordAge($ctx) !== null;
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * The 503 of a destructive confirmation while the tier is switched off (record stays pending).
+     *
+     * @throws ConfirmationRefused
+     */
+    private function guardDestructiveRuntime(string $id, string $userId): void
+    {
+        if ($this->destructive === null || ! $this->destructive->enabled()) {
+            throw $this->refused(ConfirmationRefused::DESTRUCTIVE_DISABLED, $id, $userId);
+        }
+    }
+
+    /**
+     * Steps 7 and 8 of ADR 0015 §4, in this order: the admin gate (403), then the password (403 unavailable / 423).
+     * Returns how many seconds ago the password was confirmed. Changes nothing.
+     *
+     * @throws ConfirmationRefused
+     */
+    private function destructiveChecks(PendingConfirmation $c, AuthContext $ctx, string $userId): int
+    {
+        $this->requireAdmin($ctx, $c->tool, $c->slug, $c->target ?? ['model' => '', 'param' => '', 'key' => ''], $c->id, $userId);
+
+        if ($this->passwords === null || ! $this->passwords->supports($ctx)) {
+            throw $this->refused(ConfirmationRefused::PASSWORD_CONFIRMATION_UNAVAILABLE, $c->id, $userId);
+        }
+
+        $age = $this->passwordAge($ctx);
+
+        if ($age === null) {
+            throw $this->refused(
+                ConfirmationRefused::PASSWORD_CONFIRMATION_REQUIRED,
+                $c->id,
+                $userId,
+                null,
+                null,
+                [
+                    'confirmation_id' => $c->id,
+                    'password_timeout' => $this->destructive->config()->passwordTimeout(),
+                    'password_confirm_url' => $this->passwordConfirmUrl(),
+                ],
+            );
+        }
+
+        return $age;
+    }
+
+    /**
+     * Age in seconds of the password confirmation, or null when there is none inside the window.
+     */
+    private function passwordAge(AuthContext $ctx): ?int
+    {
+        try {
+            $at = $this->passwords?->confirmedAt($ctx);
+        } catch (\Throwable) {
+            $at = null;
+        }
+
+        if ($at === null) {
+            return null;
+        }
+
+        $age = max(0, $this->now() - $at);
+
+        return $age > $this->destructive->config()->passwordTimeout() ? null : $age;
+    }
+
+    private function passwordConfirmUrl(): ?string
+    {
+        try {
+            $name = $this->destructive->config()->passwordConfirmRoute();
+
+            return Route::has($name) ? route($name) : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /**
+     * The host's Gate ability: defined (Gate::has first, so a Gate::before hook cannot grant an undefined one) and allowing
+     * this user. 403 destructive_forbidden otherwise.
+     *
+     * @param  array{model: string, param: string, key: string}  $target
+     *
+     * @throws ConfirmationRefused
+     */
+    private function requireAdmin(AuthContext $ctx, string $tool, string $slug, array $target, ?string $id, string $userId): void
+    {
+        $refusal = $this->destructive === null
+            ? DestructiveAuthorizer::ABILITY_UNDEFINED
+            : $this->destructive->intentRefusal($ctx, new DestructiveIntent($tool, $slug, $target['model'], $target['param'], $target['key'] === '' ? null : $target['key']));
+
+        if ($refusal !== null) {
+            throw $this->refused(ConfirmationRefused::DESTRUCTIVE_FORBIDDEN, $id, $userId, null, $refusal);
+        }
+    }
+
+    /**
+     * propose(): a destructive tool that registry->find() hid says why. Returns normally when the name is not (visibly)
+     * a destructive tool, so the caller answers `not_found`.
+     *
+     * @throws ConfirmationRefused
+     */
+    private function refuseHiddenDestructive(string $name, AuthContext $ctx, string $guard, string $userId): void
+    {
+        try {
+            $raw = $this->registry->lookup($name);
+        } catch (\Throwable) {
+            return;
+        }
+
+        if ($raw === null || ! $raw->isDestructive() || ($raw->authGuards() !== [] && ! in_array($guard, $raw->authGuards(), true))) {
+            return;
+        }
+
+        if ($this->destructive === null || ! $this->destructive->enabled()) {
+            throw $this->refused(ConfirmationRefused::DESTRUCTIVE_DISABLED, null, $userId);
+        }
+
+        $why = $this->destructive->toolRefusal($raw);
+
+        if ($why === DestructiveAuthorizer::ABILITY_UNDEFINED) {
+            throw $this->refused(ConfirmationRefused::DESTRUCTIVE_FORBIDDEN, null, $userId, null, $why);
+        }
+
+        if ($why !== null) {
+            throw $this->refused(ConfirmationRefused::CONTEXT_CHANGED, null, $userId, null, $why);
+        }
+    }
+
+    /**
+     * Why a destructive confirmation was invalidated at confirm time: suspended, probe failed, or the tool simply changed.
+     */
+    private function invalidationReason(PendingConfirmation $c): string
+    {
+        try {
+            $raw = $this->registry->lookup($c->tool);
+            $why = $raw !== null && $raw->isDestructive() && $this->destructive !== null ? $this->destructive->toolRefusal($raw) : null;
+        } catch (\Throwable) {
+            $why = null;
+        }
+
+        return in_array($why, [DestructiveAuthorizer::SUSPENDED, DestructiveAuthorizer::PROBE_FAILED], true) ? $why : ConfirmationRefused::CONTEXT_CHANGED;
+    }
+
+    /**
+     * @throws ConfirmationRefused too_many_destructive (nothing was claimed), store_unavailable
+     */
+    private function countDestructiveConfirm(PendingConfirmation $c, string $id, string $userId): void
+    {
+        try {
+            $hits = $this->store->hitDestructiveRate($this->ownerKeyOf($c), 3600);
+        } catch (\Throwable) {
+            throw $this->refused(ConfirmationRefused::STORE_UNAVAILABLE, $id, $userId);
+        }
+
+        if ($hits > $this->destructive->config()->confirmsPerHour()) {
+            throw $this->refused(ConfirmationRefused::TOO_MANY_DESTRUCTIVE, $id, $userId);
+        }
+    }
+
+    /**
+     * The sentinel tripped during the dispatch of a confirmed deletion: write `destructive_blocked` and suspend the tool until
+     * a developer signs it off again.
+     *
+     * @param  array<string, mixed>  $violation  violation, table, model, blocked
+     */
+    private function violated(PendingConfirmation $c, array $violation, string $userId): void
+    {
+        $suspended = false;
+
+        try {
+            $suspended = $this->destructive !== null && $this->destructive->suspensions()->suspend($c->slug, (string) ($violation['violation'] ?? 'unknown'));
+        } catch (\Throwable) {
+        }
+
+        $this->audit->destructiveBlocked([
+            'confirmation_id' => $c->id,
+            'user_id' => $userId,
+            'tool' => $c->tool,
+            'slug' => $c->slug,
+            'model' => $c->target['model'] ?? null,
+            'violation' => $violation['violation'] ?? null,
+            'table' => $violation['table'] ?? null,
+            // The model class that was blocked (a hook's or cascade's), null for a SQL DELETE.
+            'offender' => $violation['model'] ?? null,
+            'blocked' => ($violation['blocked'] ?? false) === true,
+            'suspended' => $suspended,
+        ], $this->view($c));
+    }
+
+    /**
+     * The audit fields only a destructive record adds (a write's lines stay byte-identical).
+     *
+     * @param  array<string, mixed>  $extra  Added after the standard ones.
+     * @param  bool  $target  model, target_key (unless destructive.log_target_key is off), ability
+     * @return array<string, mixed>
+     */
+    private function destructiveFields(PendingConfirmation $c, bool $target, array $extra = [], bool $ability = true): array
+    {
+        if (! $c->isDestructive() || $c->target === null) {
+            return [];
+        }
+
+        $out = ['kind' => PendingConfirmation::KIND_DESTRUCTIVE];
+
+        if ($target) {
+            $out['model'] = $c->target['model'];
+
+            if ($this->logTargetKey()) {
+                $out['target_key'] = $c->target['key'];
+            }
+
+            if ($ability) {
+                $out['ability'] = $c->ability;
+            }
+        }
+
+        return $out + $extra;
+    }
+
+    private function logTargetKey(): bool
+    {
+        return $this->destructive === null || $this->destructive->config()->logTargetKey();
+    }
+
+    private function view(PendingConfirmation $c): ConfirmationView
+    {
+        $keyless = $c->isDestructive() && ! $this->logTargetKey();
+
+        // Keyless views carry a keyed digest instead of the payload's bare sha256 (the payload is just the key).
+        return $c->toView($this->logTargetKey(), $keyless && ! $c->redacted ? $this->signer->payloadHmac($c->canonicalPayload()) : ($keyless ? $c->payloadHmac : null));
+    }
+
+    private function ttlOf(PendingConfirmation $c): int
+    {
+        return max(1, $c->expiresAt - $c->createdAt);
     }
 
     private function write(PendingConfirmation $c, int $ttl): void

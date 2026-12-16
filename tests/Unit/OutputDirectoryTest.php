@@ -14,7 +14,7 @@ final class OutputDirectoryTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->root = sys_get_temp_dir().'/ai-outdir-'.uniqid();
+        $this->root = sys_get_temp_dir().'/ai-outdir-'.getmypid().'-'.uniqid('', true);
     }
 
     protected function tearDown(): void

@@ -40,7 +40,7 @@ Real reports: [`cleanshop-discovery.json`](../examples/cleanshop-discovery.json)
 | `analyzer_count` | int | Analyzers in the pipeline. |
 | `llm_used` | bool | Always `false` in this release. |
 | `package_version` | string | Installed package version, e.g. `1.3.0` or `dev-main`. |
-| `schema_version` | string | Report format version (`1.1`). The major part changes only on a breaking change to this format; new fields bump the minor part. |
+| `schema_version` | string | Report format version (`1.2`). The major part changes only on a breaking change to this format; new fields bump the minor part. |
 | `dynamic` | object | Only when runtime traces were found (1.3). See [`meta.dynamic`](#metadynamic). |
 
 #### `meta.dynamic`
@@ -91,6 +91,39 @@ since schema `1.1`; see [Dynamic corroboration](dynamic.md).
 | `grouping_notes[]` | string[] | Why routes were merged, kept separate, or why a slug was qualified. |
 | `has_conflict` | bool | Shortcut: any `conflict` evidence present. |
 | `dynamic` | object | Runtime summary (1.3). Only when `meta.dynamic` is present (see below). |
+| `soft_delete` | object | The soft-delete proof (1.7, schema `1.2`). **Only** on `kind = destructive` operations (see below). |
+
+#### `operations[].soft_delete`
+
+Since 1.7 (`meta.schema_version` `1.2`, an additive change) every `kind = destructive` operation has this block; other kinds
+never do. It is the evidence behind [Deleting records](destructive.md#1-what-qualifies-how-discovery-proves-a-soft-delete) and never
+changes `eligibility`, `completeness` or `has_conflict` (except a runtime contradiction, below).
+
+```json
+"soft_delete": {
+  "verdict": "soft",
+  "model": "Fixtures\\GatewayShop\\Models\\Address",
+  "param": "address", "placeholder": "address",
+  "trait_chain": ["Fixtures\\GatewayShop\\Models\\Address", "Fixtures\\GatewayShop\\Models\\Concerns\\Archivable", "Illuminate\\Database\\Eloquent\\SoftDeletes"],
+  "unverified": [], "cascades": [], "binding_notes": [], "reasons": [],
+  "site": { "file": "app/Http/Controllers/ShopDestructiveController.php", "line": 31 },
+  "contradicted_by": []
+}
+```
+
+| Field | Description |
+| --- | --- |
+| `verdict` | `soft`, `hard`, `bulk`, `unknown` or `contradicted`. Only `soft` can be published. |
+| `model`, `param`, `placeholder` | The proven model class, the action's PHP parameter, and the route placeholder that binds it (they differ for `$userAddress` / `{user_address}`). `null` when the proof stopped before them. |
+| `trait_chain` | The path from the model to `Illuminate\Database\Eloquent\SoftDeletes` (parents, custom traits). |
+| `unverified` | Parents or traits outside the indexed code that the walk could not read (the verdict can still be `soft`; the runtime probe settles it). |
+| `cascades` | Deletes found in `deleting`/`deleted` hooks that are proven soft (notes shown at sign-off). |
+| `binding_notes` | Custom `resolveRouteBinding()`, `{p:field}` bindings, several bound parameters. |
+| `reasons` | Why the verdict is not `soft` (exact texts in [Deleting records](destructive.md#1-what-qualifies-how-discovery-proves-a-soft-delete)). |
+| `site` | `file` (relative) and `line` of the delete call, when there is one. |
+| `contradicted_by` | `test/file.php:line` citations of runtime traces that observed a SQL `DELETE` for the route; non-empty turns a `soft` verdict into `contradicted` and adds a runtime conflict. |
+
+A 1.6 reader ignores the block; a 1.6 report has none, and the destructive gate refuses it until you run `ai:discover` again.
 
 #### `entry_points[]`
 

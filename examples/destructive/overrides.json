@@ -1,0 +1,33 @@
+{
+    "schema_version": 1,
+    "overrides": {
+        "shop_destructive.destroy_address": {
+            "destructive_signoff": {
+                "evidence_digest": "sha256:51ec27a39347e56a5c6054add94707f75df150846c2e3d10795deb447c7ea72d",
+                "model": "Fixtures\\GatewayShop\\Models\\Address",
+                "reason": "Users may archive their own saved addresses; AddressPolicy@delete is checked in the controller; restorable by support (OPS-120)."
+            },
+            "fingerprint": {
+                "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ShopDestructiveController@destroyAddress",
+                "auth_guards": [],
+                "body_params": [],
+                "method": "DELETE",
+                "middleware": [],
+                "path_params": [
+                    {
+                        "name": "address",
+                        "optional": false,
+                        "pattern": "^(?:[0-9]+)$",
+                        "type": "integer"
+                    }
+                ],
+                "query_params": [],
+                "route_name": "shop.addresses.destroy",
+                "schema_hash": "60ab4a1f91f29ee2037f0a3c8a711ac6c3946ccff14e9e8c1a56e2adcc6547d8",
+                "uri": "shop/addresses/{address}"
+            },
+            "reviewed_at": "2026-12-10T10:00:00Z",
+            "reviewed_by": "jane"
+        }
+    }
+}

@@ -14,7 +14,7 @@ final class TraceWriterTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir().'/ai-writer-'.uniqid();
+        $this->dir = sys_get_temp_dir().'/ai-writer-'.getmypid().'-'.uniqid('', true);
     }
 
     protected function tearDown(): void
@@ -99,7 +99,7 @@ final class TraceWriterTest extends TestCase
     public function test_it_never_appends_through_a_symlink(): void
     {
         $writer = new TraceWriter($this->dir, 1000000, ['schema_version' => 1]);
-        mkdir($this->dir, 0755, true);
+        is_dir($this->dir) || @mkdir($this->dir, 0755, true) || is_dir($this->dir) || throw new \RuntimeException('mkdir failed');
         $victim = tempnam(sys_get_temp_dir(), 'ai-writer-victim');
         file_put_contents($victim, "keep\n");
 

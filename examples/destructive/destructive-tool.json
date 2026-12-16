@@ -1,0 +1,54 @@
+{
+    "note": "The destructive tool entry of a real ai:publish-tools run (tools.allow_writes and tools.allow_destructive on, audit on) for shop_destructive.destroy_address, signed off in overrides.json with --destructive. `kind: \"destructive\"`, `method: \"DELETE\"`, path parameters only, `binding.soft_delete` (the proven model) and `review.destructive_signoff` always go together. manifest_hash is an HMAC keyed with a throwaway test key: a SAMPLE that will not verify in your app.",
+    "manifest_hash": "ec447901ffd38ef235004526da1c16c644298fdd04410e9a7887eb8df6679fb2",
+    "tool": {
+        "name": "shop_destructive_destroy_address",
+        "slug": "shop_destructive.destroy_address",
+        "description": "Shop Destructive Destroy Address (candidate; DELETE shop/addresses/{address}). DESTRUCTIVE — deletes one record: proposes DELETE shop/addresses/{address}; the Address is archived (soft-deleted) and can be restored by an administrator. Runs only after the user confirms with their password. Call it only when the user explicitly asked to delete this record.",
+        "kind": "destructive",
+        "confirm": true,
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "address": {
+                    "type": "integer",
+                    "pattern": "^(?:[0-9]+)$"
+                }
+            },
+            "required": [
+                "address"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "DELETE",
+            "uri": "shop/addresses/{address}",
+            "route_name": "shop.addresses.destroy",
+            "action": "Fixtures\\GatewayShop\\Http\\Controllers\\ShopDestructiveController@destroyAddress",
+            "path_params": [
+                "address"
+            ],
+            "query_params": [],
+            "body_params": [],
+            "auth_guards": [],
+            "soft_delete": {
+                "model": "Fixtures\\GatewayShop\\Models\\Address",
+                "param": "address",
+                "placeholder": "address"
+            }
+        },
+        "review": {
+            "source": "developer_modified",
+            "fields": [
+                "destructive_signoff"
+            ],
+            "forced": false,
+            "destructive_signoff": {
+                "reason": "Users may archive their own saved addresses; AddressPolicy@delete is checked in the controller; restorable by support (OPS-120).",
+                "evidence_digest": "sha256:51ec27a39347e56a5c6054add94707f75df150846c2e3d10795deb447c7ea72d",
+                "tests": true,
+                "model": "Fixtures\\GatewayShop\\Models\\Address"
+            }
+        }
+    }
+}

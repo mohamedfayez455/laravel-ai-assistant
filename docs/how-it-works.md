@@ -50,9 +50,10 @@ stay visible.
 | **MiddlewareAnalyzer** | Authentication middleware; `can:` authorization middleware; merged entry points that disagree on authentication (conflict) |
 | **ControllerBodyAnalyzer** | Authorization calls, ownership scoping, write side effects (`save`, `create`, `update`, `delete`, `insert`, `upsert`, `DB::insert/update/delete/statement`, …), delegation to services (constructor- or action-injected, or resolved via `app()`/`resolve()`) — following **one hop** into the service method, plus the controller's own helpers and `parent::` calls. Inherited and trait actions are resolved, including vendor base classes found through Composer's autoload maps (parsed, never executed) |
 | **ReadWriteClassifier** | `read` / `write` / `destructive` from verbs + observed writes; `GET`-that-writes conflict (only for confirmed writes) |
+| **SoftDeleteAnalyzer** (1.7, only for `kind = destructive`) | Reads the delete sites that `ControllerBodyAnalyzer` recorded (receiver, file, line, whether in the action itself), walks the route-bound model's parents and traits for `SoftDeletes` (and for overridden delete methods, `$forceDeleting`, `deleting`/`deleted` hooks and observers) and attaches a verdict `soft` / `hard` / `bulk` / `unknown` to `operations[].soft_delete`. It adds no evidence and never changes eligibility. See [Deleting records](destructive.md#1-what-qualifies-how-discovery-proves-a-soft-delete) |
 | **TestCoverageAnalyzer** | Parses tests under `tests/` (PHPUnit and Pest). **Strong** when a test calls the route by name (`route('…')`), requests its URI with an accepted verb (most specific route wins), or references the action (`[Controller::class, 'method']`). **Weak** when it only references the controller/service class |
 
-| **DynamicCorroborationAnalyzer** (1.3, last, only when trace files exist) | Matches runtime observations recorded by your own tests to an operation, drops stale ones (changed controller, policy, FormRequest or closure file; changed middleware list), and adds `[runtime]` evidence (rules K1-K6, N1-N2) or a conflict (C1, C2). It never satisfies an eligibility gate. See [Dynamic corroboration](dynamic.md) |
+| **DynamicCorroborationAnalyzer** (1.3, last, only when trace files exist) | Matches runtime observations recorded by your own tests to an operation, drops stale ones (changed controller, policy, FormRequest or closure file; changed middleware list), and adds `[runtime]` evidence (rules K1-K6, N1-N2) or a conflict (C1, C2, and C3 for a destructive operation whose delete is not soft). It never satisfies an eligibility gate. See [Dynamic corroboration](dynamic.md) |
 
 **Write detection is fail-safe.** A write call (`save`, `update`, `delete`, …) is a **confirmed**
 (strong) write when its receiver is an Eloquent model, query builder, relation or DB handle. It is
@@ -113,6 +114,14 @@ failing tool) and a per-minute tool-call limit work per user. Above `tools.ranki
 ranker over the user's own words chooses which tools each call offers. Nothing is analysed during a request
 beyond that, and nothing leaves the server. See [Guardrails](guardrails.md).
 
+## 11. Deleting records (runtime, separate from discovery)
+
+Since 1.7 a *soft* delete that discovery proved (`SoftDeleteAnalyzer`), a runtime reflection probe confirmed and the developer
+signed off can be proposed by the chat, only when the user's own words ask to delete, and confirmed by an administrator who
+re-entered their password. The confirm runs your `DELETE` route once; a delete sentinel is armed for that dispatch,
+blocks a hard delete before SQL where it can, detects a SQL `DELETE` after the fact and suspends the tool. Off by default.
+See [Deleting records](destructive.md).
+
 ## Source layout
 
 ```
@@ -120,7 +129,7 @@ src/
 ├── Analysis/        route providers, php-parser wrapper, codebase index
 ├── Discovery/       clusterer, analyzers, engine, evaluators
 ├── Domain/          BusinessOperation, Evidence, Citation, Completeness, …
-├── Confirmation/    pending writes: manager, encrypted cache store, public shape
+├── Confirmation/    pending writes and deletions: manager, encrypted cache store, public shape, destructive admission
 ├── Dynamic/         trace recorder, writer and reader (internal trace format)
 ├── Knowledge/       ingest, tokenizer, signed partition index, BM25 search, search_knowledge tool
 ├── Guardrails/      token budgets (reserve/commit), loop and rate guards, counter store, usage API

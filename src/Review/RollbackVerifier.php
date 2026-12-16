@@ -21,9 +21,11 @@ final class RollbackVerifier
     /**
      * @param  array<string, mixed>  $report  The current discovery report.
      * @param  array<string, mixed>  $toolsConfig  The CURRENT `ai-assistant.tools` config (exclude, include, auto_enable_reads).
+     * @param  bool  $auditEnabled  The CURRENT `ai-assistant.audit.enabled` (a destructive tool survives only while it is on).
+     * @param  ?\Closure(string): bool  $suspended  Is the destructive tool of this slug suspended by the runtime sentinel? null = no store to ask.
      * @return array{kept: list<ToolDefinition>, dropped: list<array{slug: string, reason: string}>}
      */
-    public function verify(ToolManifest $target, array $report, bool $keyed, bool $allowForced, OverrideSet $overrides, array $toolsConfig): array
+    public function verify(ToolManifest $target, array $report, bool $keyed, bool $allowForced, OverrideSet $overrides, array $toolsConfig, bool $auditEnabled = false, ?SoftDeleteProbe $probe = null, ?\Closure $suspended = null): array
     {
         $ops = [];
         foreach (is_array($report['operations'] ?? null) ? $report['operations'] : [] as $op) {
@@ -36,7 +38,7 @@ final class RollbackVerifier
         $dropped = [];
 
         foreach ($target->tools as $tool) {
-            $reason = $this->problem($tool, $ops[$tool->slug] ?? null, $keyed, $allowForced, $overrides, $toolsConfig);
+            $reason = $this->problem($tool, $ops[$tool->slug] ?? null, $keyed, $allowForced, $overrides, $toolsConfig, $auditEnabled, $probe ?? new SoftDeleteProbe, $suspended);
 
             if ($reason === null) {
                 $kept[] = $tool;
@@ -52,10 +54,14 @@ final class RollbackVerifier
      * @param  ?array<string, mixed>  $op
      * @param  array<string, mixed>  $toolsConfig
      */
-    private function problem(ToolDefinition $tool, ?array $op, bool $keyed, bool $allowForced, OverrideSet $overrides, array $toolsConfig): ?string
+    private function problem(ToolDefinition $tool, ?array $op, bool $keyed, bool $allowForced, OverrideSet $overrides, array $toolsConfig, bool $auditEnabled, SoftDeleteProbe $probe, ?\Closure $suspended): ?string
     {
         if ($op === null) {
             return 'the operation is no longer in the discovery report';
+        }
+
+        if ($tool->isDestructive()) {
+            return $this->destructiveProblem($tool, $op, $keyed, $overrides, $toolsConfig, $auditEnabled, $probe, $suspended);
         }
 
         if ($tool->isWrite()) {
@@ -189,6 +195,86 @@ final class RollbackVerifier
 
         if ($signoff['evidence_digest'] !== ($tool->review['write_signoff']['evidence_digest'] ?? null)) {
             return 'the write sign-off was renewed since this version was published';
+        }
+
+        return null;
+    }
+
+    /**
+     * A destructive tool survives only while everything that let it be published still holds (ADR 0015 §2): the
+     * operation is still kind = destructive, the destructive gate and the soft-delete probe pass, the CURRENT overrides
+     * hold a fresh sign-off with the signed digest and model, both switches, the key and audit are on and the live
+     * route is what was signed.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  array<string, mixed>  $toolsConfig
+     */
+    private function destructiveProblem(ToolDefinition $tool, array $op, bool $keyed, OverrideSet $overrides, array $toolsConfig, bool $auditEnabled, SoftDeleteProbe $probe, ?\Closure $suspended): ?string
+    {
+        if (($op['kind'] ?? null) !== 'destructive') {
+            return 'the operation is now kind='.(is_string($op['kind'] ?? null) ? $op['kind'] : 'unknown');
+        }
+
+        if (! (bool) ($toolsConfig['allow_writes'] ?? false) || ! (bool) ($toolsConfig['allow_destructive'] ?? false) || ! $keyed || ! $auditEnabled) {
+            return 'destructive tools are disabled (tools.allow_writes, tools.allow_destructive, app.key or audit.enabled)';
+        }
+
+        // A runtime violation (the delete sentinel) suspends the tool until a developer signs it off again.
+        if ($suspended !== null && $suspended($tool->slug)) {
+            return 'the tool is suspended after a runtime violation (ai:review enable --reason --destructive clears it)';
+        }
+
+        $gate = (new DestructiveGate)->refusal($op);
+        if ($gate !== null) {
+            return $gate;
+        }
+
+        $probed = $probe->refusal((string) ($op['soft_delete']['model'] ?? ''));
+        if ($probed !== null) {
+            return $probed;
+        }
+
+        [$bound, $why] = $this->binder->bindDestructive($op);
+
+        if ($bound === null) {
+            return 'the route is no longer bindable: '.$why;
+        }
+
+        $signed = $this->fingerprints->of(['route' => null, 'built' => ['schema' => $tool->inputSchema], 'binding' => $tool->binding]);
+        $live = $this->fingerprints->of($bound);
+        unset($signed['middleware'], $live['middleware']);
+
+        $diff = $this->fingerprints->diff($signed, $live);
+        if ($diff !== []) {
+            return 'the live route changed: '.implode('; ', $diff);
+        }
+
+        if (($tool->binding['soft_delete'] ?? null) !== ($bound['binding']['soft_delete'] ?? null)) {
+            return 'the soft-delete binding changed since this version was published';
+        }
+
+        foreach ($this->patterns($toolsConfig, 'exclude') as $pattern) {
+            if (ManifestPublisher::matches($tool->slug, $pattern)) {
+                return 'excluded by tools.exclude';
+            }
+        }
+
+        $ov = $overrides->get($tool->slug);
+
+        if ($ov !== null && $ov->enabled() === false) {
+            return 'disabled by review override';
+        }
+
+        $signoff = $ov !== null ? $ov->destructiveSignoff() : null;
+
+        if ($signoff === null || $this->merger->destructiveStatus($op, $bound, null, $ov)[0] !== OverrideMerger::FRESH) {
+            return 'the current overrides no longer hold a fresh destructive sign-off for it';
+        }
+
+        $published = $tool->review['destructive_signoff'] ?? [];
+
+        if ($signoff['evidence_digest'] !== ($published['evidence_digest'] ?? null) || $signoff['model'] !== ($published['model'] ?? null)) {
+            return 'the destructive sign-off was renewed since this version was published';
         }
 
         return null;

@@ -165,6 +165,12 @@ return [
         // after `ai:review enable <slug> --reason="..."` (developer sign-off).
         'allow_writes' => (bool) env('AI_ASSISTANT_ALLOW_WRITES', false),
 
+        // false (default): destructive tools (deleting one record) are never published and are hidden at runtime. No effect
+        // unless allow_writes is also true. A destructive tool is published only for a provable SOFT delete (SoftDeletes on
+        // the route-bound model, a DELETE route), after `ai:review enable <slug> --reason="..." --destructive`, and needs
+        // audit.enabled and a signed manifest. See the `destructive` section below.
+        'allow_destructive' => (bool) env('AI_ASSISTANT_ALLOW_DESTRUCTIVE', false),
+
         // ai:publish-tools and a rollback warn when a published write's discovery report is older than this
         // (hours, 0 = never) or than the newest PHP file; they always print its generated_at and sha256.
         'write_report_max_age_hours' => 168,
@@ -179,6 +185,9 @@ return [
             'always' => [],
             // slug => list<string>: ranking-only terms in any language, never sent to the model.
             'keywords' => [],
+            // Extra words (any language) that count as an intent to delete, for destructive tools only. "cancel" is not one
+            // by default; add it here if a DELETE route of yours is a cancellation.
+            'intent_terms' => [],
         ],
     ],
 
@@ -214,6 +223,41 @@ return [
         // (the `web` group's VerifyCsrfToken) for cookie-authenticated users.
         'require_ajax_header' => true,
         'i_understand_csrf_risk' => false,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Destructive operations — only used when tools.allow_destructive is true
+    |--------------------------------------------------------------------------
+    |
+    | Soft deletes only: the route-bound model must use SoftDeletes. A destructive tool needs, in addition to the
+    | host route's own authorization, the Gate ability below (if it is not defined nobody can run one) and a recent
+    | password confirmation at confirm time.
+    */
+
+    'destructive' => [
+        // Gate ability a user needs to run a destructive tool. Define it in your AuthServiceProvider.
+        'ability' => env('AI_ASSISTANT_DESTRUCTIVE_ABILITY', 'ai-assistant.destructive'),
+
+        // Seconds a password confirmation counts as fresh (clamped to 60-3600). Independent of auth.password_timeout.
+        'password_timeout' => (int) env('AI_ASSISTANT_DESTRUCTIVE_PASSWORD_TIMEOUT', 900),
+
+        // Session key holding the Unix time of the last password confirmation (Laravel's own key).
+        'session_key' => 'auth.password_confirmed_at',
+
+        // Route name your UI is sent to when the confirmation is stale (null in the 423 body when it does not exist).
+        'password_confirm_route' => 'password.confirm',
+
+        // Seconds a destructive proposal can be confirmed (the shorter of this and confirmations.ttl).
+        'ttl' => 300,
+
+        // Per chat and per user caps, and confirms per user per hour.
+        'max_per_chat' => 1,
+        'max_pending_per_user' => 3,
+        'confirms_per_hour' => 10,
+
+        // Log the plain key of the deleted record in the audit lines (what an operator needs to restore it).
+        'log_target_key' => true,
     ],
 
     /*

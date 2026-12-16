@@ -7,6 +7,7 @@ namespace MohamedFayez\AiAssistant\Confirmation;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Cache\FileStore;
 use Illuminate\Cache\NullStore;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Cache\Repository;
 use Illuminate\Contracts\Cache\Factory;
 use Illuminate\Contracts\Cache\Lock;
@@ -232,6 +233,48 @@ final class ConfirmationStore
                 $lock->release();
             } catch (\Throwable) {
             }
+        }
+    }
+
+    // ------------------------------------------------- destructive tier (ADR 0015)
+
+    /**
+     * Counts one destructive confirm of an owner in the current window and returns the hits so far (the caller refuses
+     * above its limit). Uses Laravel's RateLimiter on the confirmation store.
+     *
+     * @throws \Throwable when the store fails: the caller refuses (fail closed)
+     */
+    public function hitDestructiveRate(string $ownerKey, int $windowSeconds): int
+    {
+        return (int) (new RateLimiter($this->repository()))->hit($this->prefix().'d:rate:'.$ownerKey, max(1, $windowSeconds));
+    }
+
+    /**
+     * Stores a marker forever (a suspension): no TTL, so only a deliberate clear removes it.
+     */
+    public function putMarker(string $name, string $value): bool
+    {
+        try {
+            return (bool) $this->repository()->forever($this->prefix().$name, $value);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    /**
+     * @throws \Throwable when the store fails: the caller treats an unreadable marker as present (fail closed)
+     */
+    public function hasMarker(string $name): bool
+    {
+        return $this->repository()->get($this->prefix().$name) !== null;
+    }
+
+    public function forgetMarker(string $name): bool
+    {
+        try {
+            return (bool) $this->repository()->forget($this->prefix().$name);
+        } catch (\Throwable) {
+            return false;
         }
     }
 

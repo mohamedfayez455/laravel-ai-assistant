@@ -52,6 +52,16 @@ final class OperationDraft
     /** Set when a destructive write (delete/forceDelete/destroy/truncate) was found. */
     public bool $hasDestructiveWrite = false;
 
+    /**
+     * Every delete call found on the analyzed path (ControllerBodyAnalyzer), for the soft-delete verdict (ADR 0015).
+     *
+     * @var list<array{method: string, receiver: string, variable: ?string, class: ?string, file: string, line: int, depth: int, in_action: bool}>
+     */
+    public array $deleteSites = [];
+
+    /** Soft-delete verdict; only set for kind = destructive (SoftDeleteAnalyzer). */
+    public ?SoftDeleteVerdict $softDelete = null;
+
     /** Runtime observations that matched this operation (only when traces were ingested; never feeds eligibility). */
     public ?DynamicSummary $dynamic = null;
 

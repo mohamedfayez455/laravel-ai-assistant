@@ -1,0 +1,53 @@
+{
+    "note": "Real output of the package. The user asked to delete an address and the model proposed it: nothing was deleted. The card carries a `target` field (the model and key, plus the label that the host's DestructiveTargetLabeler returned for the record the package loaded itself), `requires_password_confirmation` and `password_confirmed` (live). Only the model's reply text is scripted (a fake model); the ids are fixed placeholders (real ones are random).",
+    "question": "Please delete my old address.",
+    "tool_result_seen_by_the_model": {
+        "ok": false,
+        "status": "pending_confirmation",
+        "message": "Not done yet. The user must confirm this deletion in the application with their password. Do not say it was deleted.",
+        "summary": "DELETE shop/addresses/1 — archive Address \"12 Main Street\"",
+        "pending_count": 1
+    },
+    "response": {
+        "reply": "I asked you to confirm deleting this address. It is not deleted until you confirm with your password.",
+        "tool_calls": [
+            {
+                "name": "shop_destructive_destroy_address",
+                "status": "pending_confirmation"
+            }
+        ],
+        "chat_id": "00000000-0000-4000-8000-000000000000",
+        "pending_confirmations": [
+            {
+                "id": "7c2e9a41d05b4e8fa3169d8b5c0e72a1",
+                "state": "pending",
+                "tool": "shop_destructive_destroy_address",
+                "title": "Delete address",
+                "summary": "DELETE shop/addresses/1 — archive Address \"12 Main Street\"",
+                "method": "DELETE",
+                "path": "shop/addresses/1",
+                "payload": {
+                    "address": 1
+                },
+                "fields": [
+                    {
+                        "name": "target",
+                        "value": "Address #1 — 12 Main Street",
+                        "description": "The record that will be archived"
+                    }
+                ],
+                "created_at": "2026-12-10T10:00:00Z",
+                "expires_at": "2026-12-10T10:05:00Z",
+                "kind": "destructive",
+                "requires_password_confirmation": true,
+                "password_confirmed": false,
+                "target": {
+                    "model": "Address",
+                    "param": "address",
+                    "key": "1",
+                    "label": "12 Main Street"
+                }
+            }
+        ]
+    }
+}

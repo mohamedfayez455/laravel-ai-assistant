@@ -18,9 +18,9 @@ final class ComposerResolutionTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->tmp = sys_get_temp_dir().'/ai-composer-'.uniqid();
-        mkdir($this->tmp.'/app', 0755, true);
-        mkdir($this->tmp.'/vendor/composer', 0755, true);
+        $this->tmp = sys_get_temp_dir().'/ai-composer-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->tmp.'/app') || @mkdir($this->tmp.'/app', 0755, true) || is_dir($this->tmp.'/app') || throw new \RuntimeException('mkdir failed');
+        is_dir($this->tmp.'/vendor/composer') || @mkdir($this->tmp.'/vendor/composer', 0755, true) || is_dir($this->tmp.'/vendor/composer') || throw new \RuntimeException('mkdir failed');
     }
 
     protected function tearDown(): void

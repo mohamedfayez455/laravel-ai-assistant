@@ -7,6 +7,7 @@ namespace MohamedFayez\AiAssistant\Audit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
 use MohamedFayez\AiAssistant\Audit\Events\ChatCompleted;
+use MohamedFayez\AiAssistant\Audit\Events\DestructiveBlocked;
 use MohamedFayez\AiAssistant\Audit\Events\GuardrailTripped;
 use MohamedFayez\AiAssistant\Audit\Events\KnowledgeIndexed;
 use MohamedFayez\AiAssistant\Audit\Events\KnowledgeSearched;
@@ -330,6 +331,26 @@ final class AuditLogger
 
         try {
             $this->events?->dispatch(new WriteRefused($record));
+        } catch (\Throwable) {
+            // A failing host listener must not break a confirmation either.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  confirmation_id, user_id, tool, slug, model, violation (non_soft_model, force_delete, second_delete, subclass_override, sql_delete), table, blocked, suspended. Never a payload value.
+     */
+    public function destructiveBlocked(array $record, ?ConfirmationView $confirmation = null): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->warning('ai_assistant.destructive_blocked', $record);
+            } catch (\Throwable) {
+                // Auditing must not break a confirmation.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new DestructiveBlocked($record, $confirmation));
         } catch (\Throwable) {
             // A failing host listener must not break a confirmation either.
         }

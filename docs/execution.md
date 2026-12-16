@@ -36,9 +36,10 @@ An operation becomes a tool only if **all** of these hold — no configuration c
   route table with the same action;
 - every route parameter can be expressed safely.
 
-Destructive and unknown operations are **never** published. Writes are published only with a
-developer sign-off and `tools.allow_writes` ([Write operations](writes.md)); the rest of this page
-is about reads.
+Unknown operations are **never** published. Writes are published only with a developer sign-off
+and `tools.allow_writes` ([Write operations](writes.md)); a destructive operation only when it is a provable
+soft delete, with a developer sign-off, `tools.allow_writes` **and** `tools.allow_destructive`
+([Deleting records](destructive.md), 1.7, off by default). The rest of this page is about reads.
 
 | Option | Description |
 | --- | --- |
@@ -71,8 +72,8 @@ $result = AiAssistant::execute('order.get', ['order' => 42]);
 $result->ok; $result->status; $result->data;     // e.g. true, 'ok', [...]
 ```
 
-**Writes never run here.** `AiAssistant::execute()` on a write tool returns
-`confirmation_required`; a write runs only through
+**Writes and deletions never run here.** `AiAssistant::execute()` on a write or destructive tool returns
+`confirmation_required`; a write or a deletion runs only through
 [`AiAssistant::confirmations()->confirm()`](writes.md#7-php-api) or the confirmation endpoint, once
 the user confirmed the exact payload.
 
@@ -158,6 +159,15 @@ With [write operations](writes.md) on, a write tool in the chat only **proposes*
 `$result->pendingConfirmations` holds what your UI must show the user to confirm. The system prompt
 gains a `WRITE_RULE` only when a write tool is advertised.
 
+### Proposing deletions (1.7)
+
+With [destructive operations](destructive.md) on (`tools.allow_destructive`, off by default), a destructive tool (one soft
+delete of a record the user names) behaves like a write in the chat, with three differences: it is offered **only when the
+user's own words match it and contain a delete-intent word** (also with ranking inactive), the model's result says the user
+must confirm with their password, and the confirmation card carries a `target` field. The system prompt gains
+`DESTRUCTIVE_RULE` only when one is advertised. The confirm endpoint then also answers 403 `destructive_forbidden` /
+`password_confirmation_unavailable`, 423 `password_confirmation_required`, 429 `too_many_destructive`.
+
 ### Optional HTTP endpoint
 
 Disabled by default. Enable with `ai-assistant.http.enabled = true` to get
@@ -202,13 +212,14 @@ The `tool_executed` record also carries `forced` (true for a [forced read](revie
 | `tools.exclude = ['order.*']` | Applied at load time — takes effect without republishing. |
 | `http.enabled = false` | The HTTP endpoint does not exist (default). |
 | `tools.allow_writes = false` | No write tool is published or advertised, pending confirmations are refused and the confirmation routes do not exist (default). Needs no republish. |
+| `tools.allow_destructive = false` | No destructive tool is published or advertised and destructive confirmations are refused (`destructive_disabled`) (default). Needs no republish; `allow_writes = false` also hides them. |
 | `knowledge.enabled = false` | `search_knowledge` is not advertised and `AiAssistant::knowledge()->search()` refuses (default). |
 | `AI_ASSISTANT_GUARDRAILS=false` | No budgets, loop guards, rate limits or `guardrail` key; no counter store needed: chat as in 1.5. `tools.ranking.max_tools = 0` separately stops ranking. |
 | Remove `ANTHROPIC_API_KEY` | Chat refuses; nothing is sent. |
 
 ## Limitations
 
-- Reads are `GET` requests that return JSON. Views, downloads, redirects and streams are refused. Writes (`POST`/`PUT`/`PATCH`) are a separate, confirmed path: [Write operations](writes.md).
+- Reads are `GET` requests that return JSON. Views, downloads, redirects and streams are refused. Writes (`POST`/`PUT`/`PATCH`) are a separate, confirmed path: [Write operations](writes.md); soft deletes (`DELETE`) another, with a password: [Deleting records](destructive.md).
 - Terminable middleware of the sub-request does not run; config, DB connection and static
   state changed by host middleware during a sub-request are not restored.
 - In console/queue context the sub-request's client IP is `127.0.0.1` unless you set

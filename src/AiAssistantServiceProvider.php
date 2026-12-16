@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant;
 
 use Illuminate\Container\Container;
+use Illuminate\Contracts\Auth\Access\Gate;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Routing\Events\RouteMatched;
@@ -16,17 +17,26 @@ use MohamedFayez\AiAssistant\Chat\Orchestrator;
 use MohamedFayez\AiAssistant\Confirmation\ConfirmationManager;
 use MohamedFayez\AiAssistant\Confirmation\ConfirmationSigner;
 use MohamedFayez\AiAssistant\Confirmation\ConfirmationStore;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveAuthorizer;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveConfig;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveSuspensions;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveTargetLoader;
+use MohamedFayez\AiAssistant\Confirmation\SessionPasswordConfirmation;
 use MohamedFayez\AiAssistant\Console\DiscoverCommand;
 use MohamedFayez\AiAssistant\Console\KnowledgeCommand;
 use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
 use MohamedFayez\AiAssistant\Console\ReviewCommand;
 use MohamedFayez\AiAssistant\Console\TracesCommand;
 use MohamedFayez\AiAssistant\Console\UsageCommand;
+use MohamedFayez\AiAssistant\Contracts\Runtime\DestructiveTargetLabeler;
+use MohamedFayez\AiAssistant\Contracts\Runtime\PasswordConfirmationResolver;
 use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
+use MohamedFayez\AiAssistant\Discovery\Analyzers\DynamicCorroborationAnalyzer;
 use MohamedFayez\AiAssistant\Dynamic\Recording\RecordingGuard;
 use MohamedFayez\AiAssistant\Dynamic\Recording\TraceRecorder;
 use MohamedFayez\AiAssistant\Dynamic\TraceWriter;
 use MohamedFayez\AiAssistant\Execution\ArgumentValidator;
+use MohamedFayez\AiAssistant\Execution\DeleteSentinel;
 use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
 use MohamedFayez\AiAssistant\Execution\ExecutionScope;
 use MohamedFayez\AiAssistant\Execution\HttpDispatchStrategy;
@@ -51,6 +61,7 @@ use MohamedFayez\AiAssistant\Review\FileOverrideRepository;
 use MohamedFayez\AiAssistant\Review\FileVersionRepository;
 use MohamedFayez\AiAssistant\Review\ReviewJournal;
 use MohamedFayez\AiAssistant\Review\ReviewManager;
+use MohamedFayez\AiAssistant\Review\SoftDeleteProbe;
 use MohamedFayez\AiAssistant\Support\FileLock;
 use MohamedFayez\AiAssistant\Support\PackageVersion;
 use MohamedFayez\AiAssistant\Tenancy\DefaultTenantResolver;
@@ -84,7 +95,31 @@ final class AiAssistantServiceProvider extends ServiceProvider
             (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
             // Lazy: the cache is only resolved when a write tool is looked at with allow_writes on.
             static fn (): bool => $app->make(ConfirmationStore::class)->usable(),
+            (bool) $app['config']->get('ai-assistant.tools.allow_destructive', false),
+            (bool) $app['config']->get('ai-assistant.audit.enabled', true),
+            // Lazy: the Gate, the cache and the probe are only touched for a destructive tool with allow_destructive on.
+            static fn (): DestructiveAuthorizer => $app->make(DestructiveAuthorizer::class),
         ));
+
+        // The destructive tier (ADR 0015). Non-shared, collaborators and live config readers only.
+        $this->app->bind(DestructiveSuspensions::class, fn (Container $app): DestructiveSuspensions => new DestructiveSuspensions($app->make(ConfirmationStore::class)));
+
+        $this->app->bind(DestructiveAuthorizer::class, fn (Container $app): DestructiveAuthorizer => new DestructiveAuthorizer(
+            $app->make(Gate::class),
+            static fn (): DestructiveConfig => new DestructiveConfig((array) $app['config']->get('ai-assistant.destructive', [])),
+            static fn (): bool => (bool) $app['config']->get('ai-assistant.tools.allow_destructive', false) && (bool) $app['config']->get('ai-assistant.audit.enabled', true),
+            $app->make(DestructiveSuspensions::class),
+            new SoftDeleteProbe(base_path()),
+        ));
+
+        // The default password-confirmation resolver is Laravel's session; a host with token users binds its own.
+        $this->app->bindIf(PasswordConfirmationResolver::class, fn (Container $app): PasswordConfirmationResolver => new SessionPasswordConfirmation(
+            static fn (): DestructiveConfig => new DestructiveConfig((array) $app['config']->get('ai-assistant.destructive', [])),
+            $app,
+        ));
+
+        // A container singleton with instance state only: armed for the duration of one destructive dispatch, no listener otherwise.
+        $this->app->singleton(DeleteSentinel::class, fn (Container $app): DeleteSentinel => new DeleteSentinel(static fn () => $app->make(Dispatcher::class)));
 
         $this->app->bind(ConfirmationStore::class, fn (Container $app): ConfirmationStore => new ConfirmationStore(
             $app->make(CacheFactory::class),
@@ -109,6 +144,14 @@ final class AiAssistantServiceProvider extends ServiceProvider
             (string) $app['config']->get('app.url'),
             (string) $app['config']->get('auth.defaults.guard', 'web'),
             $claimSecret,
+            $app->make(DestructiveAuthorizer::class),
+            $app->make(PasswordConfirmationResolver::class),
+            new DestructiveTargetLoader(
+                $app->make(Router::class),
+                new RequestScope($app),
+                $app->bound(DestructiveTargetLabeler::class) ? $app->make(DestructiveTargetLabeler::class) : null,
+                (string) $app['config']->get('app.url'),
+            ),
         ));
 
         $this->app->bind(ReviewManager::class, function (Container $app): ReviewManager {
@@ -131,6 +174,11 @@ final class AiAssistantServiceProvider extends ServiceProvider
                 $key,
                 PackageVersion::get(),
                 base_path(),
+                (bool) $config->get('ai-assistant.audit.enabled', true),
+                (array) $config->get('ai-assistant.destructive', []),
+                // Display only (ai:review): the runtime checks Gate::has() itself on every call.
+                static fn (string $ability): bool => $app->make(Gate::class)->has($ability),
+                $app->make(DestructiveSuspensions::class),
             );
         });
 
@@ -148,6 +196,9 @@ final class AiAssistantServiceProvider extends ServiceProvider
             ),
             $claimSecret,
             static fn (): bool => (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
+            static fn (): bool => self::destructiveOn($app),
+            $app->make(DeleteSentinel::class),
+            static fn (): array => (array) $app['config']->get('ai-assistant.dynamic.ignore_write_tables', DynamicCorroborationAnalyzer::DEFAULT_IGNORE_WRITE_TABLES),
         ));
 
         $this->app->bind(AuditLogger::class, fn (Container $app): AuditLogger => new AuditLogger(
@@ -165,6 +216,7 @@ final class AiAssistantServiceProvider extends ServiceProvider
             (bool) $app['config']->get('ai-assistant.execution.enabled', true),
             $claimSecret,
             static fn (): bool => (bool) $app['config']->get('ai-assistant.tools.allow_writes', false),
+            static fn (): bool => self::destructiveOn($app),
         ));
 
         $this->app->bind(LlmProvider::class, function (Container $app): LlmProvider {
@@ -258,6 +310,14 @@ final class AiAssistantServiceProvider extends ServiceProvider
         // Holds only the container: the facade caches this instance, and everything
         // per-request (auth, config, provider, orchestrator) is resolved on each call.
         $this->app->bind(Assistant::class, fn (Container $app): Assistant => new Assistant($app));
+    }
+
+    /**
+     * `tools.allow_destructive` AND `audit.enabled`, read live (the tier needs its audit trail).
+     */
+    private static function destructiveOn(Container $app): bool
+    {
+        return (bool) $app['config']->get('ai-assistant.tools.allow_destructive', false) && (bool) $app['config']->get('ai-assistant.audit.enabled', true);
     }
 
     public function boot(): void

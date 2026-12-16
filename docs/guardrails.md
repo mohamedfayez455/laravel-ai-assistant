@@ -289,7 +289,9 @@ leaves the application.
 - **The rest** is filled by score, ties by manifest order. A tool document is its name (split on `_`,
   `-`, `.` and camelCase, counted twice), its description, its parameter names and descriptions, and
   `tools.ranking.keywords[slug]` (counted twice). **A write tool is offered only when it matches** the
-  conversation (or is in `always`); a zero-score read can fill an empty slot, a zero-score write cannot.
+  conversation (or is in `always`); a zero-score read can fill an empty slot, a zero-score write cannot. A **destructive** tool ([Deleting
+  records](destructive.md#4-when-the-model-is-offered-the-tool), 1.7) is stricter: it needs a positive score on the user's own messages **and** a delete word in them, is
+  never in `always`, is never fill, and is applied even when ranking is inactive; `tools.ranking.intent_terms` adds delete words.
   With nothing matching ("hi"), the fill is the first reads in manifest order.
 - **Arabic.** Matching is on the text a tool is described with. A host with English descriptions serves
   Arabic users with `keywords`, which are ranking-only terms in any language and are **never sent to the model**:

@@ -350,7 +350,7 @@ final class KnowledgeIndexTest extends KnowledgeTestCase
 
     public function test_a_held_lock_makes_the_run_fail_instead_of_corrupting(): void
     {
-        mkdir($this->index, 0755, true);
+        is_dir($this->index) || @mkdir($this->index, 0755, true) || is_dir($this->index) || throw new \RuntimeException('mkdir failed');
         $handle = fopen($this->index.'/.lock', 'c');
         flock($handle, LOCK_EX);
 

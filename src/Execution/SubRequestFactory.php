@@ -58,7 +58,7 @@ final class SubRequestFactory
     }
 
     /**
-     * The in-process sub-request of a confirmed WRITE: the bound method as the real method (never `_method`),
+     * The in-process sub-request of a confirmed WRITE (or, for a destructive tool, a body-less DELETE): the bound method as the real method (never `_method`),
      * a JSON body holding ONLY the tool's body parameters (so extra fields can never reach the host), the
      * confirmation id as `Idempotency-Key`. The CSRF token is added by the strategy, inside RequestScope.
      *
@@ -69,6 +69,24 @@ final class SubRequestFactory
     public function makeWrite(ToolDefinition $tool, array $args, AuthContext $ctx, ?Request $outer, string $appUrl, bool $forwardOuterHeaders, string $idempotencyKey): Request
     {
         $method = $tool->binding['method'];
+
+        // A deletion (ADR 0015 §5): the real DELETE method and NO body at all (no content type, empty content).
+        if ($tool->isDestructive()) {
+            if ($method !== 'DELETE') {
+                throw new InvalidArguments('This tool does not delete.');
+            }
+
+            $server = $this->server($outer, $ctx, $forwardOuterHeaders);
+            $server['HTTP_IDEMPOTENCY_KEY'] = $idempotencyKey;
+
+            $request = Request::create($this->origin($outer, $appUrl).'/'.$this->path($tool, $args), 'DELETE', [], [], [], $server, null);
+
+            // Symfony adds a form content type to a DELETE it creates; there is no body, so there is no content type either.
+            $request->headers->remove('Content-Type');
+            $request->server->remove('CONTENT_TYPE');
+
+            return $request;
+        }
 
         if (! in_array($method, ['POST', 'PUT', 'PATCH'], true)) {
             throw new InvalidArguments('This tool does not write.');

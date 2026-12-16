@@ -25,13 +25,14 @@ final class ConfirmationController
     public function show(Request $request, Assistant $assistant, string $confirmation): JsonResponse
     {
         return $this->guarded($request, static function (AuthContext $ctx) use ($assistant, $confirmation): JsonResponse {
-            $found = $assistant->confirmations()->find($confirmation, $ctx);
+            $manager = $assistant->confirmations();
+            $found = $manager->find($confirmation, $ctx);
 
             if ($found === null) {
                 throw new ConfirmationRefused(ConfirmationRefused::NOT_FOUND);
             }
 
-            return response()->json(['confirmation' => $found->toPublicArray()]);
+            return response()->json(['confirmation' => $found->toPublicArray($manager->passwordConfirmed($found, $ctx))]);
         });
     }
 
@@ -93,6 +94,7 @@ final class ConfirmationController
 
     private function refusal(ConfirmationRefused $e): JsonResponse
     {
-        return response()->json(['message' => $e->getMessage(), 'status' => $e->status], $e->httpStatus());
+        // `details` is empty for every refusal but the 423 of a destructive confirmation, so all other bodies are unchanged.
+        return response()->json(['message' => $e->getMessage(), 'status' => $e->status] + $e->details, $e->httpStatus());
     }
 }

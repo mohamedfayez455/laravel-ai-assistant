@@ -95,6 +95,15 @@ final class CodebaseIndex
         return $this->byFqcn[ltrim($fqcn, '\\')] ?? null;
     }
 
+    /**
+     * A class OR trait by name: the scan paths first, then (lazily) the host's Composer-mapped vendor files.
+     * Null for anything else, including the framework (`Illuminate\\`), which is never parsed.
+     */
+    public function resolve(string $fqcn): ?ParsedClass
+    {
+        return $this->lookup($fqcn);
+    }
+
     public function has(string $fqcn): bool
     {
         return isset($this->byFqcn[ltrim($fqcn, '\\')]);

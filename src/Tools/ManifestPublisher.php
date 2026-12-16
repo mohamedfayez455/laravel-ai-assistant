@@ -13,6 +13,7 @@ use MohamedFayez\AiAssistant\Review\Override;
 use MohamedFayez\AiAssistant\Review\OverrideMerger;
 use MohamedFayez\AiAssistant\Review\OverrideSet;
 use MohamedFayez\AiAssistant\Review\ReviewFinding;
+use MohamedFayez\AiAssistant\Review\SoftDeleteProbe;
 use MohamedFayez\AiAssistant\Review\SourcePrecedence;
 use MohamedFayez\AiAssistant\Review\WriteGate;
 
@@ -29,12 +30,15 @@ final class ManifestPublisher
 {
     /**
      * @param  array<string, mixed>  $config  The `ai-assistant.tools` config.
+     * @param  bool  $auditEnabled  `ai-assistant.audit.enabled`: destructive tools are published only while it is on (fail closed).
      */
     public function __construct(
         private Router $router,
         private array $config,
         private string $packageVersion,
         private ?string $hashKey = null,
+        private bool $auditEnabled = false,
+        private ?SoftDeleteProbe $probe = null,
     ) {}
 
     /**
@@ -63,6 +67,7 @@ final class ManifestPublisher
         $auto = (bool) ($this->config['auto_enable_reads'] ?? true);
         $allowForced = (bool) ($this->config['allow_forced_reads'] ?? true);
         $allowWrites = (bool) ($this->config['allow_writes'] ?? false);
+        $allowDestructive = (bool) ($this->config['allow_destructive'] ?? false);
         $descriptions = is_array($this->config['descriptions'] ?? null) ? $this->config['descriptions'] : [];
         $overrides ??= OverrideSet::empty();
 
@@ -141,6 +146,40 @@ final class ManifestPublisher
                 $findings[] = new ReviewFinding($slug, ReviewFinding::WRITE_REFUSED, 'write_signoff on an operation that is kind='.(is_string($kind) ? $kind : 'unknown').'; only kind=write can be signed off');
             }
 
+            // A destructive tool needs a developer sign-off and every lock of ADR 0015 §2; anything else keeps the 1.6 path below.
+            if ($ov->destructiveSignoff() !== null) {
+                if (($op['kind'] ?? null) === 'destructive') {
+                    if ($this->excluded($slug, $exclude)) {
+                        $skipped[] = ['slug' => $slug, 'reason' => 'excluded by tools.exclude'];
+
+                        continue;
+                    }
+
+                    if ($ov->enabled() === false) {
+                        $skipped[] = ['slug' => $slug, 'reason' => 'disabled by review override'];
+
+                        continue;
+                    }
+
+                    [$bound, $why] = $binder->bindDestructive($op);
+                    $decision = $merger->decideDestructive($op, $ov, $bound, $why, $this->hashKey !== null, $allowWrites, $allowDestructive, $this->auditEnabled, $this->probe ?? new SoftDeleteProbe);
+                    $findings = array_merge($findings, $decision['findings']);
+
+                    if ($decision['skip'] !== null) {
+                        $skipped[] = ['slug' => $slug, 'reason' => $decision['skip']];
+
+                        continue;
+                    }
+
+                    $candidates[] = ['op' => $op, 'bound' => $bound, 'ov' => $ov, 'forced' => false, 'destructive' => true];
+
+                    continue;
+                }
+
+                $kind = $op['kind'] ?? null;
+                $findings[] = new ReviewFinding($slug, ReviewFinding::DESTRUCTIVE_REFUSED, 'destructive_signoff on kind='.(is_string($kind) ? $kind : 'unknown'));
+            }
+
             // Hard gates 1 and 2 come first and nothing an override says can change them.
             if (($op['kind'] ?? null) !== 'read') {
                 $kind = $op['kind'] ?? null;
@@ -212,7 +251,8 @@ final class ManifestPublisher
             $ov = $c['ov'];
             $binding = $c['bound']['binding'];
             $configText = isset($descriptions[$slug]) && is_string($descriptions[$slug]) ? $descriptions[$slug] : null;
-            $write = ($c['write'] ?? false) === true;
+            $destructive = ($c['destructive'] ?? false) === true;
+            $write = ($c['write'] ?? false) === true || $destructive;
             $baseline = $write
                 ? trim((string) ($op['description'] ?? ''))
                 : trim(trim((string) ($op['description'] ?? '')).' Read-only. Returns JSON from GET '.$binding['uri'].'.');
@@ -223,7 +263,10 @@ final class ManifestPublisher
 
             $description = $precedence->description($baseline, $configText, $ov);
 
-            if ($write) {
+            if ($destructive) {
+                $model = explode('\\', (string) $binding['soft_delete']['model']);
+                $description = trim($description.' '.ToolDefinition::DESTRUCTIVE_MARKER.' proposes DELETE '.$binding['uri'].'; the '.end($model).' is archived (soft-deleted) and can be restored by an administrator. Runs only after the user confirms with their password. Call it only when the user explicitly asked to delete this record.');
+            } elseif ($write) {
                 $description = trim($description.' Changes data: proposes '.$binding['method'].' '.$binding['uri'].'; runs only after the user confirms.');
             }
 
@@ -233,8 +276,8 @@ final class ManifestPublisher
                 $description,
                 $precedence->schema($c['bound']['built']['schema'], $ov),
                 $binding,
-                $this->reviewBlock($ov, $c['forced'], $write, $write ? $this->writeTests($op) : false),
-                $write ? 'write' : 'read',
+                $this->reviewBlock($ov, $c['forced'], $write && ! $destructive, $write ? $this->writeTests($op) : false, $destructive),
+                $destructive ? 'destructive' : ($write ? 'write' : 'read'),
                 $write,
             );
         }
@@ -259,7 +302,7 @@ final class ManifestPublisher
      *
      * @return ?array<string, mixed>
      */
-    private function reviewBlock(?Override $fresh, bool $forced, bool $write = false, bool $tests = false): ?array
+    private function reviewBlock(?Override $fresh, bool $forced, bool $write = false, bool $tests = false, bool $destructive = false): ?array
     {
         if ($fresh === null) {
             return null;
@@ -285,6 +328,16 @@ final class ManifestPublisher
                 'reason' => trim((string) $signoff['reason']),
                 'evidence_digest' => (string) $signoff['evidence_digest'],
                 'tests' => $tests,
+            ];
+        }
+
+        if ($destructive) {
+            $signoff = (array) $fresh->destructiveSignoff();
+            $review['destructive_signoff'] = [
+                'reason' => trim((string) $signoff['reason']),
+                'evidence_digest' => (string) $signoff['evidence_digest'],
+                'tests' => $tests,
+                'model' => (string) $signoff['model'],
             ];
         }
 

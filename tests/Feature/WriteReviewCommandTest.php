@@ -165,7 +165,7 @@ final class WriteReviewCommandTest extends WriteGatewayTestCase
     {
         return [
             'no authorization' => ['shop_write.feedback', null, 'No strong in-code authorization'],
-            'destructive' => ['order.delete', null, 'kind=destructive'],
+            'destructive' => ['order.delete', null, 'destructive operations need --destructive and --reason'],
             'unknown' => [self::UPDATE, static fn (array $op): array => ['kind' => 'unknown'] + $op, 'kind=unknown'],
             'conflicted' => [self::UPDATE, static fn (array $op): array => ['has_conflict' => true] + $op, 'unresolved discovery conflict'],
             'cross owner unchecked' => [self::UPDATE, static function (array $op): array {

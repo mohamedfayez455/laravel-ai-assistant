@@ -6,6 +6,8 @@ namespace MohamedFayez\AiAssistant\Review;
 
 use Illuminate\Routing\Router;
 use MohamedFayez\AiAssistant\Audit\AuditLogger;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveConfig;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveSuspensions;
 use MohamedFayez\AiAssistant\Contracts\Review\OverrideRepository;
 use MohamedFayez\AiAssistant\Contracts\Review\VersionRepository;
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
@@ -29,6 +31,10 @@ final class ReviewManager
 {
     /**
      * @param  array<string, mixed>  $toolsConfig  The `ai-assistant.tools` config.
+     * @param  bool  $auditEnabled  `ai-assistant.audit.enabled`. Destructive tools need it (fail closed: default false).
+     * @param  array<string, mixed>  $destructiveConfig  The `ai-assistant.destructive` config.
+     * @param  ?\Closure(string): bool  $abilityDefined  Does the Gate know this ability? (display only: the runtime checks it again.)
+     * @param  ?DestructiveSuspensions  $suspensions  The runtime suspension markers (ADR 0015 §5): read by list and rollback, cleared by a new sign-off.
      */
     public function __construct(
         private OverrideRepository $overrides,
@@ -43,6 +49,10 @@ final class ReviewManager
         private ?string $key,
         private string $packageVersion,
         private string $basePath,
+        private bool $auditEnabled = false,
+        private array $destructiveConfig = [],
+        private ?\Closure $abilityDefined = null,
+        private ?DestructiveSuspensions $suspensions = null,
     ) {}
 
     /**
@@ -91,7 +101,9 @@ final class ReviewManager
         $items = [];
         $seen = [];
         $gate = new WriteGate;
+        $destructiveGate = new DestructiveGate;
         $writesWanted = $this->allowWrites() || in_array('write', $statuses, true);
+        $destructiveWanted = ($this->allowWrites() && $this->allowDestructive()) || in_array('destructive', $statuses, true);
 
         foreach ($this->operations($report) as $slug => $op) {
             $seen[$slug] = true;
@@ -101,10 +113,11 @@ final class ReviewManager
             $diff = [];
             $dropped = [];
             $signedWrite = $ov !== null && $ov->writeSignoff() !== null && ($op['kind'] ?? null) === 'write';
+            $signedDestructive = $ov !== null && $ov->destructiveSignoff() !== null && ($op['kind'] ?? null) === 'destructive';
 
             if ($ov !== null && ! $ov->isEmpty()) {
-                [$bound, $why] = $signedWrite ? $writeBinder->bindWrite($op) : $binder->bind($op);
-                [$status, $detail] = $signedWrite ? $merger->writeStatus($op, $bound, $why, $ov) : $merger->status($op, $bound, $why, $ov);
+                [$bound, $why] = $signedWrite ? $writeBinder->bindWrite($op) : ($signedDestructive ? $binder->bindDestructive($op) : $binder->bind($op));
+                [$status, $detail] = $signedWrite ? $merger->writeStatus($op, $bound, $why, $ov) : ($signedDestructive ? $merger->destructiveStatus($op, $bound, $why, $ov) : $merger->status($op, $bound, $why, $ov));
 
                 if ($ov->fingerprint() !== null && $bound !== null) {
                     $current_fp = $fingerprints->of($bound);
@@ -130,6 +143,12 @@ final class ReviewManager
                 ];
             }
 
+            $destructive = [];
+
+            if (($op['kind'] ?? null) === 'destructive' && ($destructiveWanted || $signedDestructive)) {
+                $destructive = $this->destructiveSummary($op, $signedDestructive, $destructiveGate, $binder);
+            }
+
             $items[] = new ReviewItem(
                 $slug,
                 is_string($op['kind'] ?? null) ? $op['kind'] : null,
@@ -149,6 +168,7 @@ final class ReviewManager
                 array_values(array_map('strval', (array) ($op['eligibility']['read_reasons'] ?? []))),
                 $this->evidenceSummary($op),
                 $write,
+                $destructive,
             );
         }
 
@@ -293,7 +313,7 @@ final class ReviewManager
             $fingerprints = new OperationFingerprint;
             $digests = new EvidenceDigest;
             $verified = (new RollbackVerifier(new OperationBinder($this->router), $digests, new OverrideMerger($fingerprints, $digests), $fingerprints))
-                ->verify($target, $report, $this->key !== null, $this->allowForced(), $this->overrides->load(), $this->toolsConfig);
+                ->verify($target, $report, $this->key !== null, $this->allowForced(), $this->overrides->load(), $this->toolsConfig, $this->auditEnabled, new SoftDeleteProbe($this->basePath), $this->suspensions !== null ? fn (string $slug): bool => $this->suspensions->isSuspended($slug) : null);
 
             if ($verified['dropped'] !== [] && ! $allowDrops) {
                 $lines = array_map(static fn (array $d): string => '  '.$d['slug'].': '.$d['reason'], $verified['dropped']);
@@ -317,11 +337,24 @@ final class ReviewManager
     /**
      * @throws ReviewRefused|InvalidOverrides
      */
-    public function enable(string $slug, ReviewActor $by, ?string $note = null, ?string $reason = null): Override
+    public function enable(string $slug, ReviewActor $by, ?string $note = null, ?string $reason = null, bool $destructive = false): Override
     {
-        // Anything that is not a read is a write sign-off (or a refusal naming the gate), never a plain enable.
+        // Anything that is not a read is a write or destructive sign-off (or a refusal naming the gate), never a plain enable.
         [$report] = $this->loadReport(null);
         $candidate = $this->operations($report)[$slug] ?? null;
+        $kind = $candidate['kind'] ?? null;
+
+        if ($destructive && $candidate !== null && $kind !== 'destructive') {
+            throw new ReviewRefused('"'.$slug.'" is not a destructive operation (kind='.(is_string($kind) ? $kind : 'unknown').'): --destructive only applies to kind=destructive.');
+        }
+
+        if ($candidate !== null && $kind === 'destructive') {
+            if (! $destructive || $reason === null || trim($reason) === '') {
+                throw new ReviewRefused('destructive operations need --destructive and --reason');
+            }
+
+            return $this->signOffDestructive($slug, $reason, $by, $note);
+        }
 
         if ($candidate !== null && ($candidate['kind'] ?? null) !== 'read') {
             if ($reason === null || trim($reason) === '') {
@@ -395,6 +428,106 @@ final class ReviewManager
     }
 
     /**
+     * The developer sign-off that lets a kind = destructive operation be published (ADR 0015 §2.C). Pinned to the bound
+     * DELETE route, the destructive evidence digest (write evidence plus the soft-delete proof) and the model; it replaces
+     * the tests box and nothing else.
+     *
+     * @throws ReviewRefused|InvalidOverrides
+     */
+    public function signOffDestructive(string $slug, string $reason, ReviewActor $by, ?string $note = null): Override
+    {
+        $reason = trim($reason);
+
+        $signed = $this->mutate('destructive_signoff', $slug, $by, $reason, $note, function (OverrideSet $set) use ($slug, $reason, $by, $note): OverrideSet {
+            if (mb_strlen($reason) < 20 || mb_strlen($reason) > 500 || preg_match('/[\x00-\x1F\x7F]/', $reason) === 1) {
+                throw new ReviewRefused('A destructive sign-off needs a reason of 20-500 characters without control characters (--reason).');
+            }
+
+            if (! $this->allowWrites()) {
+                throw new ReviewRefused('tools.allow_writes is false: destructive operations cannot be signed off. Set AI_ASSISTANT_ALLOW_WRITES=true first.');
+            }
+
+            if (! $this->allowDestructive()) {
+                throw new ReviewRefused('tools.allow_destructive is false: destructive operations cannot be signed off. Set AI_ASSISTANT_ALLOW_DESTRUCTIVE=true first.');
+            }
+
+            if ($this->key === null) {
+                throw new ReviewRefused('A destructive sign-off needs a signed manifest: app.key is empty.');
+            }
+
+            if (! $this->auditEnabled) {
+                throw new ReviewRefused('destructive tools require audit.enabled');
+            }
+
+            [$op, $bound, $fp, $why] = $this->contextDestructive($slug);
+
+            if (($refusal = (new DestructiveGate)->refusal($op)) !== null) {
+                throw new ReviewRefused('"'.$slug.'": '.$refusal.'.');
+            }
+
+            if (($probe = (new SoftDeleteProbe($this->basePath))->refusal((string) $op['soft_delete']['model'])) !== null) {
+                throw new ReviewRefused('"'.$slug.'": '.$probe.'.');
+            }
+
+            if ($bound === null || $fp === null) {
+                throw new ReviewRefused('"'.$slug.'" cannot be bound to a live destructive route ('.$why.'), so there is nothing to sign off.');
+            }
+
+            $digest = (new EvidenceDigest)->ofDestructive($op);
+            $ov = $this->pinnable($set->get($slug) ?? new Override($slug), $fp);
+
+            if ($ov->destructiveSignoff() !== null && $ov->destructiveSignoff()['evidence_digest'] !== $digest) {
+                throw new ReviewRefused('The destructive sign-off for "'.$slug.'" is stale. Review it with `ai:review accept '.$slug.'` first.');
+            }
+
+            return $set->with($ov->withEnabled(null)->withForce(null)->withWriteSignoff(null)
+                ->withDestructiveSignoff(['reason' => $reason, 'evidence_digest' => $digest, 'model' => (string) $op['soft_delete']['model']])
+                ->withFingerprint($fp)
+                ->withReview($by->label, $this->now(), $note));
+        });
+
+        // A new sign-off is the only thing that lifts a runtime suspension (the sentinel saw a hard delete).
+        $this->suspensions?->clear($slug);
+
+        return $signed;
+    }
+
+    /**
+     * Everything the developer should see before signing a destructive operation off (ADR 0015 §2.C): the model and
+     * trait chain, the delete site, cascades and binding notes, the tests box, the ability and the probe.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ReviewRefused
+     */
+    public function destructiveBriefing(string $slug): array
+    {
+        [$op, $bound, $fp, $why] = $this->contextDestructive($slug);
+        $soft = is_array($op['soft_delete'] ?? null) ? $op['soft_delete'] : [];
+        $model = is_string($soft['model'] ?? null) ? $soft['model'] : null;
+        $ability = (new DestructiveConfig($this->destructiveConfig))->ability();
+
+        return [
+            'slug' => $slug,
+            'kind' => $op['kind'] ?? null,
+            'refusal' => (new DestructiveGate)->refusal($op),
+            'model' => $model,
+            'param' => $soft['param'] ?? null,
+            'trait_chain' => array_values(array_map('strval', (array) ($soft['trait_chain'] ?? []))),
+            'site' => is_array($soft['site'] ?? null) ? $soft['site'] : null,
+            'cascades' => array_values(array_map('strval', (array) ($soft['cascades'] ?? []))),
+            'binding_notes' => array_values(array_map('strval', (array) ($soft['binding_notes'] ?? []))),
+            'unverified' => array_values(array_map('strval', (array) ($soft['unverified'] ?? []))),
+            'tests' => (new DestructiveGate)->testsSatisfied($op),
+            'ability' => $ability,
+            'ability_defined' => $this->abilityDefined !== null && (bool) ($this->abilityDefined)($ability),
+            'probe' => $model !== null ? (new SoftDeleteProbe($this->basePath))->refusal($model) : 'soft-delete probe: the report names no model',
+            'binding' => $bound !== null ? ['method' => (string) $bound['binding']['method'], 'uri' => (string) $bound['binding']['uri']] : null,
+            'bind_reason' => $fp === null ? $why : null,
+        ];
+    }
+
+    /**
      * @throws ReviewRefused|InvalidOverrides
      */
     public function disable(string $slug, ReviewActor $by, ?string $note = null): Override
@@ -406,6 +539,12 @@ final class ReviewManager
             // and would only leave an ineffective override behind.
             if ($existing->writeSignoff() !== null) {
                 $ov = $existing->withWriteSignoff(null)->withForce(null)->withEnabled(null);
+
+                return $ov->isEmpty() ? $set->without($slug) : $set->with($ov->withReview($by->label, $this->now(), $note));
+            }
+
+            if ($existing->destructiveSignoff() !== null) {
+                $ov = $existing->withDestructiveSignoff(null)->withForce(null)->withEnabled(null);
 
                 return $ov->isEmpty() ? $set->without($slug) : $set->with($ov->withReview($by->label, $this->now(), $note));
             }
@@ -543,9 +682,29 @@ final class ReviewManager
             }
 
             $write = $ov->writeSignoff() !== null;
-            [$op, $bound, $fp, $why] = $write ? $this->contextWrite($slug) : $this->context($slug);
+            $destructive = $ov->destructiveSignoff() !== null;
+            [$op, $bound, $fp, $why] = $destructive ? $this->contextDestructive($slug) : ($write ? $this->contextWrite($slug) : $this->context($slug));
 
-            if ($write) {
+            if ($destructive) {
+                if (($refusal = (new DestructiveGate)->refusal($op)) !== null) {
+                    throw new ReviewRefused('"'.$slug.'": '.$refusal.'; a destructive sign-off cannot be accepted.');
+                }
+
+                if (($probe = (new SoftDeleteProbe($this->basePath))->refusal((string) $op['soft_delete']['model'])) !== null) {
+                    throw new ReviewRefused('"'.$slug.'": '.$probe.'; a destructive sign-off cannot be accepted.');
+                }
+
+                if ($bound === null || $fp === null) {
+                    throw new ReviewRefused('"'.$slug.'" cannot be bound to a live destructive route ('.$why.'), so there is nothing to pin the sign-off to.');
+                }
+
+                // A sign-off belongs to ONE operation: a re-keyed (moved) override must not carry it over.
+                $pinned = $ov->fingerprint();
+
+                if ($pinned === null || ($pinned['action'] ?? null) !== ($fp['action'] ?? null)) {
+                    throw new ReviewRefused('"'.$slug.'": the destructive sign-off was given for another operation and cannot be carried over by accept. Reset the override and sign this deletion off again (ai:review enable --destructive).');
+                }
+            } elseif ($write) {
                 if (($refusal = (new WriteGate)->refusal($op)) !== null) {
                     throw new ReviewRefused('"'.$slug.'": '.$refusal.'; a write sign-off cannot be accepted.');
                 }
@@ -571,6 +730,10 @@ final class ReviewManager
 
             if ($write) {
                 $ov = $ov->withWriteSignoff(['reason' => $ov->writeSignoff()['reason'], 'evidence_digest' => (new EvidenceDigest)->ofWrite($op)]);
+            }
+
+            if ($destructive) {
+                $ov = $ov->withDestructiveSignoff(['reason' => $ov->destructiveSignoff()['reason'], 'evidence_digest' => (new EvidenceDigest)->ofDestructive($op), 'model' => (string) $op['soft_delete']['model']]);
             }
 
             if ($ov->forceEnable() !== null) {
@@ -632,8 +795,18 @@ final class ReviewManager
             }
 
             // A write sign-off is for ONE operation, reviewed against ITS route: it never moves.
-            return $set->without($from)->with((new Override($to, $ov->toArray()))->withWriteSignoff(null));
+            return $set->without($from)->with((new Override($to, $ov->toArray()))->withWriteSignoff(null)->withDestructiveSignoff(null));
         }, $from);
+    }
+
+    /**
+     * Whether the override of $slug carries a destructive sign-off (what `move` would drop).
+     */
+    public function hasDestructiveSignoff(string $slug): bool
+    {
+        $ov = $this->overrides->load()->get($slug);
+
+        return $ov !== null && $ov->destructiveSignoff() !== null;
     }
 
     /**
@@ -725,7 +898,7 @@ final class ReviewManager
         [$report, $path, $sha] = $this->loadReport($reportPath);
 
         try {
-            $manifest = (new ManifestPublisher($this->router, $this->toolsConfig, $this->packageVersion, $this->key))
+            $manifest = (new ManifestPublisher($this->router, $this->toolsConfig, $this->packageVersion, $this->key, $this->auditEnabled, new SoftDeleteProbe($this->basePath)))
                 ->publish($report, $path, $sha, $this->now(), $set);
         } catch (\InvalidArgumentException $e) {
             throw new ReviewRefused($e->getMessage());
@@ -974,6 +1147,58 @@ final class ReviewManager
     }
 
     /**
+     * Like context(), bound as a DESTRUCTIVE operation.
+     *
+     * @return array{0: array<string, mixed>, 1: ?array<string, mixed>, 2: ?array<string, mixed>, 3: ?string} [op, bound, fingerprint, bindReason]
+     *
+     * @throws ReviewRefused
+     */
+    private function contextDestructive(string $slug): array
+    {
+        [$report] = $this->loadReport(null);
+        $op = $this->operations($report)[$slug] ?? null;
+
+        if ($op === null) {
+            throw new ReviewRefused('Unknown operation "'.$slug.'" (not in the discovery report).');
+        }
+
+        [$bound, $why] = (new OperationBinder($this->router))->bindDestructive($op);
+
+        return [$op, $bound, $bound !== null ? (new OperationFingerprint)->of($bound) : null, $why];
+    }
+
+    /**
+     * The `ai:review list --status=destructive` view of one destructive operation: signed_off, candidate (every gate
+     * passes and the route binds, no sign-off yet) or ineligible (with the failing gate, verdict or binding reason).
+     *
+     * @param  array<string, mixed>  $op
+     * @return array<string, mixed>
+     */
+    private function destructiveSummary(array $op, bool $signed, DestructiveGate $gate, OperationBinder $binder): array
+    {
+        $refusal = $gate->refusal($op);
+        [$bound, $why] = $binder->bindDestructive($op);
+        $soft = is_array($op['soft_delete'] ?? null) ? $op['soft_delete'] : [];
+        $model = is_string($soft['model'] ?? null) ? $soft['model'] : null;
+        $probe = $refusal === null && $model !== null ? (new SoftDeleteProbe($this->basePath))->refusal($model) : null;
+
+        // The probe is a lock like the others: a model that does not soft-delete at runtime is not a candidate.
+        $blocker = $refusal ?? $probe ?? ($bound === null ? (string) $why : null);
+
+        $suspended = $signed && $this->suspensions !== null && $this->suspensions->isSuspended((string) ($op['slug'] ?? ''));
+
+        return [
+            'state' => $suspended ? 'suspended' : ($signed ? 'signed_off' : ($blocker === null ? 'candidate' : 'ineligible')),
+            'refusal' => $blocker,
+            'verdict' => is_string($soft['verdict'] ?? null) ? $soft['verdict'] : null,
+            'model' => $model,
+            'tests' => $gate->testsSatisfied($op),
+            'reasons' => array_values(array_map('strval', array_filter((array) ($op['eligibility']['write_reasons'] ?? []), 'is_scalar'))),
+            'binding' => $bound === null ? null : ['method' => (string) $bound['binding']['method'], 'uri' => (string) $bound['binding']['uri'], 'middleware' => $bound['authz_middleware']],
+        ];
+    }
+
+    /**
      * Method, URI and body fields of the live write route, for the review display.
      *
      * @param  array<string, mixed>  $op
@@ -1042,7 +1267,7 @@ final class ReviewManager
         $y = $b !== null ? $b->toArray() : [];
         $out = [];
 
-        foreach (['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff', 'fingerprint'] as $field) {
+        foreach (['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff', 'destructive_signoff', 'fingerprint'] as $field) {
             if (Canonical::json($x[$field] ?? null) !== Canonical::json($y[$field] ?? null)) {
                 $out[$field] = [$this->brief($field, $x[$field] ?? null), $this->brief($field, $y[$field] ?? null)];
             }
@@ -1064,7 +1289,7 @@ final class ReviewManager
             return 'pinned';
         }
 
-        if ($field === 'force_enable' || $field === 'write_signoff') {
+        if ($field === 'force_enable' || $field === 'write_signoff' || $field === 'destructive_signoff') {
             $value = (string) $value['reason'];
         } elseif (is_bool($value)) {
             $value = $value ? 'true' : 'false';
@@ -1118,6 +1343,11 @@ final class ReviewManager
     private function allowWrites(): bool
     {
         return (bool) ($this->toolsConfig['allow_writes'] ?? false);
+    }
+
+    private function allowDestructive(): bool
+    {
+        return (bool) ($this->toolsConfig['allow_destructive'] ?? false);
     }
 
     private function allowForced(): bool

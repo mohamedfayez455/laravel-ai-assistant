@@ -73,6 +73,23 @@ input-estimate formula, the exact ranking scores (the ranking *rules* are stable
 change), and the `ai_assistant.guardrails:` operator log wording. Making a guardrail stricter is a security fix, not
 a breaking change. See [Guardrails](guardrails.md).
 
+Since `1.7.0` the stable contract also covers **deleting records**: the config keys `tools.allow_destructive`,
+`destructive.*` and `tools.ranking.intent_terms` with their meaning and the env names `AI_ASSISTANT_ALLOW_DESTRUCTIVE`,
+`AI_ASSISTANT_DESTRUCTIVE_ABILITY` and `AI_ASSISTANT_DESTRUCTIVE_PASSWORD_TIMEOUT`; the additive manifest fields of a
+destructive tool (`kind: "destructive"`, `binding.soft_delete`, `review.destructive_signoff`; `schema_version` stays `1`);
+the additive `destructive_signoff` key of `overrides.json`; `ai:review enable --destructive` and `--status=destructive` (and
+the `suspended` state); the discovery report's `meta.schema_version` **`1.2`** with the `operations[].soft_delete` block;
+the confirmation statuses `destructive_disabled`, `destructive_forbidden`, `password_confirmation_unavailable`,
+`password_confirmation_required` (HTTP 423 with `confirmation_id`, `password_timeout`, `password_confirm_url`) and
+`too_many_destructive`; the destructive keys of the public confirmation shape (`kind`, `requires_password_confirmation`,
+`password_confirmed`, `target`) and the `target` field; `Contracts\Runtime\PasswordConfirmationResolver`,
+`Contracts\Runtime\DestructiveTargetLabeler` and `Confirmation\DestructiveIntent`; and the `destructive_blocked` log line and
+`Audit\Events\DestructiveBlocked` event. **Not stable:** the destructive **confirmation record format** (`v: 2`, encrypted;
+pending confirmations then report `not_found`), the suspension cache key, the `DeleteSentinel` and `DestructiveTargetLoader`
+internals, the exact delete-intent word list (the rule is stable) and the audit log fields beyond those documented. Making a
+destructive check stricter (a verdict that was `soft` becoming `unknown`) is a security fix, not a breaking change. See
+[Deleting records](destructive.md).
+
 | Change | Bump | Example |
 | --- | --- | --- |
 | Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |

@@ -7,7 +7,7 @@
 | PHP | 8.0, 8.1, 8.2, 8.3, 8.4, 8.5 |
 | Laravel | 8, 9, 10, 11, 12, 13 |
 | `nikic/php-parser` | ^4.15 or ^5.0 |
-| PHP extensions | `tokenizer`, `json`, `mbstring`; `openssl` with `aes-256-gcm` for [write operations](writes.md#8-storage) (only when `tools.allow_writes` is on) |
+| PHP extensions | `tokenizer`, `json`, `mbstring`; `openssl` with `aes-256-gcm` for [write operations](writes.md#8-storage) and [deletions](destructive.md) (only when `tools.allow_writes` is on) |
 | Cache store | a shared store that is not `null` (and, outside tests, not `array`) for the [guardrail](guardrails.md#5-the-counter-store) counters of chat; none is needed with `AI_ASSISTANT_GUARDRAILS=false` |
 | Database | none — the package stores nothing in a database |
 
@@ -28,7 +28,18 @@ Full suite, real dependency resolution per combination (Testbench):
 | 8.5 | 12.75 | 5.10 | 12.5 | ✅ |
 | 8.5 | 13.45 | 5.10 | 12.5 | ✅ |
 
-Re-verified for 1.6.1 (all 1547 tests green):
+Re-verified for 1.7.0 (all 1754 tests green):
+
+| PHP | Laravel | php-parser | PHPUnit | Result |
+| --- | --- | --- | --- | --- |
+| 8.3 | 8.83 | 5.10 | 9.6 | ✅ |
+| 8.3 | 9.52 | 4.19 | 9.6 | ✅ |
+| 8.3 | 10.50 | 5.10 | 10.5 | ✅ |
+| 8.3 | 11.57 | 5.10 | 12.5 | ✅ |
+| 8.3 | 12.77 | 5.10 | 12.5 | ✅ |
+| 8.3 | 13.46 | 5.10 | 12.5 | ✅ |
+
+Earlier re-verification, for 1.6.1 (all 1547 tests green):
 
 | PHP | Laravel | php-parser | PHPUnit | Result |
 | --- | --- | --- | --- | --- |

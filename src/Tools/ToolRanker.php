@@ -35,6 +35,21 @@ final class ToolRanker
     /** @var array<string, list<string>> */
     private array $keywords = [];
 
+    /** @var array<string, true> tokenized (kb-tok-1) words that express "delete this" */
+    private array $intent = [];
+
+    /**
+     * English and Arabic words that express an intent to delete. "cancel" is deliberately absent: it usually means
+     * "stop an order or subscription", not "delete a record"; a host whose DELETE route is a cancellation adds it with
+     * `tools.ranking.intent_terms`.
+     */
+    private const INTENT_TERMS = [
+        'delete', 'deleted', 'deleting', 'deletes', 'remove', 'removed', 'removing', 'removes', 'erase', 'erased', 'erasing',
+        'archive', 'archived', 'archiving', 'trash', 'trashed', 'discard', 'discarded', 'destroy', 'destroyed', 'wipe',
+        'حذف', 'احذف', 'احذفي', 'احذفه', 'احذفها', 'امسح', 'امسحي', 'امسحه', 'امسحها', 'مسح', 'ازالة', 'إزالة', 'ازل', 'أزل',
+        'ارشف', 'أرشف', 'ارشفة', 'أرشفة', 'شيل', 'شيلي', 'شيله', 'شيلها',
+    ];
+
     /**
      * @param  array<string, mixed>  $config  `ai-assistant.tools.ranking` (missing or invalid keys use the defaults)
      */
@@ -42,6 +57,20 @@ final class ToolRanker
     {
         $this->maxTools = self::count($config['max_tools'] ?? null, self::DEFAULT_MAX_TOOLS, 0);
         $this->contextMessages = self::count($config['context_messages'] ?? null, self::DEFAULT_CONTEXT_MESSAGES, 1);
+
+        $tokenizer = new Tokenizer;
+        $extra = [];
+        foreach (is_array($config['intent_terms'] ?? null) ? $config['intent_terms'] : [] as $term) {
+            if (is_string($term) && $term !== '') {
+                $extra[] = $term;
+            }
+        }
+
+        foreach ([...self::INTENT_TERMS, ...$extra] as $term) {
+            foreach ($tokenizer->tokenize($term) as $token) {
+                $this->intent[$token] = true;
+            }
+        }
 
         foreach (is_array($config['always'] ?? null) ? $config['always'] : [] as $slug) {
             if (is_string($slug) && $slug !== '') {
@@ -59,6 +88,43 @@ final class ToolRanker
 
             $this->keywords[(string) $slug] = $list;
         }
+    }
+
+    /**
+     * ADR 0015 §3: a destructive tool is offered only when the USER's own messages match it (BM25 score above zero over the
+     * `context_messages` window, with `tools.ranking.keywords`) AND contain a delete-intent word (see INTENT_TERMS); it is
+     * scored on its name, slug, keywords and description without the package's own DESTRUCTIVE text. This holds whether ranking is active or not, ignores
+     * `ranking.always` and the transcript's used-tool names, and is never zero-score fill. A tool result or a knowledge
+     * excerpt travels in a tool-result block, not in user text, so it cannot make one appear; "hi" never does.
+     * Every other tool passes through unchanged (and with no destructive tool the input is returned as it is).
+     *
+     * @param  list<ToolDefinition|BuiltinTool>  $tools
+     * @param  list<Message>  $messages  the incoming transcript
+     * @return list<ToolDefinition|BuiltinTool>
+     */
+    public function matching(array $tools, array $messages): array
+    {
+        $tools = array_values($tools);
+        $destructive = false;
+
+        foreach ($tools as $tool) {
+            $destructive = $destructive || ($tool instanceof ToolDefinition && $tool->isDestructive());
+        }
+
+        if (! $destructive) {
+            return $tools;
+        }
+
+        $scores = $this->scores($tools, $this->query($messages));
+        $kept = [];
+
+        foreach ($tools as $i => $tool) {
+            if (! ($tool instanceof ToolDefinition && $tool->isDestructive()) || $scores[$i] > 0.0) {
+                $kept[] = $tool;
+            }
+        }
+
+        return $kept;
     }
 
     /**
@@ -97,14 +163,17 @@ final class ToolRanker
             }
         }
 
+        // A destructive tool never gets in through a past call or the always list (only through a match, below).
+        $plain = static fn (int $i): bool => ! ($all[$i] instanceof ToolDefinition && $all[$i]->isDestructive());
+
         foreach (array_reverse($this->usedNames($messages)) as $name) {
-            if (isset($byName[$name])) {
+            if (isset($byName[$name]) && $plain($byName[$name])) {
                 $take($byName[$name]);
             }
         }
 
         foreach ($this->always as $slug) {
-            if (isset($bySlug[$slug])) {
+            if (isset($bySlug[$slug]) && $plain($bySlug[$slug])) {
                 $take($bySlug[$slug]);
             }
         }
@@ -115,7 +184,7 @@ final class ToolRanker
             $scores = $this->scores($all, $this->query($messages));
             $rest = [];
             foreach ($all as $i => $tool) {
-                // A write is offered only when it matches (or is in the always list above).
+                // A write is offered only when it matches (or is in the always list above); a destructive tool only when it matches.
                 if (! isset($selected[$i]) && ($scores[$i] > 0.0 || ! ($tool instanceof ToolDefinition && $tool->isWrite()))) {
                     $rest[] = $i;
                 }
@@ -235,8 +304,15 @@ final class ToolRanker
         $n = count($all);
         $avgdl = $lengthSum > 0 ? $lengthSum / $n : 1.0;
 
+        $intent = array_intersect_key($this->intent, $query) !== [];
+
         foreach ($docs as $i => [$tf, $length]) {
             $score = 0.0;
+
+            // A destructive tool needs a delete-intent word in the user's own text, whatever else matches.
+            if (! $intent && $all[$i] instanceof ToolDefinition && $all[$i]->isDestructive()) {
+                continue;
+            }
 
             foreach ($query as $term => $weight) {
                 if (! isset($tf[$term])) {
@@ -268,6 +344,20 @@ final class ToolRanker
         };
 
         $add($tokenizer->tokenize(self::split($tool->name)), 2);
+
+        if ($tool instanceof ToolDefinition && $tool->isDestructive()) {
+            // Name, slug, keywords and the host's own description only: not the package's DESTRUCTIVE text, not parameters.
+            $add($tokenizer->tokenize(self::split($tool->slug)), 1);
+            $marker = strpos($tool->description, ToolDefinition::DESTRUCTIVE_MARKER);
+            $add($tokenizer->tokenize($marker === false ? $tool->description : substr($tool->description, 0, $marker)), 1);
+
+            foreach ($this->keywords[$tool->slug] ?? [] as $keyword) {
+                $add($tokenizer->tokenize($keyword), 2);
+            }
+
+            return $tf;
+        }
+
         $add($tokenizer->tokenize($tool->description), 1);
 
         $properties = $tool->inputSchema['properties'] ?? [];

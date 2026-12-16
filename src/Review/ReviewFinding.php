@@ -27,8 +27,10 @@ final class ReviewFinding
 
     public const WRITE_REFUSED = 'write_refused';
 
+    public const DESTRUCTIVE_REFUSED = 'destructive_refused';
+
     /** Statuses that make `ai:publish-tools --strict` fail. */
-    public const STRICT = [self::STALE, self::UNPINNED, self::ORPHANED, self::INEFFECTIVE_KIND, self::WRITE_REFUSED];
+    public const STRICT = [self::STALE, self::UNPINNED, self::ORPHANED, self::INEFFECTIVE_KIND, self::WRITE_REFUSED, self::DESTRUCTIVE_REFUSED];
 
     public function __construct(public string $slug, public string $status, public string $detail) {}
 

@@ -49,6 +49,17 @@ final class ConfirmationRefused extends \RuntimeException
 
     public const ALREADY_CONFIRMED = 'already_confirmed';
 
+    // Destructive tier (ADR 0015 §8).
+    public const DESTRUCTIVE_DISABLED = 'destructive_disabled';
+
+    public const DESTRUCTIVE_FORBIDDEN = 'destructive_forbidden';
+
+    public const PASSWORD_CONFIRMATION_UNAVAILABLE = 'password_confirmation_unavailable';
+
+    public const PASSWORD_CONFIRMATION_REQUIRED = 'password_confirmation_required';
+
+    public const TOO_MANY_DESTRUCTIVE = 'too_many_destructive';
+
     private const HTTP = [
         self::NOT_FOUND => 404,
         self::IN_PROGRESS => 409,
@@ -69,9 +80,17 @@ final class ConfirmationRefused extends \RuntimeException
         self::WRITES_DISABLED => 503,
         self::STORE_UNAVAILABLE => 503,
         self::EXECUTION_DISABLED => 503,
+        self::DESTRUCTIVE_DISABLED => 503,
+        self::DESTRUCTIVE_FORBIDDEN => 403,
+        self::PASSWORD_CONFIRMATION_UNAVAILABLE => 403,
+        self::PASSWORD_CONFIRMATION_REQUIRED => 423,
+        self::TOO_MANY_DESTRUCTIVE => 429,
     ];
 
-    public function __construct(public string $status, string $message = '')
+    /**
+     * @param  array<string, mixed>  $details  Extra machine-readable keys merged into the HTTP body (only the 423 has any).
+     */
+    public function __construct(public string $status, string $message = '', public array $details = [])
     {
         parent::__construct($message !== '' ? $message : self::defaultMessage($status));
     }
@@ -121,6 +140,16 @@ final class ConfirmationRefused extends \RuntimeException
                 return 'This change was already confirmed and can no longer be cancelled.';
             case self::CONFIRMATION_REQUIRED:
                 return 'This tool changes data and can only run after the user confirms it.';
+            case self::DESTRUCTIVE_DISABLED:
+                return 'Deleting through the assistant is disabled. The deletion stays waiting for your confirmation.';
+            case self::DESTRUCTIVE_FORBIDDEN:
+                return 'You are not allowed to confirm deletions made through the assistant.';
+            case self::PASSWORD_CONFIRMATION_UNAVAILABLE:
+                return 'Password confirmation is not available for this kind of sign-in, so this deletion cannot be confirmed here.';
+            case self::PASSWORD_CONFIRMATION_REQUIRED:
+                return 'Password confirmation required.';
+            case self::TOO_MANY_DESTRUCTIVE:
+                return 'Too many deletions were confirmed in the last hour. Try again later.';
             default:
                 return 'The confirmation was refused.';
         }

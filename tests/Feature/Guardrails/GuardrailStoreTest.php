@@ -25,7 +25,7 @@ final class GuardrailStoreTest extends TestCase
     {
         parent::setUp();
 
-        $this->dir = sys_get_temp_dir().'/ai-gstore-'.uniqid();
+        $this->dir = sys_get_temp_dir().'/ai-gstore-'.getmypid().'-'.uniqid('', true);
     }
 
     protected function tearDown(): void

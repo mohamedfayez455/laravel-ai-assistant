@@ -16,8 +16,8 @@ final class TraceReaderTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir().'/ai-reader-'.uniqid();
-        mkdir($this->dir, 0755, true);
+        $this->dir = sys_get_temp_dir().'/ai-reader-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->dir) || @mkdir($this->dir, 0755, true) || is_dir($this->dir) || throw new \RuntimeException('mkdir failed');
     }
 
     protected function tearDown(): void

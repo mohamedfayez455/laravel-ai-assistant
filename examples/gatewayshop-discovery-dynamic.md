@@ -2,7 +2,7 @@
 
 > Deterministic static analysis, plus runtime traces recorded by the host's own tests (marked `[runtime]`; they never make an operation eligible). This tool executed and modified nothing. No LLM was used.
 
-- **Generated:** 2026-12-10T10:00:00+00:00 · **Package:** 1.3.0 · **Schema:** 1.1
+- **Generated:** 2026-12-10T10:00:00+00:00 · **Package:** 1.3.0 · **Schema:** 1.2
 - **Base path:** `/path/to/app`
 - **Routes seen:** 17 · **Operations:** 16
 - **Runtime traces:** 1 of 1 file(s) accepted · 8 observation(s): 8 matched, 0 stale, 0 unmatched · sha256 `4e52034806ad73e81714ec7e4e39cace1a561893b89fc29442181b3cfd5f69e7`

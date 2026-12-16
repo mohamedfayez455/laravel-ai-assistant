@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace MohamedFayez\AiAssistant\Discovery\Analyzers;
 
+use Illuminate\Support\Str;
 use MohamedFayez\AiAssistant\Discovery\AnalysisContext;
 use MohamedFayez\AiAssistant\Discovery\Contracts\Analyzer;
 use MohamedFayez\AiAssistant\Discovery\DynamicSummary;
 use MohamedFayez\AiAssistant\Discovery\OperationDraft;
+use MohamedFayez\AiAssistant\Discovery\SoftDeleteVerdict;
 use MohamedFayez\AiAssistant\Domain\Citation;
 use MohamedFayez\AiAssistant\Domain\EntryPoint;
 use MohamedFayez\AiAssistant\Domain\Evidence;
@@ -17,6 +19,8 @@ use MohamedFayez\AiAssistant\Domain\EvidenceStrength;
 use MohamedFayez\AiAssistant\Domain\OperationKind;
 use MohamedFayez\AiAssistant\Dynamic\Observation;
 use MohamedFayez\AiAssistant\Dynamic\TraceSet;
+use PhpParser\Node\Scalar\String_;
+use PhpParser\Node\Stmt\Property;
 
 /**
  * Matches runtime observations (recorded during the host's own tests) to an operation
@@ -97,6 +101,7 @@ final class DynamicCorroborationAnalyzer implements Analyzer
 
         $this->corroborate($draft, $current);
         $this->contradict($draft, $current);
+        $this->softDelete($draft, $current, $context);
     }
 
     /**
@@ -518,6 +523,119 @@ final class DynamicCorroborationAnalyzer implements Analyzer
                 }
             }
         }
+    }
+
+    /**
+     * C3 and K7 (ADR 0015 §1), only against a static `soft` verdict.
+     *
+     * C3: a SQL DELETE observed for the route contradicts the static soft-delete proof. The verdict becomes
+     * `contradicted` and a Conflict is added, so the operation is refused twice (gate and has_conflict).
+     * K7 (a note, never a grant): an UPDATE on the model's table and no DELETE.
+     *
+     * @param  list<Observation>  $current
+     */
+    private function softDelete(OperationDraft $draft, array $current, AnalysisContext $context): void
+    {
+        $verdict = $draft->softDelete;
+
+        if ($draft->kind !== OperationKind::Destructive || $verdict === null || $verdict->verdict !== SoftDeleteVerdict::SOFT) {
+            return;
+        }
+
+        $deletes = [];
+        $all = [];
+        foreach ($current as $o) {
+            foreach ($this->countedDeletes($o) as $table) {
+                $deletes[$table][$this->testLabel($o)] = $o;
+                $all[] = $o;
+            }
+        }
+
+        if ($deletes !== []) {
+            ksort($deletes);
+            foreach ($deletes as $table => $observations) {
+                ksort($observations);
+                $first = (string) array_key_first($observations);
+                $this->add($draft, 'C3', EvidenceCategory::ReadWrite, EvidenceStrength::Conflict,
+                    'Runtime: a SQL DELETE on '.$table.' was observed for this route in '.$first.' — contradicts the static soft-delete proof.',
+                    array_values($observations));
+            }
+
+            $draft->softDelete = $verdict->contradicted(array_map(
+                static fn (Citation $c): string => $c->file.':'.$c->lineStart,
+                $this->citations($all),
+            ));
+
+            return;
+        }
+
+        $table = $verdict->model !== null ? $this->tableOf($verdict->model, $context) : null;
+        $updated = [];
+        foreach ($current as $o) {
+            foreach ($o->queries['writes'] as $w) {
+                if ($table !== null && $w['verb'] === 'update' && $w['table'] === $table) {
+                    $updated[] = $o;
+                }
+            }
+        }
+
+        if ($updated !== []) {
+            $this->add($draft, 'K7', EvidenceCategory::ReadWrite, EvidenceStrength::WeakInference,
+                'Runtime: soft delete observed (UPDATE on '.$table.', no DELETE).', $updated);
+        }
+    }
+
+    /**
+     * Tables a SQL DELETE hit, minus the ignored ones. A delete count that the (capped) writes list does not
+     * explain counts as real, so it is reported as "unknown".
+     *
+     * @return list<string>
+     */
+    private function countedDeletes(Observation $o): array
+    {
+        $total = $o->queries['delete'];
+
+        if ($total === 0) {
+            return [];
+        }
+
+        $listed = [];
+        $real = [];
+        foreach ($o->queries['writes'] as $w) {
+            if ($w['verb'] === 'delete') {
+                $listed[] = $w['table'];
+
+                if (! $this->ignored($w['table'])) {
+                    $real[$w['table']] = $w['table'];
+                }
+            }
+        }
+
+        if (count($listed) < $total) {
+            $real['unknown'] = 'unknown';
+        }
+
+        return array_values($real);
+    }
+
+    /**
+     * The model's table: a literal `$table` property in the indexed model, else Laravel's convention.
+     */
+    private function tableOf(string $model, AnalysisContext $context): string
+    {
+        $parsed = $context->index->resolve($model);
+
+        foreach ($parsed !== null ? $parsed->node->stmts : [] as $stmt) {
+            if ($stmt instanceof Property) {
+                foreach ($stmt->props as $prop) {
+                    if ($prop->name->toString() === 'table' && $prop->default instanceof String_) {
+                        return $prop->default->value;
+                    }
+                }
+            }
+        }
+
+        return Str::snake(Str::pluralStudly($this->short($model)));
     }
 
     private function hasStaticOwnershipClaim(OperationDraft $draft): bool

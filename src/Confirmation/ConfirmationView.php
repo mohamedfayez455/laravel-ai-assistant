@@ -13,6 +13,9 @@ final class ConfirmationView
 {
     /**
      * @param  list<string>  $fieldNames
+     * @param  ?array{model: string, param: string, key: ?string}  $target  Destructive only. With destructive.log_target_key off the key is null, the
+     *                                                                      summary has no key or label, `payloadSha256` is '' and `payloadHmac` (a keyed digest) is
+     *                                                                      shown in its place: a bare sha256 of a payload that is just the key could be brute-forced.
      */
     public function __construct(
         public string $id,
@@ -31,6 +34,9 @@ final class ConfirmationView
         public int $createdAt,
         public int $expiresAt,
         public ?string $performed,
+        public string $kind = PendingConfirmation::KIND_WRITE,
+        public ?array $target = null,
+        public ?string $payloadHmac = null,
     ) {}
 
     /**
@@ -38,7 +44,7 @@ final class ConfirmationView
      */
     public function toArray(): array
     {
-        return [
+        $out = [
             'id' => $this->id,
             'state' => $this->state,
             'tool' => $this->tool,
@@ -56,5 +62,21 @@ final class ConfirmationView
             'expires_at' => PendingConfirmation::iso($this->expiresAt),
             'performed' => $this->performed,
         ];
+
+        // Destructive confirmations only, so the view of a write is exactly the 1.6 one.
+        if ($this->kind === PendingConfirmation::KIND_DESTRUCTIVE) {
+            $out['kind'] = $this->kind;
+            $out['target'] = $this->target;
+
+            if ($this->target !== null && $this->target['key'] === null) {
+                unset($out['payload_sha256']);
+
+                if ($this->payloadHmac !== null) {
+                    $out['payload_hmac'] = $this->payloadHmac;
+                }
+            }
+        }
+
+        return $out;
     }
 }

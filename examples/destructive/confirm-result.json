@@ -1,0 +1,51 @@
+{
+    "note": "Real answer of the same confirm after the password was confirmed 30 seconds earlier (session key auth.password_confirmed_at). Your DELETE route ran once; the row was soft-deleted. As for writes, whatever the host route answered is HTTP 200 here, with `result` and `performed`; the values of a settled confirmation are never shown again.",
+    "http_status": 200,
+    "body": {
+        "confirmation": {
+            "id": "7c2e9a41d05b4e8fa3169d8b5c0e72a1",
+            "state": "completed",
+            "tool": "shop_destructive_destroy_address",
+            "title": "Delete address",
+            "summary": "DELETE shop/addresses/1 — archive Address \"12 Main Street\"",
+            "method": "DELETE",
+            "path": "shop/addresses/1",
+            "payload": {},
+            "fields": [
+                {
+                    "name": "target",
+                    "value": null,
+                    "description": "The record that will be archived"
+                }
+            ],
+            "created_at": "2026-12-10T10:00:00Z",
+            "expires_at": "2026-12-10T10:05:00Z",
+            "performed": "yes",
+            "result": {
+                "ok": true,
+                "status": "executed",
+                "http_status": 204,
+                "data": null,
+                "performed": "yes"
+            },
+            "kind": "destructive",
+            "requires_password_confirmation": true,
+            "password_confirmed": false,
+            "target": {
+                "model": "Address",
+                "param": "address",
+                "key": "1",
+                "label": "12 Main Street"
+            }
+        },
+        "result": {
+            "ok": true,
+            "status": "executed",
+            "http_status": 204,
+            "data": null,
+            "performed": "yes"
+        },
+        "performed": "yes",
+        "replayed": false
+    }
+}

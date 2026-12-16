@@ -28,8 +28,8 @@ final class DiscoverCommandTest extends TestCase
     {
         // Assign before parent::setUp(): Testbench boots the app (and calls
         // getEnvironmentSetUp) inside parent::setUp().
-        $this->reports = sys_get_temp_dir().'/ai-reports-'.uniqid();
-        $this->cache = sys_get_temp_dir().'/ai-cache-'.uniqid();
+        $this->reports = sys_get_temp_dir().'/ai-reports-'.getmypid().'-'.uniqid('', true);
+        $this->cache = sys_get_temp_dir().'/ai-cache-'.getmypid().'-'.uniqid('', true);
 
         parent::setUp();
 
@@ -83,7 +83,7 @@ final class DiscoverCommandTest extends TestCase
         self::assertFalse($json['meta']['llm_used']);
         self::assertIsString($json['meta']['package_version']);
         self::assertNotSame('', $json['meta']['package_version']);
-        self::assertSame('1.1', $json['meta']['schema_version']);
+        self::assertSame('1.2', $json['meta']['schema_version']);
     }
 
     public function test_it_reuses_cached_analysis_on_a_second_run(): void
@@ -114,8 +114,8 @@ final class DiscoverCommandTest extends TestCase
 
     public function test_changing_a_host_test_file_invalidates_the_cache(): void
     {
-        $app = sys_get_temp_dir().'/ai-app-'.uniqid();
-        mkdir($app.'/tests', 0755, true);
+        $app = sys_get_temp_dir().'/ai-app-'.getmypid().'-'.uniqid('', true);
+        is_dir($app.'/tests') || @mkdir($app.'/tests', 0755, true) || is_dir($app.'/tests') || throw new \RuntimeException('mkdir failed');
         file_put_contents($app.'/tests/OrderTest.php', '<?php // v1');
         $args = ['--path' => $app] + $this->args();
 
@@ -136,9 +136,9 @@ final class DiscoverCommandTest extends TestCase
 
     public function test_changing_a_nested_route_file_or_bootstrap_app_invalidates_the_cache(): void
     {
-        $app = sys_get_temp_dir().'/ai-app-'.uniqid();
-        mkdir($app.'/routes/extra', 0755, true);
-        mkdir($app.'/bootstrap', 0755, true);
+        $app = sys_get_temp_dir().'/ai-app-'.getmypid().'-'.uniqid('', true);
+        is_dir($app.'/routes/extra') || @mkdir($app.'/routes/extra', 0755, true) || is_dir($app.'/routes/extra') || throw new \RuntimeException('mkdir failed');
+        is_dir($app.'/bootstrap') || @mkdir($app.'/bootstrap', 0755, true) || is_dir($app.'/bootstrap') || throw new \RuntimeException('mkdir failed');
         file_put_contents($app.'/routes/extra/binds.php', '<?php // v1');
         file_put_contents($app.'/bootstrap/app.php', '<?php // v1');
         $args = ['--path' => $app] + $this->args();
@@ -167,8 +167,8 @@ final class DiscoverCommandTest extends TestCase
 
     public function test_changing_composer_metadata_invalidates_the_cache(): void
     {
-        $app = sys_get_temp_dir().'/ai-app-'.uniqid();
-        mkdir($app.'/vendor/composer', 0755, true);
+        $app = sys_get_temp_dir().'/ai-app-'.getmypid().'-'.uniqid('', true);
+        is_dir($app.'/vendor/composer') || @mkdir($app.'/vendor/composer', 0755, true) || is_dir($app.'/vendor/composer') || throw new \RuntimeException('mkdir failed');
         file_put_contents($app.'/vendor/composer/installed.json', '{"packages":[]}');
         $args = ['--path' => $app] + $this->args();
 

@@ -14,6 +14,7 @@ use MohamedFayez\AiAssistant\Discovery\Analyzers\MiddlewareAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\OwnershipSourcesAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\ParameterAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\ReadWriteClassifier;
+use MohamedFayez\AiAssistant\Discovery\Analyzers\SoftDeleteAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Analyzers\TestCoverageAnalyzer;
 use MohamedFayez\AiAssistant\Discovery\Contracts\Analyzer;
 use MohamedFayez\AiAssistant\Domain\BusinessOperation;
@@ -32,7 +33,7 @@ use MohamedFayez\AiAssistant\Support\PackageVersion;
 final class DiscoveryEngine
 {
     /** Version of the JSON report contract (meta.schema_version). */
-    public const SCHEMA_VERSION = '1.1';
+    public const SCHEMA_VERSION = '1.2';
 
     /** @var list<Analyzer> */
     private array $analyzers;
@@ -42,6 +43,11 @@ final class DiscoveryEngine
     private EligibilityEvaluator $eligibilityEvaluator;
 
     private ?DynamicCorroborationAnalyzer $dynamicAnalyzer = null;
+
+    /**
+     * @var list<Analyzer> The analyzers in execution order: `$analyzers` plus the soft-delete analysis (not counted in meta.analyzer_count).
+     */
+    private array $pipeline = [];
 
     /**
      * @param  list<Analyzer>|null  $analyzers
@@ -83,6 +89,23 @@ final class DiscoveryEngine
             );
             $this->analyzers[] = $this->dynamicAnalyzer;
         }
+
+        // The soft-delete verdict (ADR 0015) needs the kind and the delete sites, and the dynamic rule C3 needs the verdict:
+        // it runs just before the dynamic analyzer, or last. It is a pass of the engine, not a counted analyzer, so
+        // meta.analyzer_count stays what it was in 1.6.
+        $softDelete = new SoftDeleteAnalyzer;
+        $this->pipeline = [];
+        $placed = false;
+        foreach ($this->analyzers as $analyzer) {
+            if ($analyzer === $this->dynamicAnalyzer) {
+                $this->pipeline[] = $softDelete;
+                $placed = true;
+            }
+            $this->pipeline[] = $analyzer;
+        }
+        if (! $placed) {
+            $this->pipeline[] = $softDelete;
+        }
     }
 
     public function discover(): DiscoveryResult
@@ -106,7 +129,7 @@ final class DiscoveryEngine
         $context = new AnalysisContext($this->index, $this->basePath, $routes, $this->adapters);
 
         foreach ($drafts as $draft) {
-            foreach ($this->analyzers as $analyzer) {
+            foreach ($this->pipeline as $analyzer) {
                 try {
                     $analyzer->analyze($draft, $context);
                 } catch (\Throwable $e) {
@@ -141,6 +164,7 @@ final class DiscoveryEngine
                 eligibility: $eligibility,
                 groupingNotes: $draft->groupingNotes,
                 dynamic: $draft->dynamic?->toArray(),
+                softDelete: $draft->kind === OperationKind::Destructive ? ($draft->softDelete ?? $this->unprovable('the soft-delete analysis did not complete for this operation'))->toArray() : null,
             );
         }
 
@@ -278,7 +302,17 @@ final class DiscoveryEngine
         ));
         $primary->addGroupingNote('Merged on shared service method '.$serviceMethod.' (strong inference).');
 
+        // One verdict cannot vouch for several routes: a merged destructive operation is not provable.
+        if ($primary->kind === OperationKind::Destructive) {
+            $primary->softDelete = $this->unprovable('the operation merges several routes (not provable)');
+        }
+
         return $primary;
+    }
+
+    private function unprovable(string $reason): SoftDeleteVerdict
+    {
+        return new SoftDeleteVerdict(SoftDeleteVerdict::UNKNOWN, reasons: [$reason]);
     }
 
     private function withoutDynamic(OperationDraft $draft): OperationDraft

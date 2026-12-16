@@ -16,6 +16,13 @@ final class PendingConfirmation
 {
     public const RECORD_VERSION = 1;
 
+    /** Destructive records only (kind, target and ability are bound); 1.6 accepts only v1 and reports a v2 record as not found. */
+    public const DESTRUCTIVE_RECORD_VERSION = 2;
+
+    public const KIND_WRITE = 'write';
+
+    public const KIND_DESTRUCTIVE = 'destructive';
+
     public const PENDING = 'pending';
 
     public const IN_FLIGHT = 'in_flight';
@@ -37,6 +44,9 @@ final class PendingConfirmation
      * @param  array{class: string, id: string}  $user
      * @param  list<array{name: string, value: mixed, description: string}>  $fields
      * @param  ?array<string, mixed>  $result  The redacted, capped ToolResult::toArray() once completed.
+     * @param  string  $kind  `write` (record v1) or `destructive` (record v2).
+     * @param  ?array{model: string, param: string, key: string, label?: string}  $target  Destructive only: the model class, the route placeholder (the payload key), the path value that is deleted and the host's label of the record (when a DestructiveTargetLabeler is bound; part of the signed record).
+     * @param  ?string  $ability  Destructive only: the Gate ability at proposal time (audit only; the CURRENT config is what is checked).
      */
     public function __construct(
         public string $id,
@@ -65,7 +75,15 @@ final class PendingConfirmation
         public bool $redacted = false,
         public ?string $storedSha256 = null,
         public ?string $payloadHmac = null,
+        public string $kind = self::KIND_WRITE,
+        public ?array $target = null,
+        public ?string $ability = null,
     ) {}
+
+    public function isDestructive(): bool
+    {
+        return $this->kind === self::KIND_DESTRUCTIVE;
+    }
 
     /**
      * The canonical JSON of the payload (keys sorted): what is bound, hashed and sent.
@@ -111,12 +129,18 @@ final class PendingConfirmation
     /**
      * The payload-free view handed to audit events.
      */
-    public function toView(): ConfirmationView
+    public function toView(bool $withTargetKey = true, ?string $payloadHmac = null): ConfirmationView
     {
+        // Without the key the view has no key anywhere: not in the summary, and no bare digest of a payload that is only the key.
+        $keyless = ! $withTargetKey && $this->isDestructive() && $this->target !== null;
+
         return new ConfirmationView(
-            $this->id, $this->state, $this->tool, $this->slug, $this->title, $this->summary, $this->method,
-            array_column($this->fields, 'name'), $this->payloadSha256(), $this->user['id'], $this->guard, $this->tenant,
+            $this->id, $this->state, $this->tool, $this->slug, $this->title,
+            $keyless ? WriteSummary::destructiveRedacted($this->method, $this->target['model']) : $this->summary, $this->method,
+            array_column($this->fields, 'name'), $keyless ? '' : $this->payloadSha256(), $this->user['id'], $this->guard, $this->tenant,
             $this->chatId, $this->createdAt, $this->expiresAt, $this->performed,
+            $this->kind, $this->isDestructive() && $this->target !== null ? ['model' => $this->target['model'], 'param' => $this->target['param'], 'key' => $withTargetKey ? $this->target['key'] : null] : null,
+            $keyless ? $payloadHmac : null,
         );
     }
 
@@ -146,11 +170,14 @@ final class PendingConfirmation
     }
 
     /**
-     * The stable shape for the host UI.
+     * The stable shape for the host UI. The destructive keys appear on destructive confirmations only.
      *
+     * @param  bool  $passwordConfirmed  Destructive only: is the user's password confirmation fresh right now? Computed live by
+     *                                   the caller (ConfirmationManager::passwordConfirmed()), so the UI can send the user to
+     *                                   re-confirm BEFORE the click.
      * @return array<string, mixed>
      */
-    public function toPublicArray(): array
+    public function toPublicArray(bool $passwordConfirmed = false): array
     {
         $c = $this->state === self::PENDING ? $this : $this->scrubbed(null);
         $out = [
@@ -174,7 +201,25 @@ final class PendingConfirmation
             $out['result'] = $this->result;
         }
 
+        if ($this->isDestructive() && $this->target !== null) {
+            $out['kind'] = self::KIND_DESTRUCTIVE;
+            $out['requires_password_confirmation'] = true;
+            $out['password_confirmed'] = $this->state === self::PENDING && $passwordConfirmed;
+            $out['target'] = ['model' => self::shortName($this->target['model']), 'param' => $this->target['param'], 'key' => $this->target['key']]
+                + (isset($this->target['label']) ? ['label' => $this->target['label']] : []);
+        }
+
         return $out;
+    }
+
+    /**
+     * `Fixtures\Shop\Models\Address` becomes `Address`.
+     */
+    public static function shortName(string $class): string
+    {
+        $pos = strrpos($class, '\\');
+
+        return $pos === false ? $class : substr($class, $pos + 1);
     }
 
     /**
@@ -183,6 +228,24 @@ final class PendingConfirmation
      * @return array<string, mixed>
      */
     public function toRecord(): array
+    {
+        $record = $this->baseRecord();
+
+        // Write records stay v1, byte for byte; only a destructive record is v2 and binds its kind, target and ability.
+        if ($this->isDestructive()) {
+            $record['v'] = self::DESTRUCTIVE_RECORD_VERSION;
+            $record['kind'] = self::KIND_DESTRUCTIVE;
+            $record['target'] = $this->target;
+            $record['ability'] = $this->ability;
+        }
+
+        return $record;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function baseRecord(): array
     {
         return [
             'v' => self::RECORD_VERSION,
@@ -231,7 +294,23 @@ final class PendingConfirmation
             }
         }
 
-        if (($r['v'] ?? null) !== self::RECORD_VERSION || ! in_array($r['state'], self::STATES, true)
+        $destructive = ($r['v'] ?? null) === self::DESTRUCTIVE_RECORD_VERSION;
+
+        // v1 is a write and carries no kind; v2 is destructive, with a well-formed target.
+        if ($destructive) {
+            $t = $r['target'] ?? null;
+
+            if (($r['kind'] ?? null) !== self::KIND_DESTRUCTIVE || ! is_array($t) || ! is_string($t['model'] ?? null) || $t['model'] === ''
+                || ! is_string($t['param'] ?? null) || $t['param'] === '' || ! is_string($t['key'] ?? null) || $t['key'] === ''
+                || (array_key_exists('label', $t) && (! is_string($t['label']) || $t['label'] === ''))
+                || ($r['ability'] ?? null) !== null && ! is_string($r['ability'])) {
+                return null;
+            }
+        } elseif (array_key_exists('kind', $r) || array_key_exists('target', $r) || array_key_exists('ability', $r)) {
+            return null;
+        }
+
+        if (! in_array($r['v'] ?? null, [self::RECORD_VERSION, self::DESTRUCTIVE_RECORD_VERSION], true) || ! in_array($r['state'], self::STATES, true)
             || ! is_array($r['payload'] ?? null) || ! is_bool($r['redacted'] ?? false)
             || ($r['payload_hmac'] ?? null) !== null && ! is_string($r['payload_hmac']) || ! is_array($r['fields'] ?? null)
             || ! is_array($r['user'] ?? null) || ! is_string($r['user']['class'] ?? null) || ! is_string($r['user']['id'] ?? null)
@@ -267,6 +346,9 @@ final class PendingConfirmation
             $r['chat_id'] ?? null, $r['title'], $r['summary'], $fields, $r['created_at'], $r['expires_at'], $r['state'],
             $r['claimed_at'] ?? null, $r['finished_at'] ?? null, $r['result'] ?? null, $r['performed'] ?? null,
             $redacted, $redacted ? $r['payload_sha256'] : null, $r['payload_hmac'] ?? null,
+            $destructive ? self::KIND_DESTRUCTIVE : self::KIND_WRITE,
+            $destructive ? ['model' => $r['target']['model'], 'param' => $r['target']['param'], 'key' => $r['target']['key']] + (isset($r['target']['label']) ? ['label' => $r['target']['label']] : []) : null,
+            $destructive ? ($r['ability'] ?? null) : null,
         );
 
         return $redacted || hash_equals($c->payloadSha256(), $r['payload_sha256']) ? $c : null;

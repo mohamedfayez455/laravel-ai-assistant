@@ -14,7 +14,7 @@ final class OverrideSet
 {
     public const SCHEMA_VERSION = 1;
 
-    private const KEYS = ['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff', 'fingerprint', 'reviewed_by', 'reviewed_at', 'note'];
+    private const KEYS = ['enabled', 'name', 'description', 'parameters', 'force_enable', 'write_signoff', 'destructive_signoff', 'fingerprint', 'reviewed_by', 'reviewed_at', 'note'];
 
     private const FINGERPRINT_KEYS = ['action', 'auth_guards', 'method', 'path_params', 'query_params', 'route_name', 'uri'];
 
@@ -275,6 +275,30 @@ final class OverrideSet
 
             if (($e['enabled'] ?? null) === false) {
                 $fail('"write_signoff" cannot be combined with "enabled": false.');
+            }
+        }
+
+        if (array_key_exists('destructive_signoff', $e)) {
+            $d = $e['destructive_signoff'];
+
+            if (! is_array($d) || array_diff(array_keys($d), ['reason', 'evidence_digest', 'model']) !== []
+                || ! is_string($d['reason'] ?? null) || mb_strlen(trim($d['reason'])) < 20 || mb_strlen($d['reason']) > 500
+                || preg_match('/[\x00-\x1F\x7F]/', $d['reason']) === 1
+                || ! is_string($d['evidence_digest'] ?? null) || preg_match('/^sha256:[0-9a-f]{64}$/', $d['evidence_digest']) !== 1
+                || ! is_string($d['model'] ?? null) || preg_match('/^[A-Za-z_][A-Za-z0-9_]*(\\\\[A-Za-z_][A-Za-z0-9_]*)*$/D', $d['model']) !== 1) {
+                $fail('"destructive_signoff" needs a "reason" of 20-500 characters without control characters, an "evidence_digest" (sha256:<64 hex>) and a "model" class name.');
+            }
+
+            if (! is_array($fingerprint) || ! isset($fingerprint['body_params'])) {
+                $fail('"destructive_signoff" requires a pinned destructive "fingerprint" (with body_params).');
+            }
+
+            if (array_key_exists('force_enable', $e) || array_key_exists('write_signoff', $e)) {
+                $fail('"destructive_signoff" cannot be combined with "force_enable" or "write_signoff".');
+            }
+
+            if (($e['enabled'] ?? null) === false) {
+                $fail('"destructive_signoff" cannot be combined with "enabled": false.');
             }
         }
 

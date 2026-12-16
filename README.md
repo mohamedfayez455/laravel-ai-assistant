@@ -5,7 +5,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **Discovery engine + read execution + review + dynamic corroboration + knowledge base + confirmed writes + guardrails (1.6).** The package statically analyzes an existing
+> **Discovery engine + read execution + review + dynamic corroboration + knowledge base + confirmed writes + guardrails + soft deletes (1.7).** The package statically analyzes an existing
 > Laravel application and discovers **candidate business operations** — with source-cited
 > evidence. Discovery never executes your business logic and never modifies your source code.
 >
@@ -35,6 +35,11 @@
 > Since 1.6 every chat runs under **guardrails**: a daily token budget per user (200 000 by default),
 > loop guards, a tool-call rate limit, and local ranking of large tool sets. **On by default; they need a
 > real cache store** (`AI_ASSISTANT_GUARDRAILS=false` switches them off). See [Guardrails](docs/guardrails.md).
+>
+> Since 1.7 the assistant can also **propose to delete one record**, but only a provable *soft* delete:
+> the model only proposes, a developer must have signed it off, your Gate ability must admit the user, and the
+> user confirms with their password. Off by default. See [Deleting records](docs/destructive.md).
+>
 > The discovery command and JSON report format are a stable contract since 1.0.0.
 
 ## Why
@@ -138,8 +143,28 @@ The chat then returns `pending_confirmations`; your UI confirms with
 `POST /ai-assistant/confirmations/{id}` (CSRF-protected, header required) or the PHP API
 `AiAssistant::confirmations()`. Records are encrypted in a lock-capable cache store and keep no
 values once settled; replays return the stored outcome and a crash is never re-run. **No package
-transaction, `DELETE` still excluded.** Samples: [`examples/writes/`](examples/writes). Full guide:
+transaction; `DELETE` routes have their own tier (below).** Samples: [`examples/writes/`](examples/writes). Full guide:
 [Write operations](docs/writes.md).
+
+## Deleting records (soft delete, 1.7)
+
+A `DELETE` route can be offered to the chat only when discovery **proves** it is a soft delete: a single `$address->delete()` on a
+route-bound model that uses `SoftDeletes`. Hard, bulk and unprovable deletes (a service, `forceDelete()`, raw SQL,
+`deleteQuietly()`) stay excluded. It is off by default and needs, in addition to the write locks, a Gate ability you define and a
+password confirmation younger than 15 minutes at confirm time (HTTP 423 until then). A delete sentinel guards the dispatch and
+suspends the tool if anything but a soft delete happens.
+
+```bash
+AI_ASSISTANT_ALLOW_WRITES=true AI_ASSISTANT_ALLOW_DESTRUCTIVE=true          # in .env; off by default
+php artisan ai:discover
+php artisan ai:review list --status=destructive
+php artisan ai:review enable address.delete --destructive --reason="Users may archive their own addresses (OPS-120)."
+php artisan ai:publish-tools
+```
+
+Define the ability (`Gate::define('ai-assistant.destructive', fn (User $u) => $u->is_admin)`), show the card's `target` field next to the
+Confirm button, and send the user to `password_confirm_url` when the confirm answers 423. Samples:
+[`examples/destructive/`](examples/destructive). Full guide: [Deleting records](docs/destructive.md).
 
 ## Guardrails (1.6)
 
@@ -173,6 +198,7 @@ are cost controls, not billing records. Samples: [`examples/guardrails/`](exampl
 | [Review API](docs/review.md) | Overrides, `ai:review`, forced reads, versions, rollback, review audit |
 | [Dynamic corroboration](docs/dynamic.md) | Runtime traces from your tests, safety guard, rules, `ai:traces` |
 | [Write operations](docs/writes.md) | Proposed writes the user confirms: locks, sign-off, confirmation API, storage, audit, limits |
+| [Deleting records](docs/destructive.md) | Soft deletes from chat: the soft-delete proof, four locks, Gate ability, password confirmation (423), delete sentinel, audit |
 | [Knowledge base](docs/knowledge.md) | Cited answers from your documents: front matter, tenants, audiences, `ai:knowledge`, safety |
 | [Guardrails](docs/guardrails.md) | Token budgets, loop and rate guards, tool ranking, `ai:usage`, 429/503, audit, the master switch |
 | [Business operations](docs/concepts/business-operations.md) | Grouping, slugs, kinds |
@@ -184,7 +210,7 @@ are cost controls, not billing records. Samples: [`examples/guardrails/`](exampl
 | [Troubleshooting](docs/troubleshooting.md) | Install issues, empty results, cache |
 | [Releasing & versioning](docs/releasing.md) | Version policy and release checklist |
 | [Roadmap](docs/roadmap.md) | What comes after discovery |
-| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest, a knowledge sample, a write-confirmation sample and a guardrails sample, generated from the test fixtures |
+| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest, a knowledge sample, a write-confirmation sample, a deletion sample and a guardrails sample, generated from the test fixtures |
 | [Changelog](CHANGELOG.md) · [ADRs](docs/adr/README.md) | History and design decisions |
 
 ## Compatibility
@@ -199,7 +225,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-1535 tests. Discovery accuracy is measured as operation-level **precision/recall against
+1754 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

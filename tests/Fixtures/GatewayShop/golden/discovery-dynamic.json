@@ -4,7 +4,7 @@
         "analyzed_operations": 16,
         "analyzer_count": 8,
         "llm_used": false,
-        "schema_version": "1.1",
+        "schema_version": "1.2",
         "dynamic": {
             "files": 1,
             "accepted_files": 1,
@@ -786,6 +786,24 @@
                 "fakes": [],
                 "flags": [],
                 "corroborated_by": [],
+                "contradicted_by": []
+            },
+            "soft_delete": {
+                "verdict": "hard",
+                "model": "Fixtures\\GatewayShop\\Models\\Order",
+                "param": "order",
+                "placeholder": "order",
+                "trait_chain": [],
+                "unverified": [],
+                "cascades": [],
+                "binding_notes": [],
+                "reasons": [
+                    "Order does not use Illuminate\\Database\\Eloquent\\SoftDeletes"
+                ],
+                "site": {
+                    "file": "app/Http/Controllers/OrderController.php",
+                    "line": 87
+                },
                 "contradicted_by": []
             }
         },

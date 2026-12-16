@@ -95,8 +95,8 @@ The [knowledge base](knowledge.md) (1.4) is deliberately small:
 
 - **Only `POST`, `PUT` and `PATCH`** routes with scalar inputs, authentication middleware and a
   developer sign-off. `DELETE` and anything classified destructive (including a `POST`/`PATCH` action that calls a row-deleting
-  method such as `delete()`, `deleteQuietly()`, `deleteOrFail()` or `forceDestroy()`) or unknown stay excluded (roadmap
-  P7), as do mixed-verb routes, required array inputs, uploads and guest writes.
+  method such as `delete()`, `deleteQuietly()`, `deleteOrFail()` or `forceDestroy()`) are never writes (a provable soft delete
+  has its own tier, below), and `unknown` stays excluded, as do mixed-verb routes, required array inputs, uploads and guest writes.
 - **No package transaction**, and a route that fails with a 5xx after writing is reported as
   `performed: unknown`. Nothing is retried.
 - **A sign-off stands in for missing tests only.** It is an unverified assertion by a developer; the
@@ -106,6 +106,22 @@ The [knowledge base](knowledge.md) (1.4) is deliberately small:
   capability.
 - The write-authentication check recognises `auth`, `auth:*` and `Authenticate` by name.
 - A user who confirms without reading is the residual risk of any confirmation.
+
+## Deleting records
+
+[Deleting records](destructive.md) (1.7) is the narrowest tier; the full list is in
+[its limitations](destructive.md#13-limitations-and-residual-risks). In short:
+
+- **Soft deletes only**, on a `DELETE` route, with a single `$param->delete()` in the action on a route-model-bound model that
+  uses `SoftDeletes`, path parameters only. Hard, bulk and unprovable deletes (a service, a hook discovery cannot read,
+  `deleteQuietly()`, `deleteOrFail()`, a `POST …/delete` route) stay excluded, so most real `destroy` actions will not qualify.
+- **Static proof has limits**: hooks registered dynamically are not seen. The runtime probe and the delete sentinel cover
+  them; the sentinel blocks hard deletes before SQL only when they go through model events, and **detects** a raw SQL `DELETE`
+  after the fact (no package transaction), then suspends the tool.
+- **A confirmed deletion needs your Gate ability and a fresh password confirmation.** Token-only users need a host
+  `PasswordConfirmationResolver`. A session that is reused by another user inherits the confirmation (as in Laravel).
+- **The suspension marker lives in the confirmation store**: an evicting store can drop it.
+- **A user who confirms without reading** is the residual risk; a target label is only as trustworthy as your labeler.
 
 ## Guardrails
 
@@ -126,12 +142,13 @@ The [knowledge base](knowledge.md) (1.4) is deliberately small:
 
 ## Scope of this release
 
-As of 1.6: read tool execution and a minimal Claude chat ([Execution](execution.md)),
+As of 1.7: read tool execution and a minimal Claude chat ([Execution](execution.md)),
 developer review of published tools ([Review](review.md)), dynamic corroboration from your
 own tests ([Dynamic](dynamic.md)), a keyword knowledge base ([Knowledge](knowledge.md)) and writes
-that the user confirms ([Write operations](writes.md)), under daily token budgets, loop and rate guards and tool
+that the user confirms ([Write operations](writes.md)), soft deletes that an administrator confirms with their password
+([Deleting records](destructive.md)), under daily token budgets, loop and rate guards and tool
 ranking ([Guardrails](guardrails.md)). Not yet:
-semantic search, destructive operations, monthly budgets, or an HTTP review UI — see the [Roadmap](roadmap.md).
+semantic search, hard or bulk deletes, monthly budgets, or an HTTP review UI — see the [Roadmap](roadmap.md).
 Discovery results remain advisory; only tools published to the signed manifest are executable.
 
 Next: [Troubleshooting](troubleshooting.md)

@@ -219,6 +219,95 @@ final class OverrideMerger
     }
 
     /**
+     * Freshness of a destructive sign-off: the pinned fingerprint, the destructive digest (write evidence plus the
+     * soft-delete proof) and the signed model.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  ?array{route: mixed, built: array<string, mixed>, binding: array<string, mixed>}  $bound
+     * @return array{0: string, 1: ?string} [fresh|stale|unpinned, detail]
+     */
+    public function destructiveStatus(array $op, ?array $bound, ?string $bindReason, Override $ov): array
+    {
+        $signoff = $ov->destructiveSignoff();
+
+        if ($ov->fingerprint() === null || $signoff === null) {
+            return [self::UNPINNED, 'no pinned fingerprint; run ai:review accept'];
+        }
+
+        if ($bound === null) {
+            return [self::STALE, 'route not bindable: '.$bindReason];
+        }
+
+        $diff = $this->fingerprints->diff($ov->fingerprint(), $this->fingerprints->of($bound));
+
+        if ($diff !== []) {
+            return [self::STALE, implode('; ', $diff)];
+        }
+
+        if ($signoff['evidence_digest'] !== $this->digests->ofDestructive($op)) {
+            return [self::STALE, 'evidence digest changed'];
+        }
+
+        if ($signoff['model'] !== ($op['soft_delete']['model'] ?? null)) {
+            return [self::STALE, 'the soft-deleted model changed'];
+        }
+
+        return [self::FRESH, null];
+    }
+
+    /**
+     * ADR 0015 §2 (publish): one kind = destructive operation that has a destructive_signoff override. Every lock
+     * must hold, in this order. `tools.exclude` and `enabled: false` are decided by the caller.
+     *
+     * @param  array<string, mixed>  $op
+     * @param  ?array{route: mixed, built: array<string, mixed>, binding: array<string, mixed>}  $bound  OperationBinder::bindDestructive()
+     * @return array{skip: ?string, fresh: bool, findings: list<ReviewFinding>}
+     */
+    public function decideDestructive(array $op, Override $ov, ?array $bound, ?string $bindReason, bool $keyed, bool $allowWrites, bool $allowDestructive, bool $auditEnabled, SoftDeleteProbe $probe): array
+    {
+        $slug = (string) $op['slug'];
+        $refuse = static fn (string $detail): array => ['skip' => 'kind=destructive', 'fresh' => false, 'findings' => [new ReviewFinding($slug, ReviewFinding::DESTRUCTIVE_REFUSED, $detail)]];
+
+        if (! $allowWrites) {
+            return $refuse('tools.allow_writes is off');
+        }
+
+        if (! $allowDestructive) {
+            return $refuse('tools.allow_destructive is off');
+        }
+
+        if (! $keyed) {
+            return $refuse('the manifest is not signed (app.key is empty)');
+        }
+
+        if (! $auditEnabled) {
+            return $refuse('audit.enabled is off');
+        }
+
+        $gate = (new DestructiveGate)->refusal($op);
+        if ($gate !== null) {
+            return $refuse($gate);
+        }
+
+        [$status, $detail] = $this->destructiveStatus($op, $bound, $bindReason, $ov);
+
+        if ($bound === null) {
+            return ['skip' => (string) $bindReason, 'fresh' => false, 'findings' => [new ReviewFinding($slug, ReviewFinding::STALE, (string) $detail)]];
+        }
+
+        $probed = $probe->refusal((string) ($op['soft_delete']['model'] ?? ''));
+        if ($probed !== null) {
+            return $refuse($probed);
+        }
+
+        if ($status !== self::FRESH) {
+            return ['skip' => 'override needs review: '.$detail, 'fresh' => false, 'findings' => [new ReviewFinding($slug, $status, (string) $detail)]];
+        }
+
+        return ['skip' => null, 'fresh' => true, 'findings' => []];
+    }
+
+    /**
      * @param  list<string>  $include
      */
     private function included(string $slug, array $include): bool

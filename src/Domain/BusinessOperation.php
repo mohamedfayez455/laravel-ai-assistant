@@ -19,6 +19,7 @@ final class BusinessOperation
      * @param  list<Evidence>  $evidence
      * @param  list<string>  $groupingNotes  Why routes were (or were not) merged.
      * @param  array<string, mixed>|null  $dynamic  Runtime summary (DynamicSummary::toArray()); null when no traces were ingested.
+     * @param  array<string, mixed>|null  $softDelete  Soft-delete verdict (SoftDeleteVerdict::toArray()); only for kind = destructive.
      */
     public function __construct(
         public string $slug,
@@ -32,6 +33,7 @@ final class BusinessOperation
         public Eligibility $eligibility,
         public array $groupingNotes = [],
         public ?array $dynamic = null,
+        public ?array $softDelete = null,
     ) {}
 
     /**
@@ -87,6 +89,11 @@ final class BusinessOperation
 
         if ($this->dynamic !== null) {
             $out['dynamic'] = $this->dynamic;
+        }
+
+        // Destructive operations only (ADR 0015); every other kind serialises as in 1.6.
+        if ($this->softDelete !== null) {
+            $out['soft_delete'] = $this->softDelete;
         }
 
         return $out;

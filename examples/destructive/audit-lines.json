@@ -1,0 +1,123 @@
+{
+    "note": "Real audit lines (context of the log line, on audit.channel) of two deletions. First: proposed, confirmed (with the age of the password confirmation) and executed (duration_ms is fixed to 0 here). Second: a model hook tried to forceDelete() a note while the address was deleted; the sentinel threw before any SQL, wrote `ai_assistant.destructive_blocked` (warning) and suspended the tool, and the host answered 500 (`server_error`, `performed: unknown`). `target_key` is the plain key of the deleted record (destructive.log_target_key).",
+    "deletion": {
+        "write_proposed": {
+            "confirmation_id": "7c2e9a41d05b4e8fa3169d8b5c0e72a1",
+            "chat_id": "00000000-0000-4000-8000-000000000000",
+            "user_id": "1",
+            "guard": "web",
+            "tenant": null,
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "tool_hash": "d22ef0014a3cfc4b75fbb98c85643ab342d06a96c1089af060824686f5085487",
+            "manifest_hash": "ec447901ffd38ef235004526da1c16c644298fdd04410e9a7887eb8df6679fb2",
+            "method": "DELETE",
+            "uri": "shop/addresses/{address}",
+            "fields": [
+                "target"
+            ],
+            "payload_hmac": "1ccb9a7dbbf3b657705dca13dbd11e5b668abda683b8caf2f87c00da11003d66",
+            "tests_signed_off": true,
+            "expires_at": "2026-12-10T10:05:00Z",
+            "kind": "destructive",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "target_key": "1",
+            "ability": "ai-assistant.destructive"
+        },
+        "write_confirmed": {
+            "confirmation_id": "7c2e9a41d05b4e8fa3169d8b5c0e72a1",
+            "user_id": "1",
+            "guard": "web",
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "waited_ms": 0,
+            "kind": "destructive",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "target_key": "1",
+            "ability": "ai-assistant.destructive",
+            "password_confirmed_age_s": 30
+        },
+        "write_executed": {
+            "confirmation_id": "7c2e9a41d05b4e8fa3169d8b5c0e72a1",
+            "user_id": "1",
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "status": "executed",
+            "http_status": 204,
+            "performed": "yes",
+            "duration_ms": 0,
+            "response_bytes": 0,
+            "truncated": false,
+            "kind": "destructive",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "target_key": "1",
+            "cascaded": []
+        }
+    },
+    "blocked_deletion": {
+        "write_proposed": {
+            "confirmation_id": "e40b8d17a9c64f23b1d5072c8e96a3f4",
+            "chat_id": "00000000-0000-4000-8000-000000000000",
+            "user_id": "1",
+            "guard": "web",
+            "tenant": null,
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "tool_hash": "d22ef0014a3cfc4b75fbb98c85643ab342d06a96c1089af060824686f5085487",
+            "manifest_hash": "ec447901ffd38ef235004526da1c16c644298fdd04410e9a7887eb8df6679fb2",
+            "method": "DELETE",
+            "uri": "shop/addresses/{address}",
+            "fields": [
+                "target"
+            ],
+            "payload_hmac": "d09f4530c2e0d4d288c6a6f87e5364e56c371bdb3af121ee7910ba71ed30d68c",
+            "tests_signed_off": true,
+            "expires_at": "2026-12-10T10:05:00Z",
+            "kind": "destructive",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "target_key": "2",
+            "ability": "ai-assistant.destructive"
+        },
+        "write_confirmed": {
+            "confirmation_id": "e40b8d17a9c64f23b1d5072c8e96a3f4",
+            "user_id": "1",
+            "guard": "web",
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "waited_ms": 0,
+            "kind": "destructive",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "target_key": "2",
+            "ability": "ai-assistant.destructive",
+            "password_confirmed_age_s": 30
+        },
+        "destructive_blocked": {
+            "confirmation_id": "e40b8d17a9c64f23b1d5072c8e96a3f4",
+            "user_id": "1",
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "violation": "force_delete",
+            "table": null,
+            "offender": "Fixtures\\GatewayShop\\Models\\Note",
+            "blocked": true,
+            "suspended": true
+        },
+        "write_executed": {
+            "confirmation_id": "e40b8d17a9c64f23b1d5072c8e96a3f4",
+            "user_id": "1",
+            "tool": "shop_destructive_destroy_address",
+            "slug": "shop_destructive.destroy_address",
+            "status": "server_error",
+            "http_status": 500,
+            "performed": "unknown",
+            "duration_ms": 0,
+            "response_bytes": 0,
+            "truncated": false,
+            "kind": "destructive",
+            "model": "Fixtures\\GatewayShop\\Models\\Address",
+            "target_key": "2",
+            "cascaded": []
+        }
+    }
+}

@@ -15,7 +15,7 @@ final class RecordingGuardTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir().'/ai-guard-'.uniqid();
+        $this->dir = sys_get_temp_dir().'/ai-guard-'.getmypid().'-'.uniqid('', true);
 
         parent::setUp();
 

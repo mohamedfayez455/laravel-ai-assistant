@@ -16,8 +16,8 @@ final class ToolManifestTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->dir = sys_get_temp_dir().'/ai-manifest-'.uniqid();
-        mkdir($this->dir);
+        $this->dir = sys_get_temp_dir().'/ai-manifest-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->dir) || @mkdir($this->dir, 0755, true) || is_dir($this->dir) || throw new \RuntimeException('mkdir failed');
     }
 
     protected function tearDown(): void

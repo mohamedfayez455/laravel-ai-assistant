@@ -17,8 +17,8 @@ final class AnalysisCacheTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->tmp = sys_get_temp_dir().'/ai-assistant-cache-'.uniqid();
-        mkdir($this->tmp, 0755, true);
+        $this->tmp = sys_get_temp_dir().'/ai-assistant-cache-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->tmp) || @mkdir($this->tmp, 0755, true) || is_dir($this->tmp) || throw new \RuntimeException('mkdir failed');
     }
 
     protected function tearDown(): void

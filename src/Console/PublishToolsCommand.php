@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace MohamedFayez\AiAssistant\Console;
 
 use Illuminate\Console\Command;
+use Illuminate\Contracts\Auth\Access\Gate;
 use MohamedFayez\AiAssistant\Confirmation\ConfirmationStore;
+use MohamedFayez\AiAssistant\Confirmation\DestructiveConfig;
 use MohamedFayez\AiAssistant\Console\Concerns\ReportsWriteFreshness;
 use MohamedFayez\AiAssistant\Execution\Exceptions\ManifestInvalid;
 use MohamedFayez\AiAssistant\Review\Exceptions\InvalidOverrides;
@@ -59,9 +61,10 @@ final class PublishToolsCommand extends Command
         $this->info(count($manifest->tools).' tool(s) published, '.count($manifest->skipped).' operation(s) skipped.');
 
         foreach ($manifest->tools as $tool) {
-            $this->line('  + '.$tool->name.'  '.$tool->binding['method'].' '.$tool->binding['uri'].($tool->isForced() ? '  [forced]' : '').($tool->isWrite() ? '  [write, user confirms]' : ''));
+            $this->line('  + '.$tool->name.'  '.$tool->binding['method'].' '.$tool->binding['uri'].($tool->isForced() ? '  [forced]' : '').($tool->isDestructive() ? '  [DESTRUCTIVE, admin + password]' : ($tool->isWrite() ? '  [write, user confirms]' : '')));
         }
 
+        $this->warnAboutAbility($manifest);
         $this->warnAboutStore($manifest);
         $this->reportWriteFreshness($manifest, $reportPath);
 
@@ -78,6 +81,21 @@ final class PublishToolsCommand extends Command
         }
 
         return $code;
+    }
+
+    private function warnAboutAbility(ToolManifest $manifest): void
+    {
+        foreach ($manifest->tools as $tool) {
+            if ($tool->isDestructive()) {
+                $ability = (new DestructiveConfig((array) config('ai-assistant.destructive', [])))->ability();
+
+                if (! $this->getLaravel()->make(Gate::class)->has($ability)) {
+                    $this->warn('  Destructive tools are published but nobody can run them: the Gate ability "'.$ability.'" is not defined.');
+                }
+
+                return;
+            }
+        }
     }
 
     private function warnAboutStore(ToolManifest $manifest): void

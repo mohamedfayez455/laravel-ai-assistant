@@ -13,7 +13,7 @@ final class TracesCommandTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir().'/ai-traces-cmd-'.uniqid();
+        $this->dir = sys_get_temp_dir().'/ai-traces-cmd-'.getmypid().'-'.uniqid('', true);
 
         parent::setUp();
     }
@@ -45,7 +45,7 @@ final class TracesCommandTest extends TestCase
 
     private function seedTraces(): void
     {
-        mkdir($this->dir, 0755, true);
+        is_dir($this->dir) || @mkdir($this->dir, 0755, true) || is_dir($this->dir) || throw new \RuntimeException('mkdir failed');
         $header = json_encode(['type' => 'header', 'schema_version' => 1, 'package_version' => 'v1.3.0', 'created_at' => '2026-12-13T10:00:00+00:00',
             'php' => '8.3.4', 'laravel' => '11.9.0', 'env' => 'testing', 'runner' => 'phpunit', 'db' => ['default' => 'testing', 'driver' => 'sqlite', 'test_database' => true]]);
         file_put_contents($this->dir.'/trace-20261213-100000-1-00000001.jsonl', $header."\n");
@@ -117,7 +117,7 @@ final class TracesCommandTest extends TestCase
     public function test_clear_never_follows_a_symlink(): void
     {
         $this->seedTraces();
-        $target = sys_get_temp_dir().'/ai-traces-target-'.uniqid();
+        $target = sys_get_temp_dir().'/ai-traces-target-'.getmypid().'-'.uniqid('', true);
         file_put_contents($target, 'precious');
         symlink($target, $this->dir.'/trace-20261213-100000-3-00000003.jsonl');
 

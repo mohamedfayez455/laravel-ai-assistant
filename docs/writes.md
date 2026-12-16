@@ -36,7 +36,7 @@ A write tool reaches the model only when all three hold. None of them can be tur
 model, by a document or by editing `manifest.json`.
 
 **A. Discovery gate (`WriteGate`, not configurable).** The operation must be `kind = write` (a
-`DELETE`, or a call to any row-deleting method (`delete`, `forceDelete`, `destroy`, `truncate`, `deleteQuietly`, `forceDeleteQuietly`, `deleteOrFail`, `forceDestroy`), is `destructive` and stays excluded, see [Roadmap](roadmap.md)),
+`DELETE`, or a call to any row-deleting method (`delete`, `forceDelete`, `destroy`, `truncate`, `deleteQuietly`, `forceDeleteQuietly`, `deleteOrFail`, `forceDestroy`), is `destructive`: never a write; since 1.7 a provable *soft* delete can be published through its own tier, see [Deleting records](destructive.md)),
 have no unresolved conflict and no runtime `cross_owner_unchecked` flag ([Dynamic
 corroboration](dynamic.md)), and the route must be bindable: methods a non-empty subset of
 `POST`, `PUT`, `PATCH` (a `Route::match(['GET','POST'])` or `any()` route is refused), with
@@ -217,6 +217,9 @@ consumed confirmation.
 | `allow_writes` off, store unusable, `execution.enabled = false` | 503 | `{message, status}` (see below) |
 | Unexpected error | 500 | `{message, status: "server_error"}`, never a trace |
 | Host CSRF middleware rejects the request | 419 | Laravel's own response, before the package |
+
+A confirmation of a **deletion** ([Deleting records](destructive.md)) has the same endpoints and adds `403 destructive_forbidden`,
+`403 password_confirmation_unavailable`, `423 password_confirmation_required`, `429 too_many_destructive` and `503 destructive_disabled`.
 
 `execution.enabled = false` is checked **before** the claim, so the confirmation stays pending and
 is confirmable again once you switch execution back on within the TTL.
@@ -479,8 +482,9 @@ and [the command reference](command.md#write-operations-15).
 - **Downgrading** to 1.4 is refused safely: 1.4 does not know the write keys, so the manifest
   signature no longer matches and 1.4 refuses to load it (`ManifestInvalid`, fail closed).
   Manifests without writes load in 1.4 unchanged.
-- **Destructive operations** (`DELETE`, any call to a row-deleting method such as `delete()`, `deleteQuietly()` or `forceDestroy()`) and `unknown` kinds stay excluded; they
-  are roadmap phase P7. Mixed-verb routes, array inputs and guest writes are refused too.
+- **Destructive operations** (`DELETE`, any call to a row-deleting method such as `delete()`, `deleteQuietly()` or `forceDestroy()`) are never writes. Since 1.7 a provable *soft* delete
+  can be published as a destructive tool with its own sign-off, Gate ability and password confirmation ([Deleting records](destructive.md));
+  hard and bulk deletes and `unknown` kinds stay excluded. Mixed-verb routes, array inputs and guest writes are refused too.
 - File uploads, bulk edits and editing a pending payload are not supported: ask again.
 
 Next: [Configuration](configuration.md#confirmations-and-writes-15)

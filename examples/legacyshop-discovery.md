@@ -2,7 +2,7 @@
 
 > Deterministic static analysis. No code was executed or modified. No LLM was used.
 
-- **Generated:** 2026-12-10T10:00:00+00:00 · **Package:** 1.3.0 · **Schema:** 1.1
+- **Generated:** 2026-12-10T10:00:00+00:00 · **Package:** 1.3.0 · **Schema:** 1.2
 - **Base path:** `/path/to/app`
 - **Routes seen:** 5 · **Operations:** 4
 

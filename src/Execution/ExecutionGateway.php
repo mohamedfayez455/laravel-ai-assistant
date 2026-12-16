@@ -35,6 +35,7 @@ final class ExecutionGateway
         private bool $enabled = true,
         private string $claimSecret = '',
         private ?\Closure $allowWrites = null,
+        private ?\Closure $allowDestructive = null,
     ) {}
 
     /**
@@ -150,6 +151,8 @@ final class ExecutionGateway
                 $result = ToolResult::error('confirmation_required', 'This tool changes data and can only run after the user confirms it.')->performed('no');
             } elseif ($this->allowWrites === null || ! ($this->allowWrites)()) {
                 $result = ToolResult::error('disabled', 'Changes made through the assistant are disabled.')->performed('no');
+            } elseif ($claim->tool()->isDestructive() && ($this->allowDestructive === null || ! ($this->allowDestructive)())) {
+                $result = ToolResult::error('disabled', 'Deleting through the assistant is disabled.')->performed('no');
             } elseif (! $this->enabled) {
                 $result = ToolResult::error('disabled', 'Tool execution is disabled.')->performed('no');
             } elseif ($this->scope->isActive()) {

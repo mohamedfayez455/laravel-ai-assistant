@@ -187,6 +187,28 @@ php artisan ai:publish-tools
 | `ai:review move <old> --to=<new>` | **Does not carry a write sign-off.** It prints that the write needs a new `ai:review enable` on the new slug. |
 | `ai:publish-tools` | Prints a write as `PATCH orders/{order}  [write, user confirms]`, warns when the confirmation store is unusable (the write stays hidden) or is a `file` store, and prints the discovery report's `generated_at`, age and `sha256`, with warnings when it is older than the newest PHP file or than `tools.write_report_max_age_hours`. `--strict` also fails on a `write_refused` finding. `ai:review rollback` prints the same freshness lines. |
 
+## Deleting records (1.7)
+
+[Deleting records](destructive.md) adds options to the same two commands; exit codes stay `0` / `1`.
+
+```bash
+php artisan ai:discover                                   # report schema_version 1.2: kind=destructive operations carry a soft_delete block
+php artisan ai:review list --status=destructive
+php artisan ai:review show address.delete
+php artisan ai:review enable address.delete --destructive --reason="Users may archive their own saved addresses; AddressPolicy@delete is checked (OPS-120)."
+php artisan ai:publish-tools
+```
+
+| Command | What is new |
+| --- | --- |
+| `ai:discover` | The JSON report is `meta.schema_version` **`1.2`**: every `kind = destructive` operation gains a `soft_delete` block (verdict `soft`, `hard`, `bulk`, `unknown` or `contradicted`, the model, the trait chain, the delete site and the reasons; [Report format](report-format.md#operationssoft_delete)). Other kinds never carry it. Nothing else in the report changes, and `kind` is computed as before. |
+| `ai:review enable <slug> --destructive --reason="…"` | On a `kind = destructive` operation this is the **destructive sign-off**: it needs `--destructive` **and** `--reason` (20–500 characters) and refuses with `destructive operations need --destructive and --reason` without them. It also needs `tools.allow_writes` and `tools.allow_destructive` true, an `APP_KEY` and `audit.enabled`, and refuses, naming the gate, when the soft-delete proof, the runtime probe or the route binding fails. It prints the model, trait chain, delete site, cascades, authorization and ownership evidence, `NO TESTS — your sign-off replaces them`, the Gate ability (and a warning when it is undefined) and the probe, then asks you to **type the operation slug**. A new sign-off also clears a runtime suspension. `--destructive` on any other kind is refused. |
+| `--yes` | On a destructive sign-off it skips the typed slug, **only together with `--destructive`**. With no terminal and no `--yes` the command refuses and writes nothing. |
+| `ai:review list --status=destructive` | One row per destructive operation: `signed_off`, `suspended` (the delete sentinel tripped; only a new sign-off clears it), `candidate` (the gates pass, no sign-off) or `ineligible` (with the failing gate or verdict), the verdict, whether tests satisfied the box and whether it is published. |
+| `ai:review show <slug>` | For a destructive operation: the state, verdict, write reasons, the sign-off reason ("developer assertion — not verified by discovery") and what blocks it. |
+| `ai:review accept` / `disable` / `reset` / `move` / `rollback` | As for writes: `accept` re-pins route, digest and model, `move` does not carry the sign-off, `rollback` keeps a historical deletion only if it is still fully valid and not suspended. `--strict` also fails on `destructive_refused` findings and stale destructive sign-offs. |
+| `ai:publish-tools` | Prints `DELETE shop/addresses/{address}  [DESTRUCTIVE, admin + password]`, warns when the Gate ability is not defined, and skips a destructive sign-off whose switch is off, whose manifest is unsigned, whose `audit.enabled` is off or whose gate fails (`kind=destructive`, finding `destructive_refused`). |
+
 ## Caching
 
 Results are cached under `storage.cache_path`, keyed by a fingerprint of every scanned PHP file,

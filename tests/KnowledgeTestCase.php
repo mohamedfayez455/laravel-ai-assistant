@@ -24,10 +24,10 @@ abstract class KnowledgeTestCase extends TestCase
     {
         parent::setUp();
 
-        $this->tmp = sys_get_temp_dir().'/ai-kb-'.uniqid();
+        $this->tmp = sys_get_temp_dir().'/ai-kb-'.getmypid().'-'.uniqid('', true);
         $this->docs = $this->tmp.'/docs';
         $this->index = $this->tmp.'/index';
-        mkdir($this->tmp, 0755, true);
+        is_dir($this->tmp) || @mkdir($this->tmp, 0755, true) || is_dir($this->tmp) || throw new \RuntimeException('mkdir failed');
         exec('cp -R '.escapeshellarg(__DIR__.'/Fixtures/Knowledge/docs').' '.escapeshellarg($this->docs));
 
         config([

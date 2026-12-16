@@ -43,8 +43,8 @@ final class KnowledgeChatTest extends GatewayShopTestCase
     {
         parent::setUp();
 
-        $this->kb = sys_get_temp_dir().'/ai-kbchat-'.uniqid();
-        mkdir($this->kb, 0755, true);
+        $this->kb = sys_get_temp_dir().'/ai-kbchat-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->kb) || @mkdir($this->kb, 0755, true) || is_dir($this->kb) || throw new \RuntimeException('mkdir failed');
         exec('cp -R '.escapeshellarg(dirname(__DIR__, 2).'/Fixtures/Knowledge/docs').' '.escapeshellarg($this->kb.'/docs'));
 
         config([

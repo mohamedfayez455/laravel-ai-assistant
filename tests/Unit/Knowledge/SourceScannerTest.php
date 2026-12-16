@@ -16,9 +16,9 @@ final class SourceScannerTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->tmp = sys_get_temp_dir().'/ai-kb-scan-'.uniqid();
-        mkdir($this->tmp.'/base/docs', 0755, true);
-        mkdir($this->tmp.'/outside', 0755, true);
+        $this->tmp = sys_get_temp_dir().'/ai-kb-scan-'.getmypid().'-'.uniqid('', true);
+        is_dir($this->tmp.'/base/docs') || @mkdir($this->tmp.'/base/docs', 0755, true) || is_dir($this->tmp.'/base/docs') || throw new \RuntimeException('mkdir failed');
+        is_dir($this->tmp.'/outside') || @mkdir($this->tmp.'/outside', 0755, true) || is_dir($this->tmp.'/outside') || throw new \RuntimeException('mkdir failed');
     }
 
     protected function tearDown(): void
