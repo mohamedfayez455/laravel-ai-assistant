@@ -59,7 +59,7 @@ stay visible.
 ignored only when the receiver is known not to be data (`Cache`, `Storage`, `Session`, `Log`,
 `Http`, the request/response, a support collection). When the receiver's type can't be
 determined (untyped variable, interface, vendor class), it is still counted as a write —
-destructive for `delete`/`forceDelete`/`destroy`/`truncate` — with **weak** evidence, so a real
+destructive for `delete`/`forceDelete`/`destroy`/`truncate`/`deleteQuietly`/`forceDeleteQuietly`/`deleteOrFail`/`forceDestroy` — with **weak** evidence, so a real
 delete is never hidden.
 
 The table's last row is the only analyzer that reads something other than code: trace files

@@ -36,7 +36,7 @@ A write tool reaches the model only when all three hold. None of them can be tur
 model, by a document or by editing `manifest.json`.
 
 **A. Discovery gate (`WriteGate`, not configurable).** The operation must be `kind = write` (a
-`DELETE` or an observed delete is `destructive` and stays excluded, see [Roadmap](roadmap.md)),
+`DELETE`, or a call to any row-deleting method (`delete`, `forceDelete`, `destroy`, `truncate`, `deleteQuietly`, `forceDeleteQuietly`, `deleteOrFail`, `forceDestroy`), is `destructive` and stays excluded, see [Roadmap](roadmap.md)),
 have no unresolved conflict and no runtime `cross_owner_unchecked` flag ([Dynamic
 corroboration](dynamic.md)), and the route must be bindable: methods a non-empty subset of
 `POST`, `PUT`, `PATCH` (a `Route::match(['GET','POST'])` or `any()` route is refused), with
@@ -479,7 +479,7 @@ and [the command reference](command.md#write-operations-15).
 - **Downgrading** to 1.4 is refused safely: 1.4 does not know the write keys, so the manifest
   signature no longer matches and 1.4 refuses to load it (`ManifestInvalid`, fail closed).
   Manifests without writes load in 1.4 unchanged.
-- **Destructive operations** (`DELETE`, observed deletes) and `unknown` kinds stay excluded; they
+- **Destructive operations** (`DELETE`, any call to a row-deleting method such as `delete()`, `deleteQuietly()` or `forceDestroy()`) and `unknown` kinds stay excluded; they
   are roadmap phase P7. Mixed-verb routes, array inputs and guest writes are refused too.
 - File uploads, bulk edits and editing a pending payload are not supported: ask again.
 

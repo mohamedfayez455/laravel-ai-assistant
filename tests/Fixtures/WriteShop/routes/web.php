@@ -18,3 +18,9 @@ Route::get('write/db-manager-delete', [WriteController::class, 'dbManagerDelete'
 Route::get('write/request-user-delete', [WriteController::class, 'requestUserDelete']);
 Route::get('write/destroy-ids', [WriteController::class, 'destroyIds']);
 Route::get('write/fill-save', [WriteController::class, 'fillSave']);
+Route::post('write/quiet-delete/{order}', [WriteController::class, 'quietDelete']);
+Route::post('write/quiet-force-delete/{order}', [WriteController::class, 'quietForceDelete']);
+Route::patch('write/fail-delete/{order}', [WriteController::class, 'failDelete']);
+Route::post('write/force-destroy', [WriteController::class, 'forceDestroyIds']);
+Route::post('write/truncate', [WriteController::class, 'truncateAll']);
+Route::patch('write/quiet-update/{order}', [WriteController::class, 'quietUpdate']);

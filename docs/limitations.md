@@ -94,7 +94,8 @@ The [knowledge base](knowledge.md) (1.4) is deliberately small:
 [its limitations](writes.md#14-limitations). In short:
 
 - **Only `POST`, `PUT` and `PATCH`** routes with scalar inputs, authentication middleware and a
-  developer sign-off. `DELETE` and anything classified destructive or unknown stay excluded (roadmap
+  developer sign-off. `DELETE` and anything classified destructive (including a `POST`/`PATCH` action that calls a row-deleting
+  method such as `delete()`, `deleteQuietly()`, `deleteOrFail()` or `forceDestroy()`) or unknown stay excluded (roadmap
   P7), as do mixed-verb routes, required array inputs, uploads and guest writes.
 - **No package transaction**, and a route that fails with a 5xx after writing is reported as
   `performed: unknown`. Nothing is retried.

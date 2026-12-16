@@ -64,7 +64,7 @@ suffix is the final guarantee. Slugs are unique within a report.
 | --- | --- |
 | `read` | Only `GET` routes and no writes observed |
 | `write` | A mutating verb (`POST`/`PUT`/`PATCH`) or an observed write |
-| `destructive` | A `DELETE` route, or an observed `delete`/`forceDelete`/`destroy`/`truncate` |
+| `destructive` | A `DELETE` route, or an observed `delete`/`forceDelete`/`destroy`/`truncate`/`deleteQuietly`/`forceDeleteQuietly`/`deleteOrFail`/`forceDestroy` |
 | `unknown` | Not enough evidence |
 
 A `GET` route that writes is classified `write` **and** gets a conflict — the verb and the

@@ -10,6 +10,27 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-16
+
+### Security
+
+- Fixed: a `POST`/`PATCH`/`PUT` route whose action calls `deleteQuietly()`, `forceDeleteQuietly()`,
+  `deleteOrFail()` or `Model::forceDestroy()` was classified `write` instead of `destructive`, so it could be
+  signed off with `ai:review enable` and published as a write tool. Discovery now treats every Eloquent and
+  query-builder method that deletes rows (`delete`, `forceDelete`, `destroy`, `truncate`, `deleteQuietly`,
+  `forceDeleteQuietly`, `deleteOrFail`, `forceDestroy`) as destructive. `truncate` is now also recognised as a
+  write call.
+
+### Behaviour change
+
+- Operations that call one of those methods now classify as `destructive` and are no longer publishable:
+  `ai:review enable` refuses them and `ai:review publish` skips them with `kind=destructive`. Re-run `ai:discover`
+  and `ai:review publish`.
+- **A manifest published with 1.6.0 or earlier that already contains such a tool keeps serving it.** The manifest
+  is verified by signature and shape only; its tools are not re-checked against a new discovery report, so
+  upgrading alone does not remove it. After upgrading, re-run `ai:discover` and `ai:review publish` (this
+  rewrites the manifest without the tool).
+
 ## [1.6.0] - 2026-12-15
 
 ### Behaviour changes
@@ -623,7 +644,8 @@ Review hardening of the knowledge base before release:
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.6.1...HEAD
+[1.6.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.6.0...v1.6.1
 [1.6.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.1...v1.4.0

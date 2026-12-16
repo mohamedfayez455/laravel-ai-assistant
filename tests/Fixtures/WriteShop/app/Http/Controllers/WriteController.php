@@ -86,4 +86,34 @@ class WriteController
     {
         $order->fill(['a' => 1])->save();
     }
+
+    public function quietDelete(Order $order)
+    {
+        $order->deleteQuietly();
+    }
+
+    public function quietForceDelete(Order $order)
+    {
+        $order->forceDeleteQuietly();
+    }
+
+    public function failDelete(Order $order)
+    {
+        $order->deleteOrFail();
+    }
+
+    public function forceDestroyIds(array $ids)
+    {
+        Order::forceDestroy($ids);
+    }
+
+    public function truncateAll()
+    {
+        Order::truncate();
+    }
+
+    public function quietUpdate(Order $order)
+    {
+        $order->updateQuietly(['a' => 1]);
+    }
 }

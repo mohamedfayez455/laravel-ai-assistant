@@ -44,9 +44,17 @@ final class ControllerBodyAnalyzer implements Analyzer
         'save', 'saveQuietly', 'create', 'forceCreate', 'createMany', 'update',
         'updateQuietly', 'delete', 'forceDelete', 'destroy', 'insert', 'upsert',
         'firstOrCreate', 'updateOrCreate', 'restore',
+        'deleteQuietly', 'forceDeleteQuietly', 'deleteOrFail', 'forceDestroy', 'truncate',
     ];
 
-    private const DESTRUCTIVE_METHODS = ['delete', 'forceDelete', 'destroy', 'truncate'];
+    /**
+     * Every Eloquent / query-builder method that deletes rows (Laravel 8-13). Fail closed: a name missing here
+     * would classify a deleting route as a publishable write.
+     */
+    private const DESTRUCTIVE_METHODS = [
+        'delete', 'forceDelete', 'destroy', 'truncate',
+        'deleteQuietly', 'forceDeleteQuietly', 'deleteOrFail', 'forceDestroy',
+    ];
 
     /** DB facade write methods (static DB::insert(...) etc.). */
     private const DB_WRITE_METHODS = ['insert', 'update', 'delete', 'statement', 'unprepared'];
@@ -57,7 +65,7 @@ final class ControllerBodyAnalyzer implements Analyzer
      */
     private const OWNERSHIP_EXCLUDE = [
         'user', 'id', 'can', 'cannot', 'canAny', 'authorize', 'save', 'delete',
-        'forceDelete', 'update', 'create', 'logout', 'login', 'attempt', 'check',
+        'forceDelete', 'deleteQuietly', 'forceDeleteQuietly', 'deleteOrFail', 'forceDestroy', 'update', 'create', 'logout', 'login', 'attempt', 'check',
         'validate', 'hasRole', 'hasAnyRole', 'hasPermissionTo', 'is', 'tokenCan',
         'createToken', 'notify', 'notifyNow', 'guard',
     ];

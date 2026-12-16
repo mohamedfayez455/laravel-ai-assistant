@@ -48,7 +48,7 @@ final class OwnershipSourcesAnalyzer implements Analyzer
     private const WRITE_METHODS = [
         'save', 'savequietly', 'create', 'forcecreate', 'createmany', 'update', 'updatequietly', 'delete', 'forcedelete',
         'destroy', 'insert', 'upsert', 'firstorcreate', 'updateorcreate', 'restore', 'attach', 'detach', 'sync',
-        'increment', 'decrement', 'touch', 'truncate',
+        'increment', 'decrement', 'touch', 'truncate', 'deletequietly', 'forcedeletequietly', 'deleteorfail', 'forcedestroy',
     ];
 
     /** Static calls that do not read through the builder, so a global scope says nothing about them. */
