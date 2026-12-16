@@ -15,3 +15,4 @@ Short, immutable records of significant decisions. See `0001` for the rationale.
 - [0011](0011-dynamic-corroboration.md) — Dynamic corroboration: passive test-time traces as non-widening evidence
 - [0012](0012-knowledge-base.md) — Knowledge base: tenant-partitioned keyword (BM25) retrieval as a built-in read-only chat tool
 - [0013](0013-write-operations.md) — Write operations: developer sign-off, payload-bound confirmations, exactly-once dispatch via the cache
+- [0014](0014-guardrails.md) — Guardrails: daily token budgets (reserve/commit), loop and rate guards, usage audit, local tool ranking

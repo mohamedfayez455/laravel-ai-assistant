@@ -104,7 +104,8 @@ $result = AiAssistant::chat([
 
 $result->reply;       // the model's answer
 $result->toolCalls;   // [['name' => 'order.list', 'status' => 'ok', 'ms' => 12], ...]
-$result->stopReason;  // end_turn, tool_limit, time_limit, max_iterations, ...
+$result->stopReason;  // end_turn, tool_limit, time_limit, max_iterations, budget_exceeded, ...
+$result->guardrail;   // null, or ['status' => ..., 'scope' => 'user|shared', 'retry_after' => ..., 'before_model' => bool]
 ```
 
 - Identity is the current user (or pass `$as` — a user or an `AuthContext` — and `$guard` from
@@ -134,6 +135,22 @@ documents, filtered by the user's tenant and audience, and the model cites them 
   default.
 - A manifest tool named `search_knowledge` wins: the built-in is then not advertised.
 
+### Guardrails (1.6)
+
+Every chat runs under [guardrails](guardrails.md), on by default: a **daily token budget per user**
+(`budgets.per_user_daily`, 200 000), loop guards, 60 tool calls per user per minute, and ranking of
+tool sets above 40 tools. They need a real cache store for the counters (not `null`, not `array`).
+
+- New stop reasons: `budget_exceeded`, `rate_limited`, `loop_detected`, `guardrails_unavailable`,
+  `tenant_unresolved`. `chat()` returns them in the `ChatResult`; it never throws for a guardrail.
+- `ChatResult::$guardrail` is `null` unless a guardrail stopped the chat; `toArray()` and the HTTP body then
+  carry a `guardrail` key `{status, scope, retry_after}`. `scope` is `user` or `shared`.
+- A model call is **reserved before it is sent** and committed with the provider's usage afterwards. If the
+  budget cannot pay for the next call, **no tool of the last response runs**.
+- New tool error statuses the model can see: `budget_exceeded`, `repeated_call`, `tool_failing`,
+  `tool_rate_limited`.
+- **Switch it all off** with `AI_ASSISTANT_GUARDRAILS=false`: chat is then exactly as in 1.5.
+
 ### Proposing writes (1.5)
 
 With [write operations](writes.md) on, a write tool in the chat only **proposes**: the model gets
@@ -144,11 +161,19 @@ gains a `WRITE_RULE` only when a write tool is advertised.
 ### Optional HTTP endpoint
 
 Disabled by default. Enable with `ai-assistant.http.enabled = true` to get
-`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`, plus `"sources"` only when a knowledge search returned excerpts and `"pending_confirmations"` only when the model proposed a write). With `tools.allow_writes` it also registers `GET|POST /ai-assistant/confirmations/{id}` and `POST …/{id}/cancel` ([Write operations](writes.md#5-the-confirmation-http-api)). It uses
+`POST /ai-assistant/chat` (`{"messages": [...]}` → `{"reply", "tool_calls", "chat_id"}`, plus `"sources"` only when a knowledge search returned excerpts and `"pending_confirmations"` only when the model proposed a write, `"guardrail"` only when a guardrail stopped the chat). With `tools.allow_writes` it also registers `GET|POST /ai-assistant/confirmations/{id}` and `POST …/{id}/cancel` ([Write operations](writes.md#5-the-confirmation-http-api)). It uses
 only the request's own user, accepts only text messages (client tool blocks, system prompts,
 model or tool choices are ignored), and enforces size limits (`http.max_messages`,
 `http.max_chars`, `http.max_total_chars`). Unexpected errors return a generic 500 with no details. Keep a `throttle` middleware in
 `http.middleware` — every request costs model tokens.
+
+| Situation | Answer |
+| --- | --- |
+| The daily budget (or `chats_per_minute`) refused the chat **before any model call** | **429**, `Retry-After: <seconds>`, `{message, status, scope, retry_after}` |
+| The guardrails cannot be checked (unusable counter store, tenant unresolved, user without an auth identifier) | **503** `{"message": "The assistant is unavailable.", "status": "guardrails_unavailable"}`; the cause is only in the server log |
+| A guardrail stopped the chat **after** at least one model call | **200**, the normal body plus `guardrail` |
+
+See [Guardrails](guardrails.md#6-what-the-user-sees) and the samples in [`examples/guardrails/`](../examples/guardrails).
 
 ## Redaction
 
@@ -161,6 +186,8 @@ string is redacted too. Redaction is a safety net, not a filter for what a user 
 user could already read the same data over HTTP.
 
 ## Audit
+
+Since 1.6 each chat that completed a model call also logs `ai_assistant.usage_recorded` (tokens, counted budget, scopes, tools offered) and every guardrail trip logs `ai_assistant.guardrail_tripped` ([Guardrails](guardrails.md#10-audit-lines-and-events)).
 
 Each tool call logs `ai_assistant.tool_executed` (tool, user id, status, timing, the route
 **template** and query **key names** — never values or response bodies), and each chat logs
@@ -176,6 +203,7 @@ The `tool_executed` record also carries `forced` (true for a [forced read](revie
 | `http.enabled = false` | The HTTP endpoint does not exist (default). |
 | `tools.allow_writes = false` | No write tool is published or advertised, pending confirmations are refused and the confirmation routes do not exist (default). Needs no republish. |
 | `knowledge.enabled = false` | `search_knowledge` is not advertised and `AiAssistant::knowledge()->search()` refuses (default). |
+| `AI_ASSISTANT_GUARDRAILS=false` | No budgets, loop guards, rate limits or `guardrail` key; no counter store needed: chat as in 1.5. `tools.ranking.max_tools = 0` separately stops ranking. |
 | Remove `ANTHROPIC_API_KEY` | Chat refuses; nothing is sent. |
 
 ## Limitations
@@ -187,5 +215,6 @@ The `tool_executed` record also carries `forced` (true for a [forced read](revie
   `execution.remote_addr` — middleware that trusts localhost will see those calls as local.
 - With route caching, the optional chat route must be part of your cached routes.
 - One provider (Anthropic); no streaming yet.
+- Budgets are cost controls kept in the cache, not billing records ([Guardrails](guardrails.md#12-limitations)).
 
 Next: [Configuration](configuration.md)

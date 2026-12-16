@@ -1,0 +1,20 @@
+{
+    "note": "Real output of the package with budgets.per_user_daily = 3000 and a fixed clock (2026-12-10 10:00 UTC). The model asked for a tool after the first call used 1200 tokens; the next call could not be afforded, so no tool ran and the chat stopped with budget_exceeded. HTTP 200: the usual body plus a `guardrail` key (scope is `user` or `shared`, retry_after in seconds). Only the model's turn is scripted (a fake model with fixed usage).",
+    "question": "What is the status of my last order?",
+    "http_status": 200,
+    "response": {
+        "reply": "The assistant's daily usage limit has been reached. Please try again later.",
+        "tool_calls": [
+            {
+                "name": "get_order",
+                "status": "budget_exceeded"
+            }
+        ],
+        "chat_id": "00000000-0000-4000-8000-000000000000",
+        "guardrail": {
+            "status": "budget_exceeded",
+            "scope": "user",
+            "retry_after": 50400
+        }
+    }
+}

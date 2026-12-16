@@ -106,13 +106,31 @@ The [knowledge base](knowledge.md) (1.4) is deliberately small:
 - The write-authentication check recognises `auth`, `auth:*` and `Authenticate` by name.
 - A user who confirms without reading is the residual risk of any confirmation.
 
+## Guardrails
+
+[Guardrails](guardrails.md) (1.6) are cost controls, not accounting; the full list is in
+[its limitations](guardrails.md#12-limitations). In short:
+
+- **Counters live in the cache.** A flush, an eviction or a store restart gives budget back; `null` and
+  (outside tests) `array` stores are refused, `file` is single-server. Chat refuses (503) when no usable store
+  exists, unless `on_store_failure = open` or the guardrails are off.
+- **The input estimate is a heuristic**; a pathological payload can overshoot a limit by one call's error. A
+  client-side timeout undercounts a call the provider completed; a killed worker overcounts.
+- **Daily budgets only** (no monthly or per-tool budgets, no per-user share of a tenant budget, nothing
+  enforced on cost). One user can exhaust a tenant's or the global budget.
+- **No multi-process Redis test**: concurrency is covered in process; atomicity relies on the store's increments.
+- **Ranking is keyword (BM25) only**, from the user's own words and your descriptions or `keywords`; there is
+  no `find_tools` meta-tool and no embeddings. A host with English descriptions needs Arabic `keywords`.
+- Loop guards work within one `chat()` call.
+
 ## Scope of this release
 
-As of 1.5: read tool execution and a minimal Claude chat ([Execution](execution.md)),
+As of 1.6: read tool execution and a minimal Claude chat ([Execution](execution.md)),
 developer review of published tools ([Review](review.md)), dynamic corroboration from your
 own tests ([Dynamic](dynamic.md)), a keyword knowledge base ([Knowledge](knowledge.md)) and writes
-that the user confirms ([Write operations](writes.md)). Not yet:
-semantic search, destructive operations, guardrails such as cost limits, or an HTTP review UI — see the [Roadmap](roadmap.md).
+that the user confirms ([Write operations](writes.md)), under daily token budgets, loop and rate guards and tool
+ranking ([Guardrails](guardrails.md)). Not yet:
+semantic search, destructive operations, monthly budgets, or an HTTP review UI — see the [Roadmap](roadmap.md).
 Discovery results remain advisory; only tools published to the signed manifest are executable.
 
 Next: [Troubleshooting](troubleshooting.md)

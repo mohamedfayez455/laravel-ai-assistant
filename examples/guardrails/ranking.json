@@ -1,0 +1,60 @@
+{
+    "note": "Real output of the package with 120 catalog tools plus the shop's own published tools and tools.ranking.max_tools = 6 (the default is 40; the budget is off for this part). `tools_available` is every tool the user could be offered, `tools_offered` what was sent. Tools are chosen locally from the user's own messages (BM25, English and Arabic) and sent in manifest order; the system prompt gains one line. Keywords: `erp.refund_list` has ranking-only keywords in Arabic (never sent to the model). A tool that exists but was not offered answers unknown_tool, exactly like a name that does not exist. Only the model's turns are scripted.",
+    "config": {
+        "tools.ranking.max_tools": 6,
+        "tools.ranking.keywords": {
+            "erp.refund_list": [
+                "استرداد",
+                "مستردات"
+            ]
+        }
+    },
+    "system_prompt_note": "Only the tools most relevant to this conversation are offered. If none of them fits the request, say so plainly; do not guess other tool names.",
+    "conversations": [
+        {
+            "question": "show my invoices",
+            "tools_available": 128,
+            "tools_offered": [
+                "order_invoice",
+                "erp_invoice_list",
+                "erp_invoice_show",
+                "erp_invoice_search",
+                "erp_invoice_history",
+                "portal_invoice_show"
+            ]
+        },
+        {
+            "question": "أريد تحميل الفاتورة",
+            "tools_available": 128,
+            "tools_offered": [
+                "portal_invoice_show",
+                "portal_invoice_download",
+                "portal_invoice_history",
+                "portal_order_download",
+                "portal_shipment_download",
+                "portal_customer_download"
+            ]
+        },
+        {
+            "question": "أريد رؤية المستردات",
+            "tools_available": 128,
+            "tools_offered": [
+                "order_export",
+                "report_summary",
+                "whoami",
+                "erp_refund_list",
+                "portal_refund_list",
+                "portal_refund_search"
+            ]
+        }
+    ],
+    "tool_that_was_not_offered": {
+        "model_called": "erp_supplier_history",
+        "status": "unknown_tool",
+        "tool_result_seen_by_the_model": {
+            "ok": false,
+            "status": "unknown_tool",
+            "message": "Unknown tool."
+        }
+    }
+}

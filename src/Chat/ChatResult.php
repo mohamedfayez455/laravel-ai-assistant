@@ -16,6 +16,7 @@ final class ChatResult
      * @param  array<string, int>  $usage
      * @param  list<array{ref: string, source: string, title: string, heading: string}>  $sources  excerpts returned by search_knowledge during the chat
      * @param  list<array<string, mixed>>  $pendingConfirmations  `PendingConfirmation::toPublicArray()` of every write the model proposed (nothing was executed)
+     * @param  array{status: string, scope: ?string, retry_after: ?int, before_model: bool}|null  $guardrail  set when a guardrail stopped the chat (ADR 0014); scope is `user` or `shared`
      */
     public function __construct(
         public string $reply,
@@ -26,15 +27,16 @@ final class ChatResult
         public string $chatId,
         public array $sources = [],
         public array $pendingConfirmations = [],
+        public ?array $guardrail = null,
     ) {}
 
     /**
      * The HTTP response shape (no transcript, no tool data).
      *
      * `sources` is present only when a knowledge search returned excerpts, `pending_confirmations` only when
-     * the model proposed a write.
+     * the model proposed a write, `guardrail` only when a guardrail stopped the chat.
      *
-     * @return array{reply: string, tool_calls: list<array{name: string, status: string}>, chat_id: string, sources?: list<array{ref: string, source: string, title: string, heading: string}>, pending_confirmations?: list<array<string, mixed>>}
+     * @return array{reply: string, tool_calls: list<array{name: string, status: string}>, chat_id: string, sources?: list<array{ref: string, source: string, title: string, heading: string}>, pending_confirmations?: list<array<string, mixed>>, guardrail?: array{status: string, scope?: string, retry_after?: int}}
      */
     public function toArray(): array
     {
@@ -50,6 +52,20 @@ final class ChatResult
 
         if ($this->pendingConfirmations !== []) {
             $out['pending_confirmations'] = $this->pendingConfirmations;
+        }
+
+        if ($this->guardrail !== null) {
+            $guardrail = ['status' => $this->guardrail['status']];
+
+            if (($this->guardrail['scope'] ?? null) !== null) {
+                $guardrail['scope'] = $this->guardrail['scope'];
+            }
+
+            if (($this->guardrail['retry_after'] ?? null) !== null) {
+                $guardrail['retry_after'] = $this->guardrail['retry_after'];
+            }
+
+            $out['guardrail'] = $guardrail;
         }
 
         return $out;

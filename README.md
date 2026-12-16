@@ -5,7 +5,7 @@
 [![PHP](https://img.shields.io/badge/PHP-8.0%E2%80%938.5-777bb4)](docs/compatibility.md)
 [![Laravel](https://img.shields.io/badge/Laravel-8%E2%80%9313-ff2d20)](docs/compatibility.md)
 
-> **Discovery engine + read execution + review + dynamic corroboration + knowledge base + confirmed writes (1.5).** The package statically analyzes an existing
+> **Discovery engine + read execution + review + dynamic corroboration + knowledge base + confirmed writes + guardrails (1.6).** The package statically analyzes an existing
 > Laravel application and discovers **candidate business operations** — with source-cited
 > evidence. Discovery never executes your business logic and never modifies your source code.
 >
@@ -30,8 +30,12 @@
 >
 > Since 1.5 the assistant can **propose** changes to your data: the model only proposes, a developer
 > must have signed the write off, the user confirms the exact payload, and your own route runs once.
-> Off by default. See [Write operations](docs/writes.md). The discovery command and JSON report
-> format are a stable contract since 1.0.0.
+> Off by default. See [Write operations](docs/writes.md).
+>
+> Since 1.6 every chat runs under **guardrails**: a daily token budget per user (200 000 by default),
+> loop guards, a tool-call rate limit, and local ranking of large tool sets. **On by default; they need a
+> real cache store** (`AI_ASSISTANT_GUARDRAILS=false` switches them off). See [Guardrails](docs/guardrails.md).
+> The discovery command and JSON report format are a stable contract since 1.0.0.
 
 ## Why
 
@@ -137,6 +141,26 @@ values once settled; replays return the stored outcome and a crash is never re-r
 transaction, `DELETE` still excluded.** Samples: [`examples/writes/`](examples/writes). Full guide:
 [Write operations](docs/writes.md).
 
+## Guardrails (1.6)
+
+Every chat reserves its worst-case tokens on a **daily budget** before a model call is sent and commits the
+provider's real usage afterwards, so a runaway user, tenant or application stops spending. A model that keeps
+calling the same tool is stopped, tool calls are rate limited, and above 40 tools only the ones a conversation
+needs are offered (ranked locally, English and Arabic).
+
+```bash
+AI_ASSISTANT_BUDGET_USER_DAILY=200000           # the default; 0 = unlimited
+AI_ASSISTANT_BUDGET_TENANT_DAILY=2000000        # optional, also AI_ASSISTANT_BUDGET_GLOBAL_DAILY
+php artisan ai:usage --user=1                   # what a user has used today
+php artisan ai:usage reset --user=1 --yes       # audited
+```
+
+An exhausted user gets HTTP 429 with `Retry-After` before anything is sent; a budget that runs out mid-chat is a
+200 with a `guardrail` key and **no tool runs after it**. **On by default**, and counters live in your cache:
+`null`/`array` stores make chat answer 503 until you set a real store or `AI_ASSISTANT_GUARDRAILS=false`. Budgets
+are cost controls, not billing records. Samples: [`examples/guardrails/`](examples/guardrails). Full guide:
+[Guardrails](docs/guardrails.md).
+
 ## Documentation
 
 | | |
@@ -150,6 +174,7 @@ transaction, `DELETE` still excluded.** Samples: [`examples/writes/`](examples/w
 | [Dynamic corroboration](docs/dynamic.md) | Runtime traces from your tests, safety guard, rules, `ai:traces` |
 | [Write operations](docs/writes.md) | Proposed writes the user confirms: locks, sign-off, confirmation API, storage, audit, limits |
 | [Knowledge base](docs/knowledge.md) | Cited answers from your documents: front matter, tenants, audiences, `ai:knowledge`, safety |
+| [Guardrails](docs/guardrails.md) | Token budgets, loop and rate guards, tool ranking, `ai:usage`, 429/503, audit, the master switch |
 | [Business operations](docs/concepts/business-operations.md) | Grouping, slugs, kinds |
 | [Evidence model](docs/concepts/evidence-model.md) | Strengths, citations, completeness, eligibility |
 | [Security model](docs/concepts/security-model.md) | Authentication vs authorization vs ownership |
@@ -159,7 +184,7 @@ transaction, `DELETE` still excluded.** Samples: [`examples/writes/`](examples/w
 | [Troubleshooting](docs/troubleshooting.md) | Install issues, empty results, cache |
 | [Releasing & versioning](docs/releasing.md) | Version policy and release checklist |
 | [Roadmap](docs/roadmap.md) | What comes after discovery |
-| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest, a knowledge sample and a write-confirmation sample, generated from the test fixtures |
+| [Examples](examples/README.md) | Real reports, a trace, an `overrides.json`, a tool manifest, a knowledge sample, a write-confirmation sample and a guardrails sample, generated from the test fixtures |
 | [Changelog](CHANGELOG.md) · [ADRs](docs/adr/README.md) | History and design decisions |
 
 ## Compatibility
@@ -174,7 +199,7 @@ composer test     # phpunit
 composer lint     # pint --test
 ```
 
-1391 tests. Discovery accuracy is measured as operation-level **precision/recall against
+1535 tests. Discovery accuracy is measured as operation-level **precision/recall against
 hand-labelled ground truth** for a modern fixture (`CleanShop`) and a messy one (`LegacyShop`),
 plus a `TrickyShop` fixture of false-positive traps the engine must not fall for. Current
 fixtures: precision = recall = 1.0 — measured on these fixtures, not a claim about every app.

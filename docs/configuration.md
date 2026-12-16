@@ -180,6 +180,36 @@ The caps, `chunk_chars`, `default_audience`, `extensions`, `stop_words` and
 stale until `ai:knowledge index` runs. The tenant resolver is not a config key: bind
 `Contracts\Runtime\TenantResolver` in a service provider ([Tenants](knowledge.md#3-tenants)).
 
+## `guardrails`, `budgets` and tool ranking (1.6)
+
+Daily token budgets, loop guards, rate limits and local tool ranking. See [Guardrails](guardrails.md).
+Integers are parsed strictly and env values are passed **raw**: unset, empty or blank means the key's
+default; **only an explicit `0` turns a limit off**; anything else invalid (`abc`, `200k`, `-5`, `1.5`)
+uses the default and `ai:usage` lists a warning.
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `guardrails.enabled` | `env('AI_ASSISTANT_GUARDRAILS', true)` | **Master switch.** `false`: chat behaves exactly as in 1.5: no cache access, no budgets, no loop or rate guards, no `usage_recorded` line, no `guardrail` key. Accepts a boolean or `false`/`0`/`off`/`no`; anything unrecognised is on. Does not govern tool ranking. |
+| `guardrails.store` | `env('AI_ASSISTANT_GUARDRAIL_STORE')` (`null` = the default cache store) | Cache store for counters and rate limits. The `null` store is refused, and `array` outside the `testing` environment; `file` works on one server only. Resolved only when a store-backed limit is on. |
+| `guardrails.prefix` | `ai-assistant:guardrails:` | Cache key prefix. The key layout is internal. |
+| `guardrails.on_store_failure` | `env('AI_ASSISTANT_GUARDRAILS_ON_STORE_FAILURE', 'closed')` | `closed`: no usable store means no model call (HTTP 503 `guardrails_unavailable`). `open`: the chat runs unmetered and the trip is audited. An unknown value is read as `closed`. |
+| `guardrails.max_identical_tool_calls` | `2` | The same tool with the same arguments more than this many times in one `chat()` call is refused (`repeated_call`). `0` = off. |
+| `guardrails.max_consecutive_tool_errors` | `3` | This many consecutive failures of one tool in one `chat()` call refuse further calls to it (`tool_failing`). `0` = off. |
+| `guardrails.chats_per_minute` | `0` (off) | Chats per user per minute; over it: 429 before the model. |
+| `guardrails.tool_calls_per_minute` | `env('AI_ASSISTANT_TOOL_CALLS_PER_MINUTE', 60)` | Tool calls per user per minute; over it the call is refused and the chat stops with `rate_limited`. `0` = off. |
+| `budgets.per_user_daily` | `env('AI_ASSISTANT_BUDGET_USER_DAILY', 200000)` | Model tokens per user per day. `0` = unlimited. **On by default.** |
+| `budgets.per_tenant_daily` | `env('AI_ASSISTANT_BUDGET_TENANT_DAILY', 0)` | Tokens per tenant per day (your `TenantResolver`; a user without a tenant has no tenant scope). `0` = off. |
+| `budgets.global_daily` | `env('AI_ASSISTANT_BUDGET_GLOBAL_DAILY', 0)` | Tokens per day for the whole application. `0` = off. |
+| `budgets.timezone` | `'UTC'` | IANA zone; the budget day starts at local midnight there. Invalid = `UTC` with a warning. |
+| `budgets.weights` | `input`, `output`, `cache_creation`, `cache_read` all `1.0` | `counted = ceil(sum(weight * tokens))`. Numbers >= 0; an invalid weight is `1.0`. |
+| `budgets.pricing` | `currency` `USD`, four prices `null` | Price **per million tokens** per type, for the **displayed** cost only (never enforced). |
+| `tools.ranking.max_tools` | `40` | Tools sent per model call. Ranking applies only above this; `0` = never rank (restores the 1.5 request). |
+| `tools.ranking.context_messages` | `3` | User messages used as the ranking query (the latest counts twice). |
+| `tools.ranking.always` | `[]` | Slugs always offered (still subject to visibility). |
+| `tools.ranking.keywords` | `[]` | `slug => list<string>`: ranking-only terms in any language, never sent to the model. |
+
+The tenant resolver is not a config key: bind `Contracts\Runtime\TenantResolver` ([Tenants](knowledge.md#3-tenants)).
+
 ## `storage`
 
 | Key | Default | Description |

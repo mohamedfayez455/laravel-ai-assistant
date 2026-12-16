@@ -1,0 +1,33 @@
+{
+    "note": "Real output of `php artisan ai:usage --user=1 --json` right after the two requests above. `used` is what the provider reported for the one call that was made (1000 input + 200 output tokens); `limit` 0 would mean unlimited. Tenant and global scopes appear only when they are configured.",
+    "command": "php artisan ai:usage --user=1 --json",
+    "output": {
+        "scopes": {
+            "user": {
+                "scope": "user",
+                "day": "2026-12-10",
+                "timezone": "UTC",
+                "used": 1200,
+                "limit": 3000,
+                "remaining": 1800,
+                "exhausted": false,
+                "resets_at": "2026-12-11T00:00:00+00:00",
+                "estimated_cost": null,
+                "currency": null
+            }
+        },
+        "config": {
+            "per_user_daily": 3000,
+            "per_tenant_daily": 0,
+            "global_daily": 0,
+            "timezone": "UTC",
+            "store": null,
+            "on_store_failure": "closed",
+            "chats_per_minute": 0,
+            "tool_calls_per_minute": 60,
+            "max_identical_tool_calls": 2,
+            "max_consecutive_tool_errors": 3
+        },
+        "warnings": []
+    }
+}

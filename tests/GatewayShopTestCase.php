@@ -36,8 +36,11 @@ abstract class GatewayShopTestCase extends TestCase
 
     protected function setUp(): void
     {
-        $this->dir = sys_get_temp_dir().'/ai-gw-'.uniqid();
-        mkdir($this->dir.'/sessions', 0755, true);
+        // Unique per process and test: concurrent phpunit runs must never share (or race on) a directory.
+        $this->dir = sys_get_temp_dir().'/ai-gw-'.getmypid().'-'.uniqid('', true);
+        if (! is_dir($this->dir.'/sessions') && ! @mkdir($this->dir.'/sessions', 0755, true) && ! is_dir($this->dir.'/sessions')) {
+            throw new \RuntimeException('Cannot create '.$this->dir);
+        }
 
         parent::setUp();
 

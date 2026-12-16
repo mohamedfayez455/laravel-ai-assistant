@@ -7,11 +7,14 @@ namespace MohamedFayez\AiAssistant\Audit;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Support\Facades\Log;
 use MohamedFayez\AiAssistant\Audit\Events\ChatCompleted;
+use MohamedFayez\AiAssistant\Audit\Events\GuardrailTripped;
 use MohamedFayez\AiAssistant\Audit\Events\KnowledgeIndexed;
 use MohamedFayez\AiAssistant\Audit\Events\KnowledgeSearched;
 use MohamedFayez\AiAssistant\Audit\Events\ReviewActionRecorded;
 use MohamedFayez\AiAssistant\Audit\Events\ToolExecuted;
 use MohamedFayez\AiAssistant\Audit\Events\ToolsPublished;
+use MohamedFayez\AiAssistant\Audit\Events\UsageRecorded;
+use MohamedFayez\AiAssistant\Audit\Events\UsageReset;
 use MohamedFayez\AiAssistant\Audit\Events\WriteCancelled;
 use MohamedFayez\AiAssistant\Audit\Events\WriteConfirmed;
 use MohamedFayez\AiAssistant\Audit\Events\WriteExecuted;
@@ -69,6 +72,66 @@ final class AuditLogger
             $this->events?->dispatch(new ChatCompleted($record));
         } catch (\Throwable) {
             // A failing host listener must not break chat.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  chat_id, user_id, guard, tenant, day, timezone, calls, tokens, counted, estimated_cost, currency, scopes, metered, tools_available, tools_offered, ranked
+     */
+    public function usageRecorded(array $record): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.usage_recorded', $record);
+            } catch (\Throwable) {
+                // Auditing must not break chat.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new UsageRecorded($record));
+        } catch (\Throwable) {
+            // A failing host listener must not break chat.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  chat_id, user_id, guard, tenant, guardrail, reason, scope, tool, mode, at
+     */
+    public function guardrailTripped(array $record): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.guardrail_tripped', $record);
+            } catch (\Throwable) {
+                // Auditing must not break chat.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new GuardrailTripped($record));
+        } catch (\Throwable) {
+            // A failing host listener must not break chat.
+        }
+    }
+
+    /**
+     * @param  array<string, mixed>  $record  scope, subject, day, previous_used, via
+     */
+    public function usageReset(array $record): void
+    {
+        if ($this->enabled) {
+            try {
+                Log::channel($this->channel)->info('ai_assistant.usage_reset', $record);
+            } catch (\Throwable) {
+                // Auditing must not break the caller.
+            }
+        }
+
+        try {
+            $this->events?->dispatch(new UsageReset($record));
+        } catch (\Throwable) {
+            // A failing host listener must not break the caller.
         }
     }
 

@@ -9,7 +9,7 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 > evidence that can only add doubt ([Dynamic corroboration](dynamic.md)). Since 1.1, eligible *read* operations can be run — through your app's own middleware and
 > policies — and offered to a Claude model in a chat. See [Running reads & chat](execution.md). Since 1.4 the chat can also answer from your own
 > documents through a tenant-aware keyword search ([Knowledge base](knowledge.md)); it is off by
-> default. Since 1.5 the assistant can also *propose* a change that the user confirms before your own route runs it once, behind a developer sign-off ([Write operations](writes.md)); it is off by default too.
+> default. Since 1.5 the assistant can also *propose* a change that the user confirms before your own route runs it once, behind a developer sign-off ([Write operations](writes.md)); it is off by default too. Since 1.6 every chat runs inside **guardrails**: a daily token budget per user (200 000 tokens by default), loop guards, a tool-call rate limit and local ranking of large tool sets ([Guardrails](guardrails.md)); they are on by default and need a real cache store.
 
 ## Start here
 
@@ -24,6 +24,7 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Dynamic corroboration](dynamic.md) | Runtime traces from your own tests as non-widening evidence, `ai:traces`, the safety guard |
 | [Write operations](writes.md) | Proposed writes the user confirms: the three locks, sign-off, the confirmation API, storage, audit, limits |
 | [Knowledge base](knowledge.md) | Cited answers from your Markdown/text documents (English + Arabic BM25), tenants, audiences, `ai:knowledge`, `search_knowledge` |
+| [Guardrails](guardrails.md) | Daily token budgets, loop and rate guards, tool ranking for large tool sets, `ai:usage`, the 429/503 answers, audit, the master switch |
 
 ## Concepts
 
@@ -49,5 +50,5 @@ documentation for the current release (see [CHANGELOG](../CHANGELOG.md)).
 | [Releasing & versioning](releasing.md) | Version policy and the release checklist |
 | [Roadmap](roadmap.md) | What comes after discovery |
 | [Architecture decisions (ADRs)](adr/README.md) | Why the design is the way it is |
-| [Examples](../examples/README.md) | Real reports, a trace file, `overrides.json`, a tool manifest, a knowledge sample and a write-confirmation sample to look at |
-| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design (implemented through 1.5.0) |
+| [Examples](../examples/README.md) | Real reports, a trace file, `overrides.json`, a tool manifest, a knowledge sample, a write-confirmation sample and a guardrails sample to look at |
+| [Target architecture](../ARCHITECTURE-DESIGN-v2.md) | The full long-term design (implemented through 1.6.0) |

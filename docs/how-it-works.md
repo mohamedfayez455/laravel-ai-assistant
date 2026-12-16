@@ -103,6 +103,16 @@ payload-bound pending confirmation in the cache; the user confirms it through a 
 PHP API), and only then is the bound payload dispatched, once, as the same sub-request used for
 reads but with a JSON body. See [Write operations](writes.md).
 
+## 10. Guardrails (runtime, separate from discovery)
+
+Since 1.6 the chat loop is wrapped by a guardrail plane. Before each model call the package estimates its
+input and **reserves** `estimate + max_tokens` on the user's (and tenant's and global) daily counter in the
+Laravel cache; after the answer it commits the provider's real usage. A refused reservation means nothing
+is sent; if the next call cannot be afforded after a `tool_use`, no tool runs. Loop guards (identical call,
+failing tool) and a per-minute tool-call limit work per user. Above `tools.ranking.max_tools` a local BM25
+ranker over the user's own words chooses which tools each call offers. Nothing is analysed during a request
+beyond that, and nothing leaves the server. See [Guardrails](guardrails.md).
+
 ## Source layout
 
 ```
@@ -113,10 +123,12 @@ src/
 ├── Confirmation/    pending writes: manager, encrypted cache store, public shape
 ├── Dynamic/         trace recorder, writer and reader (internal trace format)
 ├── Knowledge/       ingest, tokenizer, signed partition index, BM25 search, search_knowledge tool
+├── Guardrails/      token budgets (reserve/commit), loop and rate guards, counter store, usage API
 ├── Tenancy/         tenant keys and the default TenantResolver
+├── Tools/           tool manifest, registry, local tool ranking
 ├── Reporting/       JSON, Markdown, CLI renderers
 ├── Support/         cache, metrics, package version, output directories
-└── Console/         ai:discover, ai:traces, ai:knowledge, …
+└── Console/         ai:discover, ai:traces, ai:knowledge, ai:usage, …
 ```
 
 Next: [Compatibility](compatibility.md)

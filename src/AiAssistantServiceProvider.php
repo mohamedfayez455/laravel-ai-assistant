@@ -21,6 +21,7 @@ use MohamedFayez\AiAssistant\Console\KnowledgeCommand;
 use MohamedFayez\AiAssistant\Console\PublishToolsCommand;
 use MohamedFayez\AiAssistant\Console\ReviewCommand;
 use MohamedFayez\AiAssistant\Console\TracesCommand;
+use MohamedFayez\AiAssistant\Console\UsageCommand;
 use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Dynamic\Recording\RecordingGuard;
 use MohamedFayez\AiAssistant\Dynamic\Recording\TraceRecorder;
@@ -33,6 +34,14 @@ use MohamedFayez\AiAssistant\Execution\Redactor;
 use MohamedFayez\AiAssistant\Execution\RequestScope;
 use MohamedFayez\AiAssistant\Execution\ResponseInterpreter;
 use MohamedFayez\AiAssistant\Execution\SubRequestFactory;
+use MohamedFayez\AiAssistant\Guardrails\BudgetLedger;
+use MohamedFayez\AiAssistant\Guardrails\DayClock;
+use MohamedFayez\AiAssistant\Guardrails\GuardrailConfig;
+use MohamedFayez\AiAssistant\Guardrails\Guardrails;
+use MohamedFayez\AiAssistant\Guardrails\GuardrailStore;
+use MohamedFayez\AiAssistant\Guardrails\RateGuard;
+use MohamedFayez\AiAssistant\Guardrails\TokenCounter;
+use MohamedFayez\AiAssistant\Guardrails\UsageManager;
 use MohamedFayez\AiAssistant\Knowledge\KnowledgeManager;
 use MohamedFayez\AiAssistant\Knowledge\KnowledgeTool;
 use MohamedFayez\AiAssistant\Llm\Anthropic\AnthropicProvider;
@@ -46,6 +55,7 @@ use MohamedFayez\AiAssistant\Support\FileLock;
 use MohamedFayez\AiAssistant\Support\PackageVersion;
 use MohamedFayez\AiAssistant\Tenancy\DefaultTenantResolver;
 use MohamedFayez\AiAssistant\Tools\ToolManifest;
+use MohamedFayez\AiAssistant\Tools\ToolRanker;
 use MohamedFayez\AiAssistant\Tools\ToolRegistry;
 
 final class AiAssistantServiceProvider extends ServiceProvider
@@ -178,6 +188,55 @@ final class AiAssistantServiceProvider extends ServiceProvider
             $app->make(KnowledgeTool::class),
             // Lazy: a read-only chat never builds the confirmation machinery.
             static fn (): ConfirmationManager => $app->make(ConfirmationManager::class),
+            $app->make(Guardrails::class),
+            // Defaults live in ToolRanker: mergeConfigFrom is shallow, so an old published config lacks the ranking keys.
+            new ToolRanker((array) $app['config']->get('ai-assistant.tools.ranking', [])),
+        ));
+
+        // Guardrails (ADR 0014): all non-shared, collaborators and config only. The cache is resolved only when a counter is used.
+        $this->app->bind(GuardrailConfig::class, fn (Container $app): GuardrailConfig => new GuardrailConfig(
+            (array) $app['config']->get('ai-assistant.guardrails', []),
+            (array) $app['config']->get('ai-assistant.budgets', []),
+        ));
+
+        $this->app->bind(DayClock::class, fn (Container $app): DayClock => new DayClock($app->make(GuardrailConfig::class)->timezone()));
+
+        $this->app->bind(TokenCounter::class, fn (Container $app): TokenCounter => new TokenCounter($app->make(GuardrailConfig::class)));
+
+        $this->app->bind(GuardrailStore::class, fn (Container $app): GuardrailStore => new GuardrailStore(
+            $app->make(CacheFactory::class),
+            $app->make(GuardrailConfig::class),
+            method_exists($app, 'environment') && $app->environment('testing'),
+        ));
+
+        $this->app->bind(BudgetLedger::class, fn (Container $app): BudgetLedger => new BudgetLedger(
+            $app->make(GuardrailStore::class),
+            $app->make(GuardrailConfig::class),
+            $app->make(DayClock::class),
+            $app->make(TenantResolver::class),
+        ));
+
+        $this->app->bind(RateGuard::class, fn (Container $app): RateGuard => new RateGuard(
+            $app->make(GuardrailStore::class),
+            $app->make(GuardrailConfig::class),
+        ));
+
+        $this->app->bind(Guardrails::class, fn (Container $app): Guardrails => new Guardrails(
+            $app->make(GuardrailConfig::class),
+            $app->make(GuardrailStore::class),
+            $app->make(BudgetLedger::class),
+            $app->make(RateGuard::class),
+            $app->make(DayClock::class),
+            $app->make(TokenCounter::class),
+            $app->make(AuditLogger::class),
+        ));
+
+        $this->app->bind(UsageManager::class, fn (Container $app): UsageManager => new UsageManager(
+            $app->make(BudgetLedger::class),
+            $app->make(GuardrailStore::class),
+            $app->make(GuardrailConfig::class),
+            $app->make(DayClock::class),
+            $app->make(AuditLogger::class),
         ));
 
         // Single-tenant by default; the host binds its own TenantResolver to scope knowledge per tenant.
@@ -227,6 +286,7 @@ final class AiAssistantServiceProvider extends ServiceProvider
                 PublishToolsCommand::class,
                 ReviewCommand::class,
                 TracesCommand::class,
+                UsageCommand::class,
             ]);
         }
     }

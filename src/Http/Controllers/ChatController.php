@@ -54,6 +54,25 @@ final class ChatController
             return response()->json(['message' => 'The assistant is unavailable.'], 500);
         }
 
+        // A guardrail refused the chat before anything was sent: 429 + Retry-After for limits, 503 when the limits cannot be checked.
+        $guardrail = $result->guardrail;
+        if ($guardrail !== null && ($guardrail['before_model'] ?? false) === true) {
+            $status = (string) $guardrail['status'];
+
+            if ($status === 'budget_exceeded' || $status === 'rate_limited') {
+                $retry = max(1, (int) ($guardrail['retry_after'] ?? 1));
+
+                return response()->json([
+                    'message' => $result->reply,
+                    'status' => $status,
+                    'scope' => $guardrail['scope'] ?? null,
+                    'retry_after' => $retry,
+                ], 429)->header('Retry-After', (string) $retry);
+            }
+
+            return response()->json(['message' => 'The assistant is unavailable.', 'status' => $status], 503);
+        }
+
         return response()->json($result->toArray());
     }
 

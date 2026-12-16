@@ -1,0 +1,13 @@
+{
+    "note": "Real output of the package: the same user asks again the same day. The reservation for the next model call is refused before anything is sent, so the answer is HTTP 429 with a Retry-After header (seconds until the next budget day starts: midnight UTC, here 14 hours after the fixed clock).",
+    "http_status": 429,
+    "headers": {
+        "Retry-After": "50400"
+    },
+    "body": {
+        "message": "The assistant's daily usage limit has been reached. Please try again later.",
+        "status": "budget_exceeded",
+        "scope": "user",
+        "retry_after": 50400
+    }
+}

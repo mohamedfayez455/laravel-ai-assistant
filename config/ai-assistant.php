@@ -168,6 +168,18 @@ return [
         // ai:publish-tools and a rollback warn when a published write's discovery report is older than this
         // (hours, 0 = never) or than the newest PHP file; they always print its generated_at and sha256.
         'write_report_max_age_hours' => 168,
+
+        // Large tool sets (ADR 0014): above `max_tools` only the most relevant tools are sent per model call, chosen
+        // locally from the user's messages. Ranking never grants access. 0 = never rank.
+        'ranking' => [
+            'max_tools' => 40,
+            // User messages used as the query (the latest counts twice).
+            'context_messages' => 3,
+            // Slugs always offered (still subject to visibility).
+            'always' => [],
+            // slug => list<string>: ranking-only terms in any language, never sent to the model.
+            'keywords' => [],
+        ],
     ],
 
     /*
@@ -296,6 +308,48 @@ return [
 
         // null = the package's default system prompt.
         'system_prompt' => null,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Guardrails — token budgets, loop guards, rate limits (ADR 0014)
+    |--------------------------------------------------------------------------
+    |
+    | Counters live in the Laravel cache (needs a shared store: redis, memcached, database,
+    | dynamodb; `file` for a single server). The null store and, outside tests, the array store
+    | are refused. 0 turns a limit off; an empty or invalid value (env included, passed raw) falls back to that key's default.
+    */
+
+    'guardrails' => [
+        // Master switch. false: no counter store access, no budgets, no loop or rate guards, no usage_recorded audit
+        // line, no `guardrail` key: chat behaves as in 1.5. Tool ranking is separate (tools.ranking.max_tools, 0 = never).
+        'enabled' => env('AI_ASSISTANT_GUARDRAILS', true),
+        // Cache store name for counters and rate limits. null = the default cache store.
+        'store' => env('AI_ASSISTANT_GUARDRAIL_STORE'),
+        'prefix' => 'ai-assistant:guardrails:',
+        // closed: no usable counter store means no model call (503). open: the chat runs unmetered (audited).
+        'on_store_failure' => env('AI_ASSISTANT_GUARDRAILS_ON_STORE_FAILURE', 'closed'),
+        // The same tool with the same arguments more than this many times in one chat() call is refused (0 = off).
+        'max_identical_tool_calls' => 2,
+        // This many consecutive failures of one tool in one chat() call refuse further calls to it (0 = off).
+        'max_consecutive_tool_errors' => 3,
+        // Per user, 0 = off.
+        'chats_per_minute' => 0,
+        // Per user, 0 = off.
+        'tool_calls_per_minute' => env('AI_ASSISTANT_TOOL_CALLS_PER_MINUTE', 60),
+    ],
+
+    'budgets' => [
+        // Model tokens per day, 0 = unlimited.
+        'per_user_daily' => env('AI_ASSISTANT_BUDGET_USER_DAILY', 200000),
+        'per_tenant_daily' => env('AI_ASSISTANT_BUDGET_TENANT_DAILY', 0),
+        'global_daily' => env('AI_ASSISTANT_BUDGET_GLOBAL_DAILY', 0),
+        // The day starts at local midnight in this IANA zone.
+        'timezone' => 'UTC',
+        // counted = ceil(sum(weight * tokens)); raw tokens by default.
+        'weights' => ['input' => 1.0, 'output' => 1.0, 'cache_creation' => 1.0, 'cache_read' => 1.0],
+        // Per million tokens, DISPLAY only (never enforced).
+        'pricing' => ['currency' => 'USD', 'input' => null, 'output' => null, 'cache_creation' => null, 'cache_read' => null],
     ],
 
     /*

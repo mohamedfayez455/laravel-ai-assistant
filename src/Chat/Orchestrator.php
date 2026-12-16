@@ -15,6 +15,8 @@ use MohamedFayez\AiAssistant\Execution\ExecutionGateway;
 use MohamedFayez\AiAssistant\Execution\ExecutionScope;
 use MohamedFayez\AiAssistant\Execution\Redactor;
 use MohamedFayez\AiAssistant\Execution\ToolResult;
+use MohamedFayez\AiAssistant\Guardrails\ChatGuard;
+use MohamedFayez\AiAssistant\Guardrails\Guardrails;
 use MohamedFayez\AiAssistant\Knowledge\KnowledgeTool;
 use MohamedFayez\AiAssistant\Llm\Contracts\LlmProvider;
 use MohamedFayez\AiAssistant\Llm\LlmException;
@@ -22,6 +24,7 @@ use MohamedFayez\AiAssistant\Llm\LlmRequest;
 use MohamedFayez\AiAssistant\Llm\LlmResponse;
 use MohamedFayez\AiAssistant\Llm\Message;
 use MohamedFayez\AiAssistant\Tools\ToolDefinition;
+use MohamedFayez\AiAssistant\Tools\ToolRanker;
 use MohamedFayez\AiAssistant\Tools\ToolRegistry;
 
 /**
@@ -37,6 +40,8 @@ final class Orchestrator
     public const LIMIT_REPLY = 'I could not complete this within the allowed limits.';
 
     public const UNAVAILABLE_REPLY = 'The assistant tools are currently unavailable.';
+
+    public const BUDGET_REPLY = 'The assistant\'s daily usage limit has been reached. Please try again later.';
 
     public const RECURSION_REPLY = 'The assistant cannot be started from inside a tool call.';
 
@@ -60,6 +65,9 @@ final class Orchestrator
         private array $config = [],
         private ?KnowledgeTool $knowledge = null,
         private ?\Closure $confirmations = null,
+        private ?Guardrails $guardrails = null,
+        // ADR 0014 section 8: null = every tool is offered, as in 1.5.
+        private ?ToolRanker $ranker = null,
     ) {}
 
     /**
@@ -86,6 +94,13 @@ final class Orchestrator
             return $this->finish($chatId, $user, self::UNAVAILABLE_REPLY, $transcript, [], 'tools_unavailable', $usage, 0);
         }
 
+        // Store usability, tenant, chats per minute and an already exhausted scope are decided before anything is sent.
+        $guard = $this->guardrails?->start($ctx, $chatId);
+        $refusal = $guard?->refusal();
+        if ($refusal !== null) {
+            return $this->finish($chatId, $user, $this->replyFor($refusal['stop']), $transcript, [], $refusal['stop'], $usage, 0, [], [], $refusal['guardrail']);
+        }
+
         $advertised = [];
         foreach ($tools as $tool) {
             $advertised[$tool->name] = $tool;
@@ -101,6 +116,22 @@ final class Orchestrator
             $tools[] = $this->knowledge->spec();
         }
 
+        // Large tool sets: one selection per run, so the tool list is identical on every call. Never grants access:
+        // a tool that was not offered is not in $advertised and answers unknown_tool like a nonexistent name.
+        $available = count($tools);
+        $ranked = false;
+        if ($this->ranker !== null) {
+            $ranking = $this->ranker->rank($tools, $transcript);
+            $tools = $ranking->tools;
+            $ranked = $ranking->ranked;
+            $advertised = [];
+            foreach ($tools as $tool) {
+                if ($tool instanceof ToolDefinition) {
+                    $advertised[$tool->name] = $tool;
+                }
+            }
+        }
+
         $maxIterations = max(1, (int) ($this->config['max_iterations'] ?? 5));
         $maxToolCalls = max(0, (int) ($this->config['max_tool_calls'] ?? 10));
         $maxDuration = (float) ($this->config['max_duration_seconds'] ?? 60);
@@ -108,7 +139,7 @@ final class Orchestrator
         foreach ($advertised as $tool) {
             $writes = $writes || $tool->isWrite();
         }
-        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge, $writes);
+        $system = SystemPrompt::build($this->config['system_prompt'] ?? null, $knowledge, $writes, $ranked);
         $gateway = $this->gateway->withChatId($chatId);
         $started = hrtime(true);
         $calls = [];
@@ -118,6 +149,7 @@ final class Orchestrator
         $iterations = 0;
         $stop = 'max_iterations';
         $reply = self::EXHAUSTED_REPLY;
+        $guardrail = null;
 
         // While this loop runs, no confirmation can be given in this process (the model must never confirm).
         $this->scope->enterChat();
@@ -133,9 +165,30 @@ final class Orchestrator
                     break;
                 }
 
-                $iterations++;
                 $request = new LlmRequest($system, $transcript, $tools, (int) ($this->config['max_tokens'] ?? 1024), $remaining);
-                $response = $this->provider->send($request);
+
+                // Reserve the worst case of this call on every budget scope; a refusal means it is not sent.
+                $refusal = $guard?->beforeCall($request);
+                if ($refusal !== null) {
+                    $stop = $refusal['stop'];
+                    $reply = $this->replyFor($stop);
+                    $guardrail = $refusal['guardrail'];
+
+                    break;
+                }
+
+                $iterations++;
+
+                try {
+                    $response = $this->provider->send($request);
+                } catch (\Throwable $e) {
+                    // Nothing was billed for a failed call: give the reservation back.
+                    $guard?->afterError();
+
+                    throw $e;
+                }
+
+                $guard?->afterCall($response);
                 $usage = $this->addUsage($usage, $response);
                 $transcript[] = Message::assistantBlocks($response->content);
 
@@ -147,8 +200,26 @@ final class Orchestrator
                     break;
                 }
 
+                // No tool runs when the next model call could not be afforded: its result could never be read.
+                $refusal = $guard?->canContinue(new LlmRequest($system, $transcript, $tools, (int) ($this->config['max_tokens'] ?? 1024)));
+                if ($refusal !== null) {
+                    $status = $refusal['stop'] === 'budget_exceeded' ? 'budget_exceeded' : 'guardrails_unavailable';
+                    $results = [];
+                    foreach ($uses as $use) {
+                        $calls[] = ['name' => $this->label($use['name'] ?? ''), 'status' => $status, 'ms' => 0];
+                        $results[] = Message::toolResultBlock((string) ($use['id'] ?? ''), $this->content(ToolResult::error($status, ChatGuard::TOOL_MESSAGES[$status])), true);
+                    }
+                    $transcript[] = Message::toolResults($results);
+                    $stop = $refusal['stop'];
+                    $reply = $this->replyFor($stop);
+                    $guardrail = $refusal['guardrail'];
+
+                    break;
+                }
+
                 $results = [];
                 $limit = null;
+                $guardStop = null;
                 foreach ($uses as $use) {
                     if (count($calls) >= $maxToolCalls) {
                         $limit = 'tool_limit';
@@ -156,11 +227,34 @@ final class Orchestrator
                         $limit = 'time_limit';
                     }
 
-                    $result = $limit !== null
-                        ? ToolResult::error('limit_reached', 'Tool call limit reached for this conversation.')
-                        : ($knowledge && ($use['name'] ?? null) === KnowledgeTool::NAME
-                            ? $this->runKnowledge($use, $ctx, $chatId, $refCount, $sources)
-                            : $this->runTool($gateway, $advertised, $use, $ctx, $chatId, $pending));
+                    $name = $use['name'] ?? null;
+                    $known = is_string($name) && (isset($advertised[$name]) || ($knowledge && $name === KnowledgeTool::NAME));
+
+                    if ($limit !== null || $guardStop !== null) {
+                        $result = ToolResult::error('limit_reached', 'Tool call limit reached for this conversation.');
+                    } else {
+                        $refused = null;
+                        if ($guard !== null && $known) {
+                            $input = $use['input'] ?? [];
+                            $refused = $guard->beforeTool($name, is_array($input) ? $input : ['__invalid' => true], $this->label($name));
+                        }
+
+                        if ($refused !== null) {
+                            // A refused call is never dispatched; it is still a call the model made.
+                            $result = ToolResult::error($refused['status'], $refused['message']);
+                            if ($refused['stop'] !== null) {
+                                $guardStop = $refused;
+                            }
+                        } else {
+                            $result = $knowledge && $name === KnowledgeTool::NAME
+                                ? $this->runKnowledge($use, $ctx, $chatId, $refCount, $sources)
+                                : $this->runTool($gateway, $advertised, $use, $ctx, $chatId, $pending);
+
+                            if ($guard !== null && $known) {
+                                $guard->afterTool($name, $result);
+                            }
+                        }
+                    }
 
                     $calls[] = ['name' => $this->label($use['name'] ?? ''), 'status' => $result->status, 'ms' => $result->durationMs];
                     // A proposed write is not an error: the model must not retry it.
@@ -175,9 +269,18 @@ final class Orchestrator
 
                     break;
                 }
+
+                if ($guardStop !== null) {
+                    $stop = $guardStop['stop'];
+                    $reply = $this->replyFor($stop);
+                    $guardrail = $guardStop['guardrail'];
+
+                    break;
+                }
             }
         } catch (\Throwable $e) {
             // The audit record is written even when the provider fails.
+            $guard?->recordUsage($available, count($tools), $ranked);
             $this->audit->chatCompleted($this->auditRecord($chatId, $user, $iterations, count($calls), 'error', $usage));
 
             throw $e;
@@ -188,7 +291,18 @@ final class Orchestrator
         // A transcript must never end with tool_use blocks nobody answered.
         $transcript = $this->dropUnansweredToolUses($transcript);
 
-        return $this->finish($chatId, $user, $reply, $transcript, $calls, $stop, $usage, $iterations, array_values($sources), $pending);
+        $guard?->recordUsage($available, count($tools), $ranked);
+
+        return $this->finish($chatId, $user, $reply, $transcript, $calls, $stop, $usage, $iterations, array_values($sources), $pending, $guardrail);
+    }
+
+    private function replyFor(string $stop): string
+    {
+        return match ($stop) {
+            'budget_exceeded' => self::BUDGET_REPLY,
+            'rate_limited', 'loop_detected' => self::LIMIT_REPLY,
+            default => self::UNAVAILABLE_REPLY,
+        };
     }
 
     /**
@@ -382,8 +496,9 @@ final class Orchestrator
      * @param  array<string, int>  $usage
      * @param  list<array{ref: string, source: string, title: string, heading: string}>  $sources
      * @param  list<array<string, mixed>>  $pending
+     * @param  array<string, mixed>|null  $guardrail
      */
-    private function finish(string $chatId, Authenticatable $user, string $reply, array $transcript, array $calls, string $stop, array $usage, int $iterations, array $sources = [], array $pending = []): ChatResult
+    private function finish(string $chatId, Authenticatable $user, string $reply, array $transcript, array $calls, string $stop, array $usage, int $iterations, array $sources = [], array $pending = [], ?array $guardrail = null): ChatResult
     {
         $this->audit->chatCompleted($this->auditRecord($chatId, $user, $iterations, count($calls), $stop, $usage));
 
@@ -396,6 +511,7 @@ final class Orchestrator
             $chatId,
             $sources,
             $pending,
+            $guardrail,
         );
     }
 }

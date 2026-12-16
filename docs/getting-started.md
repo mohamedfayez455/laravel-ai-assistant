@@ -114,11 +114,19 @@ Your UI then shows each pending change and posts the user's confirmation to a pa
 runs your own route once. Read [Write operations](writes.md) first (the three locks, the CSRF
 requirement, storage). Samples: [`examples/writes/`](../examples/writes).
 
+## Guardrails come with the chat (1.6)
+
+Once the chat runs, it runs under [guardrails](guardrails.md): a daily budget of **200 000 tokens per user**,
+60 tool calls per user per minute and loop guards, all on by default. The counters live in your Laravel cache,
+so use a real shared store (`redis`, `memcached`, `database`, `file` on one server); with the `null` or `array`
+store chat answers HTTP 503 until you do, or set `AI_ASSISTANT_GUARDRAILS=false`. See what a user has used with
+`php artisan ai:usage --user=ID`. Samples: [`examples/guardrails/`](../examples/guardrails).
+
 ## Beyond discovery
 
 Publish the safe reads as tools and run them as the current user ([Running reads & chat](execution.md)),
 review or rename what is published ([Review API](review.md)), and, once you trust it, let the user confirm
-signed-off writes ([Write operations](writes.md)). Real output of every step is in
+signed-off writes ([Write operations](writes.md)), all under [guardrails](guardrails.md). Real output of every step is in
 [`examples/`](../examples/README.md).
 
 ## Run it again

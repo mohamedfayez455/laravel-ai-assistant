@@ -183,6 +183,45 @@ A **200** with `performed: "no"` means your own route refused (a 403, a 422 with
 `csrf_rejected` means the sub-request that runs your route had no usable session token; the host has
 no session for it.
 
+## Guardrails: the chat refuses or stops
+
+See [Guardrails](guardrails.md). Operator causes are in the server log (`ai_assistant.guardrails: …`); users only
+see generic answers.
+
+- **HTTP 429 `budget_exceeded` (with `Retry-After`).** The user's daily token budget (`budgets.per_user_daily`,
+  200 000 by default) cannot pay for another model call: the remaining budget must cover the estimated input plus
+  `llm.anthropic.max_tokens`. Check with `php artisan ai:usage --user=ID`. It resets at midnight in
+  `budgets.timezone` (UTC). Raise the budget, shorten histories (`http.max_total_chars`), or reset a counter with
+  `ai:usage reset --user=ID`. `scope: "shared"` means a tenant or global budget ran out. `AI_ASSISTANT_BUDGET_USER_DAILY=0`
+  removes the per-user limit.
+- **HTTP 503 `guardrails_unavailable` after upgrading to 1.6.** The counters cannot be kept: the default cache store
+  is `null` or `array` (outside tests), or the store fails. The log line `ai_assistant.guardrails: the usage counters
+  cannot be used (…)` names the reason. Two fixes: (1) set a real shared store (`guardrails.store` /
+  `AI_ASSISTANT_GUARDRAIL_STORE`, or `CACHE_DRIVER`: `redis`, `memcached`, `database`, `dynamodb`, `file` on one
+  server); (2) set `AI_ASSISTANT_GUARDRAILS=false` to run as in 1.5. Hosts that value availability over spend can set
+  `AI_ASSISTANT_GUARDRAILS_ON_STORE_FAILURE=open`.
+- **503 and the log says `user_unidentified`.** The authenticated user's `getAuthIdentifier()` returned `null`, an array
+  or an empty value, so no per-user bucket can be kept (refused even with `on_store_failure = open`). Fix the model's
+  identifier, or switch the guardrails off.
+- **503 `tenant_unresolved`.** A tenant budget is on (`budgets.per_tenant_daily` above 0) and your `TenantResolver`
+  threw or returned an invalid key. Fix the resolver or set the tenant budget to `0`.
+- **The chat stopped with `loop_detected`.** The model asked for the same tool with the same arguments again and
+  again, or kept calling a failing tool (`max_identical_tool_calls`, `max_consecutive_tool_errors`). The first refusal
+  is returned to the model as `repeated_call` or `tool_failing`; the second ends the chat. Look at the failing tool
+  (`tool_calls` in the result) rather than raising the guards; `0` switches one off.
+- **`rate_limited`.** `tool_calls_per_minute` (60) or `chats_per_minute` was exceeded for that user; `retry_after` says
+  when. Scripted callers can raise it, or set `AI_ASSISTANT_TOOL_CALLS_PER_MINUTE=0`.
+- **A tool is not offered to the model (`unknown_tool`) although it is published.** With more than
+  `tools.ranking.max_tools` (40) tools only the best matches for the user's own messages are sent. Add the slug to
+  `tools.ranking.always`, add `tools.ranking.keywords['slug'] = [...]` (any language, never sent to the model), improve
+  its description, or set `tools.ranking.max_tools = 0` to send everything as in 1.5. `usage_recorded` shows
+  `tools_available`, `tools_offered` and `ranked`.
+- **Warnings in `ai:usage`.** An invalid value fell back to its default: a non-numeric or negative limit or env value
+  (`200k`, `abc`), an unknown `on_store_failure`, timezone or weight, or the `file` store note. Only an explicit `0`
+  switches a limit off.
+- **Budgets look wrong after a cache flush.** Counters live in the cache: a flush or eviction gives budget back. Use a
+  non-evicting store and persist `usage_recorded` events if you need accounting.
+
 ## The command exits with code 1
 
 An option value was invalid, or a report could not be written. The error line says which.

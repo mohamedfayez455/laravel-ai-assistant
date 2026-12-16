@@ -1,0 +1,3314 @@
+[
+    {
+        "name": "erp_invoice_list",
+        "slug": "erp.invoice_list",
+        "description": "List the invoices of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_invoice_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_invoice_show",
+        "slug": "erp.invoice_show",
+        "description": "Show the details of one invoice.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_invoice_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_invoice_download",
+        "slug": "erp.invoice_download",
+        "description": "Download one invoice as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_invoice_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_invoice_search",
+        "slug": "erp.invoice_search",
+        "description": "Search the invoices by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_invoice_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_invoice_history",
+        "slug": "erp.invoice_history",
+        "description": "Show the history of one invoice.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_invoice_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_order_list",
+        "slug": "erp.order_list",
+        "description": "List the orders of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_order_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_order_show",
+        "slug": "erp.order_show",
+        "description": "Show the details of one order.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_order_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_order_download",
+        "slug": "erp.order_download",
+        "description": "Download one order as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_order_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_order_search",
+        "slug": "erp.order_search",
+        "description": "Search the orders by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_order_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_order_history",
+        "slug": "erp.order_history",
+        "description": "Show the history of one order.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_order_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_shipment_list",
+        "slug": "erp.shipment_list",
+        "description": "List the shipments of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_shipment_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_shipment_show",
+        "slug": "erp.shipment_show",
+        "description": "Show the details of one shipment.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_shipment_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_shipment_download",
+        "slug": "erp.shipment_download",
+        "description": "Download one shipment as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_shipment_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_shipment_search",
+        "slug": "erp.shipment_search",
+        "description": "Search the shipments by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_shipment_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_shipment_history",
+        "slug": "erp.shipment_history",
+        "description": "Show the history of one shipment.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_shipment_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_customer_list",
+        "slug": "erp.customer_list",
+        "description": "List the customers of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_customer_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_customer_show",
+        "slug": "erp.customer_show",
+        "description": "Show the details of one customer.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_customer_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_customer_download",
+        "slug": "erp.customer_download",
+        "description": "Download one customer as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_customer_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_customer_search",
+        "slug": "erp.customer_search",
+        "description": "Search the customers by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_customer_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_customer_history",
+        "slug": "erp.customer_history",
+        "description": "Show the history of one customer.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_customer_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_product_list",
+        "slug": "erp.product_list",
+        "description": "List the products of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_product_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_product_show",
+        "slug": "erp.product_show",
+        "description": "Show the details of one product.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_product_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_product_download",
+        "slug": "erp.product_download",
+        "description": "Download one product as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_product_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_product_search",
+        "slug": "erp.product_search",
+        "description": "Search the products by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_product_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_product_history",
+        "slug": "erp.product_history",
+        "description": "Show the history of one product.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_product_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_payment_list",
+        "slug": "erp.payment_list",
+        "description": "List the payments of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_payment_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_payment_show",
+        "slug": "erp.payment_show",
+        "description": "Show the details of one payment.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_payment_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_payment_download",
+        "slug": "erp.payment_download",
+        "description": "Download one payment as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_payment_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_payment_search",
+        "slug": "erp.payment_search",
+        "description": "Search the payments by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_payment_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_payment_history",
+        "slug": "erp.payment_history",
+        "description": "Show the history of one payment.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_payment_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_refund_list",
+        "slug": "erp.refund_list",
+        "description": "List the refunds of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_refund_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_refund_show",
+        "slug": "erp.refund_show",
+        "description": "Show the details of one refund.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_refund_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_refund_download",
+        "slug": "erp.refund_download",
+        "description": "Download one refund as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_refund_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_refund_search",
+        "slug": "erp.refund_search",
+        "description": "Search the refunds by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_refund_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_refund_history",
+        "slug": "erp.refund_history",
+        "description": "Show the history of one refund.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_refund_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_ticket_list",
+        "slug": "erp.ticket_list",
+        "description": "List the tickets of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_ticket_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_ticket_show",
+        "slug": "erp.ticket_show",
+        "description": "Show the details of one ticket.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_ticket_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_ticket_download",
+        "slug": "erp.ticket_download",
+        "description": "Download one ticket as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_ticket_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_ticket_search",
+        "slug": "erp.ticket_search",
+        "description": "Search the tickets by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_ticket_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_ticket_history",
+        "slug": "erp.ticket_history",
+        "description": "Show the history of one ticket.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_ticket_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_subscription_list",
+        "slug": "erp.subscription_list",
+        "description": "List the subscriptions of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_subscription_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_subscription_show",
+        "slug": "erp.subscription_show",
+        "description": "Show the details of one subscription.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_subscription_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_subscription_download",
+        "slug": "erp.subscription_download",
+        "description": "Download one subscription as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_subscription_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_subscription_search",
+        "slug": "erp.subscription_search",
+        "description": "Search the subscriptions by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_subscription_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_subscription_history",
+        "slug": "erp.subscription_history",
+        "description": "Show the history of one subscription.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_subscription_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_report_list",
+        "slug": "erp.report_list",
+        "description": "List the reports of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_report_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_report_show",
+        "slug": "erp.report_show",
+        "description": "Show the details of one report.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_report_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_report_download",
+        "slug": "erp.report_download",
+        "description": "Download one report as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_report_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_report_search",
+        "slug": "erp.report_search",
+        "description": "Search the reports by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_report_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_report_history",
+        "slug": "erp.report_history",
+        "description": "Show the history of one report.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_report_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_warehouse_list",
+        "slug": "erp.warehouse_list",
+        "description": "List the warehouses of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_warehouse_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_warehouse_show",
+        "slug": "erp.warehouse_show",
+        "description": "Show the details of one warehouse.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_warehouse_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_warehouse_download",
+        "slug": "erp.warehouse_download",
+        "description": "Download one warehouse as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_warehouse_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_warehouse_search",
+        "slug": "erp.warehouse_search",
+        "description": "Search the warehouses by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_warehouse_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_warehouse_history",
+        "slug": "erp.warehouse_history",
+        "description": "Show the history of one warehouse.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_warehouse_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_supplier_list",
+        "slug": "erp.supplier_list",
+        "description": "List the suppliers of the signed-in user.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_supplier_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_supplier_show",
+        "slug": "erp.supplier_show",
+        "description": "Show the details of one supplier.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_supplier_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_supplier_download",
+        "slug": "erp.supplier_download",
+        "description": "Download one supplier as a file.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_supplier_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_supplier_search",
+        "slug": "erp.supplier_search",
+        "description": "Search the suppliers by a text.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_supplier_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "erp_supplier_history",
+        "slug": "erp.supplier_history",
+        "description": "Show the history of one supplier.",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/erp_supplier_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_invoice_list",
+        "slug": "portal.invoice_list",
+        "description": "عرض الفواتير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_invoice_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_invoice_show",
+        "slug": "portal.invoice_show",
+        "description": "عرض تفاصيل الفاتورة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_invoice_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_invoice_download",
+        "slug": "portal.invoice_download",
+        "description": "تحميل الفاتورة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_invoice_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_invoice_search",
+        "slug": "portal.invoice_search",
+        "description": "البحث في الفواتير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_invoice_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_invoice_history",
+        "slug": "portal.invoice_history",
+        "description": "سجل الفاتورة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_invoice_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_order_list",
+        "slug": "portal.order_list",
+        "description": "عرض الطلبات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_order_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_order_show",
+        "slug": "portal.order_show",
+        "description": "عرض تفاصيل الطلب",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_order_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_order_download",
+        "slug": "portal.order_download",
+        "description": "تحميل الطلب",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_order_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_order_search",
+        "slug": "portal.order_search",
+        "description": "البحث في الطلبات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_order_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_order_history",
+        "slug": "portal.order_history",
+        "description": "سجل الطلب",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_order_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_shipment_list",
+        "slug": "portal.shipment_list",
+        "description": "عرض الشحنات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_shipment_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_shipment_show",
+        "slug": "portal.shipment_show",
+        "description": "عرض تفاصيل الشحنة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_shipment_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_shipment_download",
+        "slug": "portal.shipment_download",
+        "description": "تحميل الشحنة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_shipment_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_shipment_search",
+        "slug": "portal.shipment_search",
+        "description": "البحث في الشحنات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_shipment_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_shipment_history",
+        "slug": "portal.shipment_history",
+        "description": "سجل الشحنة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_shipment_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_customer_list",
+        "slug": "portal.customer_list",
+        "description": "عرض العملاء",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_customer_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_customer_show",
+        "slug": "portal.customer_show",
+        "description": "عرض تفاصيل العميل",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_customer_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_customer_download",
+        "slug": "portal.customer_download",
+        "description": "تحميل العميل",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_customer_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_customer_search",
+        "slug": "portal.customer_search",
+        "description": "البحث في العملاء",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_customer_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_customer_history",
+        "slug": "portal.customer_history",
+        "description": "سجل العميل",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_customer_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_product_list",
+        "slug": "portal.product_list",
+        "description": "عرض المنتجات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_product_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_product_show",
+        "slug": "portal.product_show",
+        "description": "عرض تفاصيل المنتج",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_product_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_product_download",
+        "slug": "portal.product_download",
+        "description": "تحميل المنتج",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_product_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_product_search",
+        "slug": "portal.product_search",
+        "description": "البحث في المنتجات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_product_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_product_history",
+        "slug": "portal.product_history",
+        "description": "سجل المنتج",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_product_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_payment_list",
+        "slug": "portal.payment_list",
+        "description": "عرض الدفعات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_payment_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_payment_show",
+        "slug": "portal.payment_show",
+        "description": "عرض تفاصيل الدفعة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_payment_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_payment_download",
+        "slug": "portal.payment_download",
+        "description": "تحميل الدفعة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_payment_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_payment_search",
+        "slug": "portal.payment_search",
+        "description": "البحث في الدفعات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_payment_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_payment_history",
+        "slug": "portal.payment_history",
+        "description": "سجل الدفعة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_payment_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_refund_list",
+        "slug": "portal.refund_list",
+        "description": "عرض المستردات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_refund_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_refund_show",
+        "slug": "portal.refund_show",
+        "description": "عرض تفاصيل الاسترداد",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_refund_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_refund_download",
+        "slug": "portal.refund_download",
+        "description": "تحميل الاسترداد",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_refund_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_refund_search",
+        "slug": "portal.refund_search",
+        "description": "البحث في المستردات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_refund_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_refund_history",
+        "slug": "portal.refund_history",
+        "description": "سجل الاسترداد",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_refund_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_ticket_list",
+        "slug": "portal.ticket_list",
+        "description": "عرض التذاكر",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_ticket_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_ticket_show",
+        "slug": "portal.ticket_show",
+        "description": "عرض تفاصيل التذكرة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_ticket_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_ticket_download",
+        "slug": "portal.ticket_download",
+        "description": "تحميل التذكرة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_ticket_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_ticket_search",
+        "slug": "portal.ticket_search",
+        "description": "البحث في التذاكر",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_ticket_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_ticket_history",
+        "slug": "portal.ticket_history",
+        "description": "سجل التذكرة",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_ticket_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_subscription_list",
+        "slug": "portal.subscription_list",
+        "description": "عرض الاشتراكات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_subscription_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_subscription_show",
+        "slug": "portal.subscription_show",
+        "description": "عرض تفاصيل الاشتراك",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_subscription_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_subscription_download",
+        "slug": "portal.subscription_download",
+        "description": "تحميل الاشتراك",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_subscription_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_subscription_search",
+        "slug": "portal.subscription_search",
+        "description": "البحث في الاشتراكات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_subscription_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_subscription_history",
+        "slug": "portal.subscription_history",
+        "description": "سجل الاشتراك",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_subscription_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_report_list",
+        "slug": "portal.report_list",
+        "description": "عرض التقارير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_report_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_report_show",
+        "slug": "portal.report_show",
+        "description": "عرض تفاصيل التقرير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_report_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_report_download",
+        "slug": "portal.report_download",
+        "description": "تحميل التقرير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_report_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_report_search",
+        "slug": "portal.report_search",
+        "description": "البحث في التقارير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_report_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_report_history",
+        "slug": "portal.report_history",
+        "description": "سجل التقرير",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_report_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_warehouse_list",
+        "slug": "portal.warehouse_list",
+        "description": "عرض المستودعات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_warehouse_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_warehouse_show",
+        "slug": "portal.warehouse_show",
+        "description": "عرض تفاصيل المستودع",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_warehouse_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_warehouse_download",
+        "slug": "portal.warehouse_download",
+        "description": "تحميل المستودع",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_warehouse_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_warehouse_search",
+        "slug": "portal.warehouse_search",
+        "description": "البحث في المستودعات",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_warehouse_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_warehouse_history",
+        "slug": "portal.warehouse_history",
+        "description": "سجل المستودع",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_warehouse_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_supplier_list",
+        "slug": "portal.supplier_list",
+        "description": "عرض الموردين",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer"
+                }
+            },
+            "required": [],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_supplier_list",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "page"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_supplier_show",
+        "slug": "portal.supplier_show",
+        "description": "عرض تفاصيل المورد",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_supplier_show",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_supplier_download",
+        "slug": "portal.supplier_download",
+        "description": "تحميل المورد",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_supplier_download",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_supplier_search",
+        "slug": "portal.supplier_search",
+        "description": "البحث في الموردين",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {
+                    "type": "string"
+                }
+            },
+            "required": [
+                "query"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_supplier_search",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "query"
+            ],
+            "auth_guards": []
+        }
+    },
+    {
+        "name": "portal_supplier_history",
+        "slug": "portal.supplier_history",
+        "description": "سجل المورد",
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "id": {
+                    "type": "integer"
+                }
+            },
+            "required": [
+                "id"
+            ],
+            "additionalProperties": false
+        },
+        "binding": {
+            "method": "GET",
+            "uri": "__t/rank/portal_supplier_history",
+            "route_name": null,
+            "action": "Closure",
+            "path_params": [],
+            "query_params": [
+                "id"
+            ],
+            "auth_guards": []
+        }
+    }
+]

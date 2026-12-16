@@ -14,6 +14,7 @@ use MohamedFayez\AiAssistant\Assistant;
  * @method static \MohamedFayez\AiAssistant\Review\ReviewManager review()
  * @method static \MohamedFayez\AiAssistant\Knowledge\KnowledgeManager knowledge()
  * @method static \MohamedFayez\AiAssistant\Confirmation\ConfirmationManager confirmations()
+ * @method static \MohamedFayez\AiAssistant\Guardrails\UsageManager usage()
  *
  * @see Assistant
  */

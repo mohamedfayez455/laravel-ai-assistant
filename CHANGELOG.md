@@ -10,6 +10,100 @@ See [docs/releasing.md](docs/releasing.md) for the release process.
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-12-15
+
+### Behaviour changes
+
+**Read these before upgrading.** Guardrails are **on by default** and change what a 1.5 install does.
+
+- **A per-user daily token budget of 200 000 applies out of the box** (`budgets.per_user_daily`), and
+  **60 tool calls per user per minute** (`guardrails.tool_calls_per_minute`). A user who runs out gets HTTP 429
+  with `Retry-After` (PHP: stop reason `budget_exceeded`). Opt out of the limits with
+  `AI_ASSISTANT_BUDGET_USER_DAILY=0` and `AI_ASSISTANT_TOOL_CALLS_PER_MINUTE=0`, or opt out of **everything**
+  (budgets, loop and rate guards, the counter store, the new audit line) with `AI_ASSISTANT_GUARDRAILS=false`:
+  chat is then exactly as in 1.5. Loop guards are on too (the 3rd identical tool call and the 4th consecutive
+  failure of one tool in a chat are refused).
+- **Chat needs a real cache store.** The counters live in the Laravel cache. If the default cache store is `null`,
+  or `array` outside the `testing` environment, chat now answers **HTTP 503** `guardrails_unavailable` (PHP: stop
+  reason `guardrails_unavailable`) and logs the cause at error level. Two fixes: set a real shared store
+  (`AI_ASSISTANT_GUARDRAIL_STORE` or `CACHE_DRIVER`: `redis`, `memcached`, `database`, `dynamodb`, `file` on one
+  server), or switch the guardrails off. `AI_ASSISTANT_GUARDRAILS_ON_STORE_FAILURE=open` keeps chat running
+  unmetered when the store fails instead.
+- **A new audit line per chat:** `ai_assistant.usage_recorded` (and the `UsageRecorded` event), plus
+  `ai_assistant.guardrail_tripped` on every trip. `ai_assistant.chat_completed` is unchanged apart from the new
+  stop reasons.
+- **Tool ranking above 40 tools changes the provider request.** A host whose tool set exceeds
+  `tools.ranking.max_tools` (40) now sends only the most relevant tools per model call and the system prompt gains
+  one line. `tools.ranking.max_tools = 0` restores the 1.5 request. Ranking is **not** governed by
+  `AI_ASSISTANT_GUARDRAILS`.
+- Unchanged until a guardrail trips, with the guardrails on and at most 40 tools: the provider request, the
+  `ChatResult`, the HTTP bodies and status codes and `route:list` (asserted against goldens captured from 1.5).
+
+### Added
+- **Guardrails.** Daily token budgets per user (default 200 000), tenant and application (default off), counted
+  from the provider's `usage` with configurable weights; a display-only cost estimate; a configurable day
+  boundary (`budgets.timezone`, UTC by default). Every model call **reserves** its worst case (input estimate +
+  `max_tokens`) atomically before it is sent and **commits** the real usage after; a failed call releases its
+  reservation. If the budget cannot pay for the next call, **no tool of the last response runs**. See
+  [docs/guardrails.md](docs/guardrails.md) and [ADR 0014](docs/adr/0014-guardrails.md).
+- **Counter store** in the Laravel cache (`guardrails.store`, `guardrails.prefix`), no migration. The `null`
+  store is refused and `array` outside `testing`; `file` warns (single server). `guardrails.on_store_failure`:
+  `closed` (default, HTTP 503, the cause only in the log) or `open` (unmetered, audited).
+- **Master switch** `guardrails.enabled` (`AI_ASSISTANT_GUARDRAILS`): off means 1.5 behaviour with no cache access.
+- **Loop guards** (`max_identical_tool_calls` 2, `max_consecutive_tool_errors` 3): the first refusal goes to the
+  model as `repeated_call` / `tool_failing`, the second ends the chat with `loop_detected`.
+- **Rate limits** per user per minute: `tool_calls_per_minute` (60) and `chats_per_minute` (off).
+- **Tool ranking** (`Tools\ToolRanker`, `tools.ranking.max_tools` 40, `context_messages`, `always`, `keywords`):
+  local BM25 over the user's own messages (English and Arabic), deterministic, one selection per chat, never
+  grants access; a hidden tool answers `unknown_tool`.
+- **Chat results.** New stop reasons `budget_exceeded`, `rate_limited`, `loop_detected`,
+  `guardrails_unavailable`, `tenant_unresolved`; `ChatResult::$guardrail` and the HTTP `guardrail` key (only when
+  non-null; `scope` is `user` or `shared`); HTTP **429** with `Retry-After` for a refusal before any model call and
+  **503** (generic body) when the limits cannot be checked.
+- **`ai:usage [status|reset]`** (`--user`, `--model`, `--guard`, `--tenant`, `--global`, `--yes`/`--force`,
+  `--json`; exit codes `0`/`1`) and the PHP API `AiAssistant::usage()` (`UsageManager`, `UsageReport`,
+  `ScopeUsage`; resets are audited with `via: php`). No HTTP usage endpoint.
+- **Audit.** `ai_assistant.usage_recorded`, `ai_assistant.guardrail_tripped`, `ai_assistant.usage_reset` and the
+  events `UsageRecorded`, `GuardrailTripped`, `UsageReset`; no message text or tool arguments.
+- Config: `guardrails.*`, `budgets.*` and `tools.ranking.*`. Env: `AI_ASSISTANT_GUARDRAILS`,
+  `AI_ASSISTANT_GUARDRAIL_STORE`, `AI_ASSISTANT_GUARDRAILS_ON_STORE_FAILURE`, `AI_ASSISTANT_BUDGET_USER_DAILY`,
+  `AI_ASSISTANT_BUDGET_TENANT_DAILY`, `AI_ASSISTANT_BUDGET_GLOBAL_DAILY`, `AI_ASSISTANT_TOOL_CALLS_PER_MINUTE`. See
+  [docs/configuration.md](docs/configuration.md#guardrails-budgets-and-tool-ranking-16).
+- `examples/guardrails/` (a chat that runs out of budget mid-way, the 429 answer, `ai:usage --json`, a ranking of
+  120 tools), regenerated by `composer examples` and checked by `ExamplesTest`.
+
+### Changed
+- `Orchestrator` takes optional `Guardrails` and `ToolRanker` constructor parameters (`null` = 1.5 behaviour),
+  reserves and commits around each provider call, and checks the next call before running tools. `ChatResult` gains
+  an optional last `guardrail` parameter. `SystemPrompt::build()` gains an optional `$ranked` flag (the
+  ranking line is added only when ranked). `ChatController` answers 429 / 503 for a refusal before any model call.
+  `AuditLogger` gains `usageRecorded()`, `guardrailTripped()` and `usageReset()`.
+- The **cache key layout and counter format** are internal (a minor release may change them; counters then restart
+  for the day).
+- Docs: new [docs/guardrails.md](docs/guardrails.md); README, configuration, command, execution, limitations,
+  how-it-works, roadmap, releasing, compatibility, troubleshooting, getting-started and the examples index
+  updated; ADR 0014 accepted. P6 is done and P7 (destructive operations) is next. Re-verified on PHP 8.3 with
+  Laravel 8.83 to 13.46 (1535 tests).
+
+### Security
+Review hardening of the guardrails before release:
+- **Env values are parsed, not cast.** `AI_ASSISTANT_*` limits are passed raw: unset or empty uses the default,
+  whitespace is trimmed, **only an explicit `0` switches a limit off**, and anything else (`abc`, `200k`, `-5`, `1.5`)
+  uses the default with a warning in `ai:usage`. A typo can no longer mean "unlimited".
+- **Master switch and an actionable log.** `AI_ASSISTANT_GUARDRAILS=false` is the one opt-out. When the counters
+  cannot be kept, the HTTP body stays generic (`The assistant is unavailable.`) while the server log names the cause
+  and both fixes.
+- **Negative counters are clamped.** A refund against a vanished counter (eviction, or `ai:usage reset` during a
+  chat) puts `0` back with the day's expiry instead of creating a negative, never-expiring counter that would grant
+  free budget; a reset mid-chat gives the budget back once, never more.
+- **Denser `tool_result` estimate.** Tool-result blocks are estimated at 2 bytes per token (dense JSON), so the
+  input estimate, and therefore the overshoot, is smaller for tool-heavy chats.
+- **Unidentified users are refused.** A user whose `getAuthIdentifier()` is `null`, an array or empty would share one
+  bucket with every such user: the chat is refused (`user_unidentified`, 503) even with
+  `on_store_failure = open`.
+- Ranking uses the user's text only (assistant text and tool results cannot steer it), and a tool that exists but
+  was not offered is indistinguishable from one that does not exist.
+
 ## [1.5.0] - 2026-12-15
 
 ### Added
@@ -529,7 +623,8 @@ Review hardening of the knowledge base before release:
   `unknown`, `conflict`), completeness checklist and advisory read/write eligibility.
 - Incremental file-fingerprint cache.
 
-[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.1...v1.4.0
 [1.3.1]: https://github.com/mohamedfayez455/laravel-ai-assistant/compare/v1.3.0...v1.3.1

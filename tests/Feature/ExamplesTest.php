@@ -8,7 +8,10 @@ use Carbon\Carbon;
 use Fixtures\GatewayShop\Support\OwnerCheck;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Route;
+use MohamedFayez\AiAssistant\Audit\Events\UsageRecorded;
+use MohamedFayez\AiAssistant\Chat\SystemPrompt;
 use MohamedFayez\AiAssistant\Contracts\Runtime\AuthContext;
 use MohamedFayez\AiAssistant\Contracts\Runtime\TenantResolver;
 use MohamedFayez\AiAssistant\Dynamic\TraceReader;
@@ -21,6 +24,7 @@ use MohamedFayez\AiAssistant\Review\ReviewActor;
 use MohamedFayez\AiAssistant\Support\FileLock;
 use MohamedFayez\AiAssistant\Testing\FakeLlmProvider;
 use MohamedFayez\AiAssistant\Tests\ReviewTestCase;
+use MohamedFayez\AiAssistant\Tests\Support\RankingCatalog;
 use MohamedFayez\AiAssistant\Tools\ToolManifest;
 
 /**
@@ -342,6 +346,152 @@ final class ExamplesTest extends ReviewTestCase
             self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', (string) file_get_contents($this->examples($name)), $name.' leaks a local path');
             self::assertStringNotContainsString($first, (string) file_get_contents($this->examples($name)));
             self::assertStringNotContainsString($bad->id, (string) file_get_contents($this->examples($name)));
+        }
+    }
+
+    /**
+     * examples/guardrails/: a user's daily token budget runs out in the middle of a chat (HTTP 200 with a `guardrail`
+     * key, no tool ran), the next request is refused before any model call (429 + Retry-After), `ai:usage --json`
+     * shows the counter, and a large tool set is ranked down to the tools the conversation needs. A fixed clock and a
+     * fake model with fixed usage; nothing here depends on the framework version.
+     */
+    public function test_the_guardrails_example_is_what_the_current_engine_produces(): void
+    {
+        Carbon::setTestNow('2026-12-10T10:00:00Z');
+        $this->beforeApplicationDestroyed(static fn () => Carbon::setTestNow());
+
+        $config = $this->app['config'];
+        $config->set('app.url', 'http://localhost');
+        $config->set('cache.default', 'array');
+        $config->set('ai-assistant.http.enabled', true);
+        $config->set('ai-assistant.http.middleware', ['web', 'auth']);
+        $config->set('ai-assistant.tools.auto_enable_reads', true);
+        $config->set('ai-assistant.budgets.per_user_daily', 3000);
+
+        Route::group([], dirname(__DIR__, 2).'/routes/ai-assistant.php');
+        $this->app['router']->getRoutes()->refreshNameLookups();
+        $this->app['router']->getRoutes()->refreshActionLookups();
+
+        self::assertSame(0, Artisan::call('ai:discover', ['--path' => $this->gatewayShopPath(), '--source' => 'runtime', '--format' => 'json', '--output' => $this->dir, '--no-traces' => true, '--fresh' => true]));
+        self::assertSame(0, Artisan::call('ai:publish-tools'));
+
+        $chatId = '00000000-0000-4000-8000-000000000000';
+        $question = 'What is the status of my last order?';
+        $usages = [];
+        Event::listen(UsageRecorded::class, static function (UsageRecorded $e) use (&$usages): void {
+            $usages[] = $e->record;
+        });
+
+        // 1. The model asks for a tool; the budget cannot pay for the next call, so the tool never runs.
+        $llm = new FakeLlmProvider([
+            LlmResponse::toolUse([['id' => 'toolu_example', 'name' => 'get_order', 'input' => ['order' => $this->aliceOrder->id]]], null, ['input_tokens' => 1000, 'output_tokens' => 200]),
+        ]);
+        $this->app->instance(LlmProvider::class, $llm);
+
+        $mid = $this->actingAs($this->alice)->postJson('/ai-assistant/chat', ['messages' => [['role' => 'user', 'content' => $question]]]);
+        $mid->assertOk();
+        self::assertSame('budget_exceeded', $mid->json('guardrail.status'));
+        self::assertSame([['name' => 'get_order', 'status' => 'budget_exceeded']], $mid->json('tool_calls'));
+        self::assertCount(1, $llm->requests, 'no second model call');
+        self::assertSame(1, count($usages));
+        $midBody = $mid->json();
+        $midBody['chat_id'] = $chatId;
+
+        // 2. Same user, same day: refused before anything is sent.
+        $llm2 = new FakeLlmProvider([]);
+        $this->app->instance(LlmProvider::class, $llm2);
+        $refused = $this->actingAs($this->alice)->postJson('/ai-assistant/chat', ['messages' => [['role' => 'user', 'content' => $question]]]);
+        $refused->assertStatus(429);
+        self::assertSame([], $llm2->requests, 'nothing was sent to the model');
+        self::assertSame('50400', $refused->headers->get('Retry-After'));
+
+        // 3. What an operator sees.
+        self::assertSame(0, Artisan::call('ai:usage', ['--user' => (string) $this->alice->id, '--json' => true]));
+        $status = json_decode(Artisan::output(), true);
+        self::assertSame(1200, $status['scopes']['user']['used']);
+        self::assertSame($this->alice->id, 1, 'the example command line says --user=1');
+
+        // 4. Ranking: 120 tools published, 6 offered per model call.
+        $this->addTools(...RankingCatalog::tools());
+        $config->set('ai-assistant.budgets.per_user_daily', 0);
+        $config->set('ai-assistant.tools.ranking.max_tools', 6);
+        $config->set('ai-assistant.tools.ranking.keywords', ['erp.refund_list' => ['استرداد', 'مستردات']]);
+
+        $ranked = [];
+        $hidden = null;
+        foreach ([
+            'show my invoices' => null,
+            'أريد تحميل الفاتورة' => null,
+            'أريد رؤية المستردات' => null,
+            'show my invoices (a tool that was not offered)' => 'erp_supplier_history',
+        ] as $text => $call) {
+            $script = $call === null
+                ? [LlmResponse::text('ok')]
+                : [LlmResponse::toolUse([['id' => 'toolu_example', 'name' => $call, 'input' => []]]), LlmResponse::text('I cannot do that with the tools I have right now.')];
+            $llm = new FakeLlmProvider($script);
+            $this->app->instance(LlmProvider::class, $llm);
+
+            $result = AiAssistant::chat([['role' => 'user', 'content' => $call === null ? $text : 'show my invoices']], $this->alice);
+            $offered = array_map(static fn ($t): string => $t->name, $llm->requests[0]->tools);
+
+            if ($call !== null) {
+                self::assertNotContains($call, $offered);
+                self::assertSame('unknown_tool', $result->toolCalls[0]['status']);
+                $hidden = [
+                    'model_called' => $call,
+                    'status' => $result->toolCalls[0]['status'],
+                    'tool_result_seen_by_the_model' => json_decode((string) end($llm->requests[1]->messages)->content[0]['content'], true),
+                ];
+
+                continue;
+            }
+
+            self::assertStringContainsString(SystemPrompt::RANKING_RULE, $llm->requests[0]->system);
+            $record = end($usages);
+            self::assertTrue($record['ranked']);
+            $ranked[] = ['question' => $text, 'tools_available' => $record['tools_available'], 'tools_offered' => $offered];
+        }
+
+        self::assertCount(1 + 4, $usages);
+        self::assertSame(6, $usages[1]['tools_offered']);
+        self::assertGreaterThan(120, $usages[1]['tools_available']);
+
+        $encode = static fn (array $data): string => json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)."\n";
+        $generated = [
+            'guardrails/chat-budget-exceeded.json' => $encode([
+                'note' => 'Real output of the package with budgets.per_user_daily = 3000 and a fixed clock (2026-12-10 10:00 UTC). The model asked for a tool after the first call used 1200 tokens; the next call could not be afforded, so no tool ran and the chat stopped with budget_exceeded. HTTP 200: the usual body plus a `guardrail` key (scope is `user` or `shared`, retry_after in seconds). Only the model\'s turn is scripted (a fake model with fixed usage).',
+                'question' => $question,
+                'http_status' => 200,
+                'response' => $midBody,
+            ]),
+            'guardrails/http-429.json' => $encode([
+                'note' => 'Real output of the package: the same user asks again the same day. The reservation for the next model call is refused before anything is sent, so the answer is HTTP 429 with a Retry-After header (seconds until the next budget day starts: midnight UTC, here 14 hours after the fixed clock).',
+                'http_status' => $refused->getStatusCode(),
+                'headers' => ['Retry-After' => $refused->headers->get('Retry-After')],
+                'body' => json_decode((string) $refused->getContent()),
+            ]),
+            'guardrails/usage-status.json' => $encode([
+                'note' => 'Real output of `php artisan ai:usage --user=1 --json` right after the two requests above. `used` is what the provider reported for the one call that was made (1000 input + 200 output tokens); `limit` 0 would mean unlimited. Tenant and global scopes appear only when they are configured.',
+                'command' => 'php artisan ai:usage --user=1 --json',
+                'output' => $status,
+            ]),
+            'guardrails/ranking.json' => $encode([
+                'note' => 'Real output of the package with 120 catalog tools plus the shop\'s own published tools and tools.ranking.max_tools = 6 (the default is 40; the budget is off for this part). `tools_available` is every tool the user could be offered, `tools_offered` what was sent. Tools are chosen locally from the user\'s own messages (BM25, English and Arabic) and sent in manifest order; the system prompt gains one line. Keywords: `erp.refund_list` has ranking-only keywords in Arabic (never sent to the model). A tool that exists but was not offered answers unknown_tool, exactly like a name that does not exist. Only the model\'s turns are scripted.',
+                'config' => ['tools.ranking.max_tools' => 6, 'tools.ranking.keywords' => ['erp.refund_list' => ['استرداد', 'مستردات']]],
+                'system_prompt_note' => SystemPrompt::RANKING_RULE,
+                'conversations' => $ranked,
+                'tool_that_was_not_offered' => $hidden,
+            ]),
+        ];
+
+        foreach ($generated as $name => $contents) {
+            if ($this->regenerate()) {
+                @mkdir($this->examples('guardrails'), 0755, true);
+                file_put_contents($this->examples($name), $contents);
+            }
+
+            self::assertSame((string) file_get_contents($this->examples($name)), $contents, 'examples/'.$name.' is stale: run `composer examples`');
+            self::assertDoesNotMatchRegularExpression('#/home/|/tmp/|/Users/|[A-Z]:\\\\#', $contents, $name.' leaks a local path');
         }
     }
 

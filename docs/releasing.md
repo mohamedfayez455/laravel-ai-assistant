@@ -56,6 +56,23 @@ audit log line fields beyond those documented, and the `@internal` `ExecutionGat
 `HttpDispatchStrategy::executeWrite()` and `ClaimedWrite`. Making a write check stricter is a
 security fix, not a breaking change. See [Write operations](writes.md).
 
+Since `1.6.0` the stable contract also covers **guardrails**: the config keys `guardrails.*`, `budgets.*`
+and `tools.ranking.*` with their meaning and the env names `AI_ASSISTANT_GUARDRAILS`,
+`AI_ASSISTANT_GUARDRAIL_STORE`, `AI_ASSISTANT_GUARDRAILS_ON_STORE_FAILURE`, `AI_ASSISTANT_BUDGET_USER_DAILY`,
+`AI_ASSISTANT_BUDGET_TENANT_DAILY`, `AI_ASSISTANT_BUDGET_GLOBAL_DAILY` and `AI_ASSISTANT_TOOL_CALLS_PER_MINUTE`
+(including the raw-env parsing rules: only an explicit `0` switches a limit off); the `ai:usage` command (actions
+`status`/`reset`, options, `--json`, exit codes `0`/`1`); `AiAssistant::usage()` with `UsageManager`, `UsageReport`
+and `ScopeUsage::toArray()`; `ChatResult::$guardrail` with the HTTP `guardrail` key (present only when a guardrail
+stopped the chat; additive); the stop reasons `budget_exceeded`, `rate_limited`, `loop_detected`,
+`guardrails_unavailable` and `tenant_unresolved`; the tool error statuses `budget_exceeded`, `repeated_call`,
+`tool_failing` and `tool_rate_limited`; the chat endpoint's HTTP **429** (with `Retry-After` and
+`{message, status, scope, retry_after}`) and **503** (`{message, status}`) answers; and the `UsageRecorded`,
+`GuardrailTripped` and `UsageReset` events with their documented fields and log lines. **Not stable:** the
+**cache key layout and counter format** (a minor release may change them; counters then restart for the day), the
+input-estimate formula, the exact ranking scores (the ranking *rules* are stable; tuning scores is not a breaking
+change), and the `ai_assistant.guardrails:` operator log wording. Making a guardrail stricter is a security fix, not
+a breaking change. See [Guardrails](guardrails.md).
+
 | Change | Bump | Example |
 | --- | --- | --- |
 | Bug fix, no behaviour change for users | patch | `1.0.0 → 1.0.1` |

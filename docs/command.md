@@ -134,6 +134,36 @@ php artisan ai:knowledge status --check          # CI: fail if the index is miss
 php artisan ai:knowledge search "refund" --user=1 --json
 ```
 
+## `ai:usage`
+
+```bash
+php artisan ai:usage [status] [--user=] [--model=] [--guard=] [--tenant=] [--global] [--json]
+php artisan ai:usage reset (--user= | --tenant= | --global) [--model=] [--guard=] [--yes] [--json]
+```
+
+Shows or resets today's token usage of the [guardrail budgets](guardrails.md). It reads the counter store only
+and never contacts any service. The default action is `status`, which shows the global scope and the
+guardrail configuration (budgets, timezone, store, failure mode, rate limits, warnings).
+
+| Action / option | Description |
+| --- | --- |
+| `status` | Today's `used`, `limit`, `remaining`, `exhausted` and `resets_at`. `--user=ID` adds that user's tenant and the global scope when they apply; `--tenant=KEY` shows a tenant. Never fails because a scope is exhausted. |
+| `reset` | Forgets today's counter of one scope after confirmation (default answer: no) and audits `usage_reset` (`via: console`). Needs `--user`, `--tenant` or `--global`. |
+| `--user=` / `--model=` / `--guard=` | A user id, looked up through `--model` (an authenticatable Eloquent class) or the Eloquent model of the guard's user provider; a non-Eloquent provider needs `--model`. |
+| `--tenant=` / `--global` | A tenant key / the application-wide scope. Choose only one target. |
+| `--yes` / `--force` | `reset`: skip the confirmation. Without them `--no-interaction` aborts. |
+| `--json` | Machine-readable output (a sample: [`examples/guardrails/usage-status.json`](../examples/guardrails/usage-status.json)). |
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | Success. |
+| `1` | Unknown action, more than one target, `reset` without a target or not confirmed, an unknown user or invalid `--model`, an invalid or unresolved tenant, or an unusable counter store. |
+
+```bash
+php artisan ai:usage --user=42 --json
+php artisan ai:usage reset --user=42 --yes
+```
+
 ## Write operations (1.5)
 
 [Write operations](writes.md) add options to two existing commands; nothing else about them changes
